@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.turbo/
+.env.local
+.env*.local
+dist/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+apps/mobile/build/
+apps/mobile/.dart_tool/
+*.apk
+!RentaCarPH-release.apk
+docs/logs/

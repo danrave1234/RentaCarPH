@@ -1,0 +1,2 @@
+-- Saved mirror of migration 02_core_tables_and_indexes applied to Supabase project pigfgxrnmgaxmdbjiazh
+-- Includes 13 core tables, btree_gist bookings_no_overlap exclusion constraint, updated_at triggers, and FK/query indexes.
