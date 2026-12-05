@@ -1,14 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BadgeCheck, Building2, FileText, Pencil, Store, Upload } from "lucide-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getDocuments } from "@/lib/queries";
-import { documentAccept, submitDocument, viewPrivateFile } from "@/lib/storage";
+import { documentAccept, photoAccept, saveVendorLogo, submitDocument, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount, useSession } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
 import { Alert, Field, Modal, Status, useAction, FeedSkeleton } from "./ui";
+import { FilePreview } from "./file-preview";
 
 function EditBusiness({ close }: { close: () => void }) {
   const { vendor, user } = useAccount();
@@ -77,6 +78,10 @@ function EditBusiness({ close }: { close: () => void }) {
 
 export function Profile() {
   const { vendor, profile, user } = useAccount();
+  const { reload } = useSession();
+  const logoInput = useRef<HTMLInputElement>(null);
+  const [logo, setLogo] = useState<File | null>(null);
+  const logoUpload = useAction();
   const docs = useRows(getDocuments, vendor.id, "verification_documents");
   const { refresh } = useLive();
   const { error, busy, run } = useAction();
@@ -96,7 +101,7 @@ export function Profile() {
     <div className="page-stack">
       <section className="card profile-banner">
         <span className="store-icon">
-          <Store size={38} />
+          {vendor.logo_url ? <img src={vendor.logo_url} alt="" /> : <Store size={38} />}
         </span>
         <div className="grow">
           <span className="overline">Vendor profile</span>
@@ -112,10 +117,34 @@ export function Profile() {
             }
           />
         </div>
+        <input type="file" ref={logoInput} hidden accept={photoAccept}
+          onChange={(e) => {
+            setLogo(e.target.files?.[0] ?? null);
+            e.target.value = "";
+          }}
+        />
+        <button className="btn" disabled={logoUpload.busy} onClick={() => logoInput.current?.click()}>
+          <Upload size={16} />
+          {vendor.logo_url ? "Change Photo" : "Upload Photo"}
+        </button>
         <button className="btn" onClick={() => setEditing(true)}>
           <Pencil size={16} />
           Edit Profile
         </button>
+        {logo && (
+          <div className="logo-preview">
+            <FilePreview file={logo} onRemove={() => setLogo(null)} disabled={logoUpload.busy} />
+            <button className="btn primary" disabled={logoUpload.busy}
+              onClick={() => void logoUpload.run(async () => {
+                await saveVendorLogo(user.id, vendor.id, logo);
+                reload();
+                setLogo(null);
+              })}>
+              {logoUpload.busy ? "Uploading…" : "Save photo"}
+            </button>
+            {logoUpload.error && <Alert>{logoUpload.error}</Alert>}
+          </div>
+        )}
       </section>
       <section className="card">
         <div className="card-heading">
@@ -171,9 +200,11 @@ export function Profile() {
                 type="file"
                 accept={documentAccept}
                 required
+                disabled={busy}
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
               />
             </Field>
+            {file && <FilePreview file={file} />}
             <button className="btn primary" disabled={busy || !file}>
               <Upload size={16} />
               Upload permit

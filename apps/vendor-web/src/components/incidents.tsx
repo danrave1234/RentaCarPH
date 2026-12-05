@@ -9,6 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
 import { Alert, Empty, Field, Modal, Status, useAction, FeedSkeleton, SkeletonBar } from "./ui";
+import { FilePreview } from "./file-preview";
 
 const types = ["damaged_vehicle", "stolen_vehicle", "car_update", "late_return"];
 function ReportForm({ close }: { close: () => void }) {
@@ -17,14 +18,14 @@ function ReportForm({ close }: { close: () => void }) {
   const bookings = useRows(getBookings, vendor.id, "bookings");
   const [vehicle, setVehicle] = useState("");
   const [booking, setBooking] = useState("");
+  const [evidence, setEvidence] = useState<File | null>(null);
   const { refresh } = useLive();
   const { error, busy, run } = useAction();
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     void run(async () => {
-      const evidence = form.get("evidence") as File;
-      const path = evidence?.size ? await uploadFile("incident-evidence", user.id, evidence) : null;
+      const path = evidence ? await uploadFile("incident-evidence", user.id, evidence) : null;
       const { error } = await supabase.from("incident_reports").insert({
         vendor_id: vendor.id,
         reported_by: user.id,
@@ -95,8 +96,10 @@ function ReportForm({ close }: { close: () => void }) {
                   <textarea name="details" rows={4} required />
                 </Field>
                 <Field label="Evidence (JPEG, PNG, or PDF)">
-                  <input type="file" name="evidence" accept={documentAccept} />
+                  <input type="file" name="evidence" accept={documentAccept} disabled={busy}
+                    onChange={(e) => setEvidence(e.target.files?.[0] ?? null)} />
                 </Field>
+                {evidence && <FilePreview file={evidence} />}
                 {error && <Alert>{error}</Alert>}
                 <div className="actions modal-actions">
                   <button className="btn" type="button" onClick={close} disabled={busy}>

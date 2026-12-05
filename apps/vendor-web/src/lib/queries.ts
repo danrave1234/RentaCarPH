@@ -72,7 +72,7 @@ export const getConversations = (id: string) =>
     supabase
       .from("conversations")
       .select(
-        "*, renter:profiles!conversations_renter_id_fkey(full_name), booking:bookings(booking_ref,vehicle:vehicles(brand,model))",
+        "*, renter:profiles!conversations_renter_id_fkey(id,full_name,email,phone,address,avatar_url,kyc_status,created_at), booking:bookings(booking_ref,status,pickup_at,return_at,vehicle:vehicles(brand,model,plate_number))",
       )
       .eq("vendor_id", id)
       .order("last_message_at", { ascending: false })

@@ -54,6 +54,30 @@ export async function geocodeCebuAddress(query: string, apiKey?: string): Promis
   return results;
 }
 
+export async function reverseGeocodeCebu(lat: number, lng: number, apiKey?: string): Promise<string | null> {
+  const key = apiKey?.trim();
+  if (!key || !Number.isFinite(lat) || Math.abs(lat) > 90 || !Number.isFinite(lng) || Math.abs(lng) > 180) {
+    return null;
+  }
+
+  try {
+    const response = await fetch(
+      `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${encodeURIComponent(key)}`,
+    );
+    if (!response.ok) return null;
+    const data: { status: string; results?: { formatted_address?: string }[] } = await response.json();
+    if (data.status === "OK" && Array.isArray(data.results)) {
+      for (const result of data.results) {
+        const address = result?.formatted_address;
+        if (typeof address === "string" && address.trim()) return address.trim();
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export type StatusTone = "green" | "blue" | "amber" | "red" | "gray";
 
 export function getStatusTone(status: string): StatusTone {

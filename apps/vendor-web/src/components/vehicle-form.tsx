@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Search } from "lucide-react";
 import {
@@ -9,13 +9,15 @@ import {
   TRANSMISSIONS,
   VEHICLE_CATEGORIES,
   geocodeCebuAddress,
+  reverseGeocodeCebu,
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { type Vehicle } from "@/lib/queries";
-import { documentAccept, submitDocument, uploadFile } from "@/lib/storage";
+import { documentAccept, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
 import { useAccount } from "./session";
 import { Alert, Field, Modal, useAction } from "./ui";
 import { useLive } from "./live-data";
+import { FilePreview } from "./file-preview";
 
 const PickupMap = dynamic(() => import("./pickup-map"), {
   ssr: false,
@@ -32,28 +34,41 @@ export function VehicleForm({
   const { user, vendor } = useAccount();
   const { refresh } = useLive();
   const { run, busy, error } = useAction();
-  const [address, setAddress] = useState(vehicle?.pickup_address || "");
-  const [lat, setLat] = useState(String(vehicle?.lat ?? CEBU_CENTER.lat));
-  const [lng, setLng] = useState(String(vehicle?.lng ?? CEBU_CENTER.lng));
+  const [address, setAddress] = useState(vehicle?.pickup_address || vendor.business_address || "");
+  const [pin, setPin] = useState({
+    lat: vehicle?.lat ?? CEBU_CENTER.lat,
+    lng: vehicle?.lng ?? CEBU_CENTER.lng,
+  });
   const [results, setResults] = useState<Awaited<ReturnType<typeof geocodeCebuAddress>>>([]);
-  const [searched, setSearched] = useState(false);
-  const [searching, setSearching] = useState(false);
+  const requestSequence = useRef(0);
+  const [lookup, setLookup] = useState<"idle" | "searching" | "resolving" | "no-match" | "unresolved">("idle");
   const [savedId, setSavedId] = useState("");
   const [document, setDocument] = useState<File | null>(null);
-  function pick(latitude: number, longitude: number) {
-    setLat(latitude.toFixed(6));
-    setLng(longitude.toFixed(6));
+  const [photos, setPhotos] = useState<{ id: string; file: File }[]>([]);
+  async function pick(lat: number, lng: number) {
+    const request = ++requestSequence.current;
+    setPin({ lat, lng });
+    setResults([]);
+    setLookup("resolving");
+    const resolved = await reverseGeocodeCebu(lat, lng, process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
+    if (request !== requestSequence.current) return;
+    if (resolved) setAddress(resolved);
+    setLookup(resolved ? "idle" : "unresolved");
   }
   async function search() {
-    setSearching(true);
-    try {
-      setResults(await geocodeCebuAddress(address.trim(), process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY));
-    } catch {
-      setResults([]);
-    } finally {
-      setSearching(false);
-      setSearched(true);
+    const request = ++requestSequence.current;
+    setLookup("searching");
+    setResults([]);
+    const matches = await geocodeCebuAddress(address.trim(), process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY)
+      .catch(() => []);
+    if (request !== requestSequence.current) return;
+    const first = matches[0];
+    if (first) {
+      setPin({ lat: first.lat, lng: first.lng });
+      setAddress(first.display_name);
     }
+    if (matches.length > 1) setResults(matches);
+    setLookup(first ? "idle" : "no-match");
   }
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -62,15 +77,15 @@ export function VehicleForm({
     void run(async () => {
       let id = savedId;
       if (!id) {
-        let images = vehicle?.images ?? [];
-        const photo = form.get("photo") as File | null;
-        let path: string | undefined;
-        if (photo?.size) {
-          path = await uploadFile("vehicle-images", user.id, photo);
-          images = [
-            supabase.storage.from("vehicle-images").getPublicUrl(path).data.publicUrl,
-            ...images,
-          ];
+        const paths: string[] = [];
+        const bucket = supabase.storage.from("vehicle-images");
+        try {
+          for (const photo of photos) {
+            paths.push(await uploadFile("vehicle-images", user.id, photo.file));
+          }
+        } catch (uploadError) {
+          if (paths.length) await bucket.remove(paths);
+          throw uploadError;
         }
         const payload = {
           vendor_id: vendor.id,
@@ -85,10 +100,10 @@ export function VehicleForm({
           daily_rate: Number(input("daily_rate")),
           cdw_rate: Number(input("cdw_rate")),
           pickup_address: address.trim(),
-          lat: Number(lat),
-          lng: Number(lng),
+          lat: pin.lat,
+          lng: pin.lng,
           description: input("description") || null,
-          images,
+          images: [...paths.map((path) => bucket.getPublicUrl(path).data.publicUrl), ...(vehicle?.images ?? [])],
         };
         const result = vehicle
           ? await supabase
@@ -100,7 +115,7 @@ export function VehicleForm({
               .single()
           : await supabase.from("vehicles").insert(payload).select("id").single();
         if (result.error) {
-          if (path) await supabase.storage.from("vehicle-images").remove([path]);
+          if (paths.length) await bucket.remove(paths);
           throw result.error;
         }
         id = result.data.id;
@@ -194,9 +209,24 @@ export function VehicleForm({
               <Field wide label="Description">
                 <textarea name="description" defaultValue={vehicle?.description ?? ""} rows={3} />
               </Field>
-              <Field wide label="Vehicle photo">
-                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" />
+              <Field wide label="Vehicle photos">
+                <input type="file" accept={photoAccept} multiple disabled={busy}
+                  onChange={(e) => {
+                    const added = Array.from(e.target.files ?? [], (file) => ({ id: crypto.randomUUID(), file }));
+                    setPhotos((current) => [...current, ...added]);
+                    e.target.value = "";
+                  }}
+                />
               </Field>
+              {photos.length > 0 && (
+                <div className="wide preview-grid">
+                  {photos.map(({ id, file }) => (
+                    <FilePreview key={id} file={file} disabled={busy}
+                      onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
             <h3>Pickup location</h3>
             <Field label="Pickup address">
@@ -204,20 +234,25 @@ export function VehicleForm({
                 required
                 value={address}
                 onChange={(e) => {
+                  ++requestSequence.current;
                   setAddress(e.target.value);
-                  setSearched(false);
+                  setLookup("idle");
                   setResults([]);
                 }}
               />
             </Field>
+            {lookup === "resolving" && <small role="status">Resolving address from map pin…</small>}
+            {lookup === "unresolved" && (
+              <small role="status">Couldn’t resolve this pin’s address. Check the pickup address before saving.</small>
+            )}
             <button
               type="button"
               className="btn self-start"
-              disabled={!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || searching || !address.trim()}
+              disabled={!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || lookup === "searching" || !address.trim()}
               onClick={search}
             >
               <Search size={16} />
-              {searching ? "Searching…" : "Find address in Cebu"}
+              {lookup === "searching" ? "Searching…" : "Find on map"}
             </button>
             {results.length > 0 && (
               <div className="address-results">
@@ -227,9 +262,8 @@ export function VehicleForm({
                     key={r.lat + ":" + r.lng}
                     onClick={() => {
                       setAddress(r.display_name);
-                      pick(r.lat, r.lng);
+                      setPin({ lat: r.lat, lng: r.lng });
                       setResults([]);
-                      setSearched(false);
                     }}
                   >
                     {r.display_name}
@@ -237,34 +271,11 @@ export function VehicleForm({
                 ))}
               </div>
             )}
-            {searched && results.length === 0 && (
-              <small>No address found. Enter the pickup coordinates below.</small>
+            {lookup === "no-match" && (
+              <small role="status">No address found. Try a more specific address in Cebu.</small>
             )}
-            <PickupMap lat={Number.parseFloat(lat)} lng={Number.parseFloat(lng)} onPick={pick} />
-            <div className="form-grid">
-              <Field label="Latitude">
-                <input
-                  required
-                  type="number"
-                  step="any"
-                  min="-90"
-                  max="90"
-                  value={lat}
-                  onChange={(e) => setLat(e.target.value)}
-                />
-              </Field>
-              <Field label="Longitude">
-                <input
-                  required
-                  type="number"
-                  step="any"
-                  min="-180"
-                  max="180"
-                  value={lng}
-                  onChange={(e) => setLng(e.target.value)}
-                />
-              </Field>
-            </div>
+            <small>Click on the map or search an address above to place the pickup pin.</small>
+            <PickupMap lat={pin.lat} lng={pin.lng} onPick={pick} />
           </>
         )}
         {savedId && (
@@ -274,15 +285,17 @@ export function VehicleForm({
           <input
             type="file"
             accept={documentAccept}
+            disabled={busy}
             onChange={(e) => setDocument(e.target.files?.[0] ?? null)}
           />
         </Field>
+        {document && <FilePreview file={document} />}
         {error && <Alert>{error}</Alert>}
         <div className="actions modal-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Close
           </button>
-          <button className="btn primary" disabled={busy}>
+          <button className="btn primary" disabled={busy || lookup === "resolving" || lookup === "searching"}>
             {busy ? "Saving…" : savedId ? "Finish" : "Save vehicle"}
           </button>
         </div>

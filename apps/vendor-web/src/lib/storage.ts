@@ -1,21 +1,39 @@
 import { supabase } from "./supabase";
 
 export const documentAccept = "image/jpeg,image/png,application/pdf";
-type Bucket = "vehicle-images" | "kyc-documents" | "incident-evidence";
+export const photoAccept = "image/jpeg,image/png,image/webp";
+type Bucket = "avatars" | "vehicle-images" | "kyc-documents" | "incident-evidence";
 
 export async function uploadFile(bucket: Bucket, userId: string, file: File) {
   const allowed =
-    bucket === "vehicle-images"
-      ? ["image/png", "image/jpeg", "image/webp"]
+    bucket === "vehicle-images" || bucket === "avatars"
+      ? photoAccept.split(",")
       : documentAccept.split(",");
   if (!allowed.includes(file.type)) throw new Error("Choose a supported file type.");
   const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "-") || "upload";
-  const path = userId + "/" + Date.now() + "-" + name;
+  const prefix = bucket === "avatars" ? "vendor-logo-" : "";
+  const path = `${userId}/${prefix}${Date.now()}-${name}`;
   const { error } = await supabase.storage
     .from(bucket)
     .upload(path, file, { contentType: file.type });
   if (error) throw error;
   return path;
+}
+
+export async function saveVendorLogo(userId: string, vendorId: string, file: File) {
+  const path = await uploadFile("avatars", userId, file);
+  const publicUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  const { error } = await supabase.from("vendors")
+    .update({ logo_url: publicUrl })
+    .eq("id", vendorId)
+    .eq("owner_user_id", userId)
+    .select("id")
+    .single();
+  if (error) {
+    await supabase.storage.from("avatars").remove([path]);
+    throw error;
+  }
+  return publicUrl;
 }
 
 export async function submitDocument(

@@ -8,34 +8,48 @@ import '../models/profile_model.dart';
 
 class Attachment {
   final String name, mime;
+  final String? path;
   final Uint8List bytes;
-  Attachment._(this.name, this.mime, this.bytes);
+  Attachment._(this.name, this.mime, this.bytes, this.path);
 
   static Future<Attachment?> choose({ImageSource? imageSource}) async {
-    final XFile? image;
+    final String name;
+    final String? path;
+    final Uint8List bytes;
     if (imageSource != null) {
-      image = await ImagePicker().pickImage(
+      final image = await ImagePicker().pickImage(
         source: imageSource,
         maxWidth: 2400,
         imageQuality: 90,
       );
+      if (image == null) return null;
+      name = image.name;
+      path = image.path;
+      bytes = await image.readAsBytes();
     } else {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf'],
+        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
       );
-      image = file?.xFile;
+      if (file == null) return null;
+      name = file.name;
+      path = file.path;
+      bytes = await file.readAsBytes();
     }
-    if (image == null) return null;
-    final bytes = await image.readAsBytes();
     final mime = switch (bytes) {
       [0xff, 0xd8, 0xff, ...] => 'image/jpeg',
       [0x89, 0x50, 0x4e, 0x47, ...] => 'image/png',
+      [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ...] =>
+        'image/webp',
       [0x25, 0x50, 0x44, 0x46, ...] when imageSource == null =>
         'application/pdf',
-      _ => throw const FormatException('Choose a JPEG, PNG or PDF file.'),
+      _ => throw FormatException(
+        imageSource == null
+            ? 'Choose a JPEG, PNG, WebP or PDF file.'
+            : 'Choose a JPEG, PNG or WebP image.',
+      ),
     };
-    return Attachment._(image.name, mime, bytes);
+    return Attachment._(name, mime, bytes, path);
   }
 }
 

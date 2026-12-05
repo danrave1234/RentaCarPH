@@ -145,7 +145,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
               aria-label={"Vendor profile for " + vendor.business_name}
             >
               <span className="account-icon">
-                <Store size={16} />
+                {vendor.logo_url ? <img src={vendor.logo_url} alt="" /> : <Store size={16} />}
               </span>
               <span>{vendor.business_name}</span>
               <ChevronDown size={14} />

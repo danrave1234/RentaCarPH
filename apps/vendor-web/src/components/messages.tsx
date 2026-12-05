@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send } from "lucide-react";
-import { formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
+import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send, User } from "lucide-react";
+import { formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { errorText, useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, useAction, InboxSkeleton } from "./ui";
+import { Alert, Empty, Modal, Status, useAction, InboxSkeleton } from "./ui";
 
 function subject(c: Conversation) {
   return c.booking
@@ -24,11 +24,62 @@ function initials(name?: string | null) {
     .toUpperCase();
 }
 
+function RenterAvatar({ renter }: { renter: Conversation["renter"] }) {
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const url = renter?.avatar_url;
+  return (
+    <span className="avatar" aria-hidden="true">
+      {url && url !== failedUrl
+        ? <img src={url} alt="" onError={() => setFailedUrl(url)} />
+        : initials(renter?.full_name)}
+    </span>
+  );
+}
+
+function RenterProfile({ conversation, close }: { conversation: Conversation; close: () => void }) {
+  const { renter, booking } = conversation;
+  return (
+    <Modal title="Renter Profile" onClose={close}>
+      <div className="form-stack">
+        <div className="detail-banner renter-banner">
+          <RenterAvatar renter={renter} />
+          <div>
+            <h3>{renter?.full_name || "Renter"}</h3>
+            {renter?.kyc_status && <Status value={renter.kyc_status} />}
+          </div>
+        </div>
+        {renter ? (
+          <dl className="details">
+            <dt>Email</dt><dd>{renter.email || "—"}</dd>
+            <dt>Phone</dt><dd>{renter.phone || "—"}</dd>
+            <dt>Address</dt><dd>{renter.address || "—"}</dd>
+            <dt>Member Since</dt><dd>{formatDateShort(renter.created_at)}</dd>
+          </dl>
+        ) : <p>Renter details are unavailable.</p>}
+        {booking && (
+          <section>
+            <h3>Related Booking</h3>
+            <dl className="details">
+              <dt>Booking ref</dt><dd>{booking.booking_ref}</dd>
+              <dt>Vehicle</dt><dd>{vehicleName(booking.vehicle)}</dd>
+              <dt>Plate number</dt><dd>{booking.vehicle?.plate_number || "—"}</dd>
+              <dt>Pickup</dt><dd>{formatDateTimeShort(booking.pickup_at)}</dd>
+              <dt>Return</dt><dd>{formatDateTimeShort(booking.return_at)}</dd>
+              <dt>Status</dt><dd><Status value={booking.status} /></dd>
+            </dl>
+          </section>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 function Thread({ conversation: c, back }: { conversation: Conversation; back: () => void }) {
   const { user } = useAccount();
   const { refresh } = useLive();
   const messages = useRows(getMessages, c.id, "messages");
   const [body, setBody] = useState("");
+  const [profileOpen, setProfileOpen] = useState(false);
   const [readError, setReadError] = useState("");
   const { busy, error, run } = useAction();
   const visible = useRef<HTMLDivElement>(null);
@@ -72,11 +123,18 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
         <button className="icon-btn mobile-back" aria-label="Back to conversations" onClick={back}>
           <ArrowLeft size={18} />
         </button>
-        <span className="avatar">{initials(c.renter?.full_name)}</span>
-        <div>
-          <h3>{c.renter?.full_name || "Renter"}</h3>
-          <small>{subject(c)}</small>
-        </div>
+        <button className="renter-identity" aria-haspopup="dialog"
+          aria-label={`View profile for ${c.renter?.full_name || "renter"}`}
+          onClick={() => setProfileOpen(true)}>
+          <RenterAvatar renter={c.renter} />
+          <span className="conv-copy">
+            <strong>{c.renter?.full_name || "Renter"}</strong>
+            <small>{subject(c)}</small>
+          </span>
+        </button>
+        <button className="btn" aria-haspopup="dialog" onClick={() => setProfileOpen(true)}>
+          <User size={16} /> View Profile
+        </button>
       </header>
       <div ref={visible} className="message-scroll" role="log" aria-label="Message thread">
         <DataView resource={messages} skeleton={<InboxSkeleton threadOnly />}>
@@ -135,6 +193,7 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
           Send
         </button>
       </form>
+      {profileOpen && <RenterProfile conversation={c} close={() => setProfileOpen(false)} />}
     </section>
   );
 }
@@ -177,7 +236,7 @@ export function Messages() {
                       className={"conversation " + (current?.id === c.id ? "selected" : "")}
                       onClick={() => setSelected(c.id)}
                     >
-                      <span className="avatar">{initials(c.renter?.full_name)}</span>
+                      <RenterAvatar renter={c.renter} />
                       <span className="conv-copy">
                         <strong>{c.renter?.full_name || "Renter"}</strong>
                         <small>{subject(c)}</small>

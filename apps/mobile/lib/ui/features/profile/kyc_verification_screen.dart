@@ -61,7 +61,7 @@ class KycVerificationScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionTitle(t.value),
-                    const Text('JPEG, PNG or PDF'),
+                    const Text('JPEG, PNG, WebP or PDF'),
                     gap,
                     ActionButton(
                       'Upload ${t.value}',

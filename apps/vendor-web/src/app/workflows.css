@@ -371,6 +371,7 @@
 }
 .profile-banner {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.1rem;
   align-items: center;
   padding: 1.6rem;
@@ -386,6 +387,58 @@
   background: #fee2e2;
   border-radius: 1.1rem;
 }
+.store-icon img,
+.account-icon img,
+.avatar img,
+.preview-thumbnail img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  display: block;
+}
+.logo-preview {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.preview-grid {
+  display: grid;
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+}
+.file-preview {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: white;
+}
+.preview-thumbnail {
+  flex: none;
+  width: 4rem;
+  height: 4rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.4rem;
+  background: var(--rose);
+  color: #a51019;
+}
+.preview-caption {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.preview-caption strong { font-size: 0.88rem; }
+.preview-caption small { color: var(--muted); }
 .info-grid {
   gap: 1.2rem 2rem;
   padding: 1.35rem;
@@ -539,8 +592,22 @@
 .thread header {
   border-bottom: 1px solid var(--line);
 }
-.thread header h3 {
-  font-size: 1rem;
+.renter-identity {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  text-align: left;
+  gap: 0.65rem;
+}
+.renter-banner {
+  justify-content: flex-start;
+  overflow-wrap: anywhere;
+}
+.renter-banner .avatar {
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.25rem;
 }
 .message-scroll {
   flex: 1;

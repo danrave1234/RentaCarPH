@@ -95,7 +95,7 @@ export default function PickupMap({
   }, [lat, lng, state]);
 
   if (state === "error") {
-    return <p role="status">Map unavailable. Enter pickup coordinates below.</p>;
+    return <p role="status">The pickup map is unavailable.</p>;
   }
   return (
     <div

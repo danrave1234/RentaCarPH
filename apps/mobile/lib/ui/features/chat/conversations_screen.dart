@@ -2,12 +2,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/chat_model.dart';
 import '../../../data/repositories/chat_notification_repository.dart';
+import 'vendor_avatar.dart';
 
 class ConversationsScreen extends StatelessWidget {
   const ConversationsScreen({super.key});
@@ -29,9 +29,9 @@ class ConversationsScreen extends StatelessWidget {
               itemBuilder: (_, i) {
                 final room = rows[i];
                 return ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: rose,
-                    child: Icon(Icons.storefront, color: red),
+                  leading: VendorAvatar(
+                    logoUrl: room.logoUrl,
+                    ownerAvatarUrl: room.ownerAvatarUrl,
                   ),
                   title: Text(room.name),
                   subtitle: Text(
