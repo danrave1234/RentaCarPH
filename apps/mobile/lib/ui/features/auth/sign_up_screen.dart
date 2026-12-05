@@ -15,7 +15,8 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen> {
   final form = GlobalKey<FormState>();
-  String name = '', email = '', phone = '', password = '', confirm = '';
+  String name = '', email = '', phone = '', address = '';
+  String password = '', confirm = '';
   bool agreed = false;
   bool hidePassword = true, hideConfirm = true;
   Widget field(
@@ -88,6 +89,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           : 'Enter a valid mobile number.',
                     ),
                     field(
+                      'Address',
+                      Icons.location_on_outlined,
+                      (s) => address = s,
+                      keyboard: TextInputType.streetAddress,
+                    ),
+                    field(
                       'Password',
                       Icons.lock_outline,
                       (s) => password = s,
@@ -130,7 +137,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         }
                         final signedIn = await context
                             .read<AuthRepository>()
-                            .register(name, email, phone, password);
+                            .register(name, email, phone, address, password);
                         if (!context.mounted || signedIn) return;
                         notice(
                           context,

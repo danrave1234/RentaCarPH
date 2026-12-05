@@ -363,6 +363,20 @@ void main() {
     }
   });
 
+  testWidgets('Browse offers the expanded vehicle categories', (tester) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+
+    for (final label in ['Hatchback', 'MPV', 'Motorcycle']) {
+      final chip = find.widgetWithText(ChoiceChip, label);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ChoiceChip>(chip).selected, isTrue, reason: label);
+    }
+  });
+
   testWidgets('Browse lays out one, two, or three vehicles per row', (
     tester,
   ) async {

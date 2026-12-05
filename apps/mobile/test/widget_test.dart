@@ -42,6 +42,28 @@ void main() {
     },
   );
 
+  testWidgets('sign up requires a nonblank street address', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+    final address = find.widgetWithText(TextFormField, 'Address');
+    await tester.ensureVisible(address);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Address'))
+          .keyboardType,
+      TextInputType.streetAddress,
+    );
+    final form = tester.state<FormState>(find.byType(Form));
+    for (final value in ['', '   ', '42 Osmeña Boulevard, Cebu City']) {
+      await tester.enterText(address, value);
+      form.validate();
+      await tester.pump();
+      expect(
+        find.text('Enter address.'),
+        value.trim().isEmpty ? findsOneWidget : findsNothing,
+      );
+    }
+  });
+
   testWidgets('sign up toggles password and confirm password independently', (
     tester,
   ) async {

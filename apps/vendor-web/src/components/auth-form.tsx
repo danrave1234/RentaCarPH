@@ -28,6 +28,8 @@ export function AuthForm({ register = false }: { register?: boolean }) {
     void run(async () => {
       setNotice("");
       if (register) {
+        const businessAddress = String(fields.get("business_address") ?? "").trim();
+        if (!businessAddress) throw new Error("Enter your business address.");
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -37,7 +39,7 @@ export function AuthForm({ register = false }: { register?: boolean }) {
               full_name: fields.get("full_name"),
               phone: fields.get("phone"),
               business_name: fields.get("business_name"),
-              business_address: fields.get("business_address"),
+              business_address: businessAddress,
               vendor_setup_pending: true,
             },
             emailRedirectTo: window.location.origin + "/dashboard",

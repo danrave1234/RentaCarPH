@@ -33,13 +33,19 @@ class AuthRepository {
     String name,
     String email,
     String phone,
+    String address,
     String password,
   ) async {
     storage.remember = true;
     final response = await db.client.auth.signUp(
       email: email.trim(),
       password: password,
-      data: {'full_name': name.trim(), 'phone': phone.trim(), 'role': 'renter'},
+      data: {
+        'full_name': name.trim(),
+        'phone': phone.trim(),
+        'address': address.trim(),
+        'role': 'renter',
+      },
     );
     if (response.session != null) return true;
     final login = await db.client.auth.signInWithPassword(

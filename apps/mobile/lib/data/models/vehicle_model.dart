@@ -1,5 +1,19 @@
 import 'profile_model.dart';
 
+const vehicleCategories = [
+  'Sedan',
+  'Hatchback',
+  'SUV',
+  'MPV',
+  'Van',
+  'Pickup',
+  'Crossover',
+  'Coupe',
+  'Luxury',
+  'Minibus',
+  'Motorcycle',
+];
+
 class Vehicle {
   final String id,
       vendorId,

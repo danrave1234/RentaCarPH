@@ -13,7 +13,19 @@ export const CEBU_CENTER = {
   lng: 123.8854,
 } as const;
 
-export const VEHICLE_CATEGORIES = ["Sedan", "SUV", "Van", "Pickup"] as const;
+export const VEHICLE_CATEGORIES = [
+  "Sedan",
+  "Hatchback",
+  "SUV",
+  "MPV",
+  "Van",
+  "Pickup",
+  "Crossover",
+  "Coupe",
+  "Luxury",
+  "Minibus",
+  "Motorcycle",
+] as const;
 export const TRANSMISSIONS = ["Automatic", "Manual"] as const;
 export const FUEL_TYPES = ["Gasoline", "Diesel", "Hybrid", "Electric"] as const;
 

@@ -20,7 +20,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     (
       Icons.directions_car_outlined,
       'Verified Cebu Fleet',
-      'Browse inspected sedans, SUVs, vans, and pickups from verified Cebu City rental partners.',
+      'Browse inspected vehicles from verified Cebu City rental partners.',
     ),
     (
       Icons.map_outlined,

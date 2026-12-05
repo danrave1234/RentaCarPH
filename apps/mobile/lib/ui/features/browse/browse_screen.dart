@@ -8,6 +8,7 @@ import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/renter_view_models.dart';
 
@@ -102,7 +103,7 @@ class BrowseScreen extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final c in [null, 'Sedan', 'SUV', 'Van', 'Pickup'])
+                    for (final c in const [null, ...vehicleCategories])
                       Padding(
                         padding: const EdgeInsets.only(right: 7),
                         child: ChoiceChip(
