@@ -541,7 +541,7 @@
   border-bottom: 1px solid #f1edf0;
   border-left: 3px solid transparent;
 }
-.conversation.selected {
+.conversation[aria-pressed="true"] {
   background: var(--rose);
   border-left-color: #af1621;
 }

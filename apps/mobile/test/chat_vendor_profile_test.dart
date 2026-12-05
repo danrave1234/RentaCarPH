@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
@@ -51,7 +54,116 @@ class _Chat extends EmptyInbox {
   }
 }
 
+class _RoomChat extends _Chat {
+  _RoomChat() : super(true);
+
+  final committed = Completer<void>();
+  final messagesController = StreamController<List<ChatMessage>>.broadcast();
+  late final roomMessages = messagesController.stream;
+  int sends = 0;
+
+  @override
+  Future<String> open(String vendor, {String? bookingId}) async {
+    expect(vendor, 'vendor-1');
+    expect(bookingId, 'booking-1');
+    return 'room-1';
+  }
+
+  @override
+  Stream<List<ChatMessage>> messages(String room) => roomMessages;
+
+  final history = List.generate(
+    30,
+    (i) => ChatMessage.fromJson({
+      'id': 'm$i',
+      'sender_id': 'vendor',
+      'body': 'Older message $i',
+      'created_at': '2026-11-01T00:00:00Z',
+    }),
+  );
+
+  @override
+  Future<void> send(String room, String text) async {
+    expect(room, 'room-1');
+    sends++;
+    await committed.future;
+    messagesController.add([
+      ChatMessage.fromJson({
+        'id': 'sent',
+        'sender_id': 'renter',
+        'body': text,
+        'created_at': '2026-12-05T00:00:00Z',
+      }),
+      ...history,
+    ]);
+  }
+}
+
 void main() {
+  testWidgets(
+    'booking chat resolves its vendor, sends once, and shows the newest bubble',
+    (tester) async {
+      final chat = _RoomChat();
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () =>
+                    openChat(context, 'vendor-1', bookingId: 'booking-1'),
+                child: const Text('Message vendor'),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/messages/:id',
+            builder: (_, state) => ChatRoomScreen(
+              state.pathParameters['id']!,
+              state.extra as String?,
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      addTearDown(chat.messagesController.close);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<SupabaseService>.value(value: _Db()),
+            ...headerActionProviders(chat: chat),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.tap(find.text('Message vendor'));
+      await tester.pump();
+      await tester.pump();
+      chat.messagesController.add(chat.history);
+      await tester.pumpAndSettle();
+      expect(find.text('Cebu Rentals'), findsOneWidget);
+      final list = tester.widget<ListView>(find.byType(ListView));
+      list.controller!.jumpTo(600);
+      await tester.pumpAndSettle();
+      final send = find.widgetWithIcon(IconButton, Icons.send);
+      await tester.enterText(find.byType(TextField), 'See you soon');
+      await tester.tap(send);
+      await tester.pump();
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+      await tester.tap(send);
+      expect(chat.sends, 1);
+      chat.committed.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('See you soon').hitTestable(), findsOneWidget);
+      expect(list.controller!.offset, 0);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(tester.widget<IconButton>(send).onPressed, isNotNull);
+    },
+  );
+
   for (final linked in [true, false]) {
     testWidgets('opens vendor profile from chat (linked booking: $linked)', (
       tester,

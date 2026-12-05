@@ -162,7 +162,7 @@ GoRouter renterRouter(
                 path: ':id',
                 builder: (_, s) => ChatRoomScreen(
                   s.pathParameters['id']!,
-                  s.extra is String ? s.extra as String : 'Vendor chat',
+                  s.extra is String ? s.extra as String : null,
                   key: ValueKey(s.pathParameters['id']),
                 ),
               ),

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { BadgeCheck, ChevronRight, Eye, Search } from "lucide-react";
 import {
   formatDateRange,
@@ -291,9 +292,25 @@ export function BookingTable({
 }
 
 export function Reservations() {
+  return (
+    <Suspense fallback={<TableSkeleton cols={7} />}>
+      <ReservationList />
+    </Suspense>
+  );
+}
+
+function ReservationList() {
   const { vendor } = useAccount();
   const bookings = useRows(getBookings, vendor.id, "bookings");
-  const [status, setStatus] = useState("all");
+  const params = useSearchParams();
+  const requested = params.get("status") ?? "";
+  const status = statuses.includes(requested) ? requested : "all";
+  function setStatus(value: string) {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("status");
+    else url.searchParams.set("status", value);
+    window.history.replaceState(null, "", url);
+  }
   const [query, setQuery] = useState("");
   return (
     <div className="page-stack">

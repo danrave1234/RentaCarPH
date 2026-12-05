@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CarFront, Inbox, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CarFront, Inbox, X } from "lucide-react";
 import { getStatusTone, formatStatusLabel } from "@rentacarph/shared";
 import type { LucideIcon } from "lucide-react";
 import { errorText } from "./session";
@@ -135,20 +136,34 @@ export function Metric({
   icon: Icon,
   label,
   value,
+  href,
+  onClick,
 }: {
   icon: LucideIcon;
   label: string;
   value: React.ReactNode;
+  href?: string;
+  onClick?: () => void;
 }) {
+  const labelId = useId();
   return (
-    <div className="card metric">
+    <div className={"card metric" + (href || onClick ? " metric-action" : "")}>
       <span className="icon-box">
         <Icon size={22} />
       </span>
       <div>
-        <p>{label}</p>
+        <p id={labelId}>{label}</p>
         <strong>{value}</strong>
       </div>
+      {href ? (
+        <Link className="metric-link" href={href} aria-labelledby={labelId}>
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
+      ) : onClick && (
+        <button className="metric-link" aria-labelledby={labelId} aria-haspopup="dialog" onClick={onClick}>
+          <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }
@@ -175,11 +190,13 @@ export function Modal({
   onClose,
   children,
   busy = false,
+  wide = false,
 }: {
   title: string;
   onClose: () => void;
   children: React.ReactNode;
   busy?: boolean;
+  wide?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -197,7 +214,7 @@ export function Modal({
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      className="modal"
+      className={wide ? "modal modal-wide" : "modal"}
       onCancel={(e) => {
         e.preventDefault();
         if (!busy) onClose();

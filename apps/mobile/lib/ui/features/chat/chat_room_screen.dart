@@ -34,7 +34,8 @@ Future<void> openChat(
 }
 
 class ChatRoomScreen extends StatefulWidget {
-  final String id, title;
+  final String id;
+  final String? title;
   const ChatRoomScreen(this.id, this.title, {super.key});
   @override
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
@@ -42,10 +43,17 @@ class ChatRoomScreen extends StatefulWidget {
 
 class _ChatRoomScreenState extends State<ChatRoomScreen> {
   final compose = TextEditingController();
+  final scroll = ScrollController();
+  late final profile = widget.title == null
+      ? context.read<ChatNotificationRepository>().conversationProfile(
+          widget.id,
+        )
+      : null;
   bool sending = false;
   @override
   void dispose() {
     compose.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -55,7 +63,9 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     setState(() => sending = true);
     try {
       await context.read<ChatNotificationRepository>().send(widget.id, text);
-      if (mounted && compose.text == text) compose.clear();
+      if (!mounted) return;
+      if (compose.text == text) compose.clear();
+      if (scroll.hasClients) scroll.jumpTo(scroll.position.minScrollExtent);
     } catch (e) {
       if (mounted) notice(context, friendly(e));
     } finally {
@@ -68,32 +78,35 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
     final uid = context.read<SupabaseService>().uid,
         repo = context.read<ChatNotificationRepository>();
     return HeaderScaffold(
-      header: CurvedCrimsonHeader(
-        widget.title,
-        back: true,
-        compact: true,
-        actions: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Vendor profile',
-              color: Colors.white,
-              icon: const Icon(Icons.storefront_outlined),
-              onPressed: () {
-                FocusScope.of(context).unfocus();
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  showDragHandle: true,
-                  builder: (_) => _VendorProfileSheet(
-                    load: () => repo.conversationProfile(widget.id),
-                  ),
-                );
-              },
-            ),
-            const MainHeaderActions(),
-          ],
+      header: FutureBuilder<ChatVendorProfile>(
+        future: profile,
+        builder: (_, snapshot) => CurvedCrimsonHeader(
+          widget.title ?? snapshot.data?.businessName ?? 'Messages',
+          back: true,
+          compact: true,
+          actions: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: 'Vendor profile',
+                color: Colors.white,
+                icon: const Icon(Icons.storefront_outlined),
+                onPressed: () {
+                  FocusScope.of(context).unfocus();
+                  showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    useSafeArea: true,
+                    showDragHandle: true,
+                    builder: (_) => _VendorProfileSheet(
+                      load: () => repo.conversationProfile(widget.id),
+                    ),
+                  );
+                },
+              ),
+              const MainHeaderActions(),
+            ],
+          ),
         ),
       ),
       body: Builder(
@@ -109,6 +122,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                         icon: Icons.chat_outlined,
                       )
                     : ListView.builder(
+                        controller: scroll,
                         reverse: true,
                         padding: responsivePadding(context),
                         itemCount: rows.length,

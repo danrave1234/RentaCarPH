@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ArrowRight, Bell, CalendarCheck2, CalendarDays, CarFront, Wallet } from "lucide-react";
 import { formatPHP } from "@rentacarph/shared";
 import { getBookings, getPayments, getVehicles } from "@/lib/queries";
@@ -9,6 +10,7 @@ import { DataView, useLive, useRows } from "./live-data";
 import { Metric, SkeletonBar, TableSkeleton, FeedSkeleton } from "./ui";
 import { BookingTable } from "./reservations";
 import { NoticeFeed } from "./notifications";
+import { EarningsBreakdownModal } from "./finance";
 
 export function Dashboard() {
   const { vendor } = useAccount();
@@ -16,6 +18,7 @@ export function Dashboard() {
   const bookings = useRows(getBookings, vendor.id, "bookings");
   const vehicles = useRows(getVehicles, vendor.id, "vehicles");
   const payments = useRows(getPayments, vendor.id, "payments");
+  const [earningsOpen, setEarningsOpen] = useState(false);
   return (
     <div className="page-stack">
       <section className="hero">
@@ -38,16 +41,19 @@ export function Dashboard() {
         <Metric
           icon={CalendarDays}
           label="Total Reservations"
+          href="/reservations"
           value={<DataView resource={bookings} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>{(v) => v.length}</DataView>}
         />
         <Metric
           icon={CarFront}
           label="Listed Vehicles"
+          href="/vehicles"
           value={<DataView resource={vehicles} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>{(v) => v.length}</DataView>}
         />
         <Metric
           icon={CalendarCheck2}
           label="Confirmed Bookings"
+          href="/reservations?status=confirmed"
           value={
             <DataView resource={bookings} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>
               {(v) => v.filter((b) => b.status === "confirmed").length}
@@ -57,6 +63,7 @@ export function Dashboard() {
         <Metric
           icon={Wallet}
           label="Total Earnings"
+          onClick={() => setEarningsOpen(true)}
           value={
             <DataView resource={payments} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>
               {(v) =>
@@ -69,6 +76,7 @@ export function Dashboard() {
           }
         />
       </div>
+      {earningsOpen && <EarningsBreakdownModal onClose={() => setEarningsOpen(false)} />}
       <div className="dashboard-grid">
         <section className="card">
           <div className="card-heading">

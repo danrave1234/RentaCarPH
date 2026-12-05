@@ -664,6 +664,38 @@ textarea {
   color: var(--muted);
   font-weight: 550;
 }
+.metric-action {
+  position: relative;
+  cursor: pointer;
+  transition: transform 150ms ease, box-shadow 150ms ease;
+}
+.metric-link {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 0.85rem;
+  color: #8d6065;
+  border-radius: inherit;
+}
+.metric-action .alert button {
+  position: relative;
+  z-index: 1;
+}
+.metric-action:focus-within {
+  box-shadow: 0 4px 14px #420d161a;
+}
+@media (hover: hover) {
+  .metric-action:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 16px #420d161a;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .metric-action { transition: none; }
+  .metric-action:hover { transform: none; }
+}
 .metric strong {
   color: #20212a;
   display: block;
@@ -770,6 +802,7 @@ td b {
   width: min(100%, 29rem);
 }
 .notice {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 0.85rem;
@@ -817,20 +850,50 @@ td b {
 .compact .notice strong {
   font-size: 0.85rem;
 }
-.unread-dot {
-  width: 1.4rem;
-  height: 1.4rem;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-}
-.unread-dot::after {
+.notice-link::after {
   content: "";
-  display: block;
-  width: 0.46rem;
-  height: 0.46rem;
-  background: #c62330;
-  border-radius: 50%;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.notice:hover, .notice:focus-within {
+  background: var(--rose);
+}
+.notice-read {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.5rem;
+  color: var(--red);
+  background: var(--rose);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.notice-read:hover {
+  background: #fee2e2;
+}
+.modal.modal-wide {
+  width: min(64rem, calc(100vw - 1.5rem));
+}
+.earnings-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+.earnings-summary > div {
+  padding: 0.85rem;
+  background: #faf7f7;
+  border-radius: 0.65rem;
+}
+.earnings-summary dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.earnings-summary dd {
+  margin: 0.25rem 0 0;
+  font-weight: 650;
 }
 .toast {
   position: fixed;

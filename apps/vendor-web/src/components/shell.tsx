@@ -77,7 +77,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
               >
                 <Icon size={19} />
                 <span>{name}</span>
-                {!!count && <b className="nav-count">{count}</b>}
+                {!!count && <b className="nav-count" aria-label={count + " unread"}>{count}</b>}
               </Link>
             );
           })}

@@ -44,6 +44,7 @@ const LiveData = createContext<{
   cache: ResourceCache;
   refresh: (...keys: string[]) => void;
   notices: Resource<Tables<"notifications">[]>;
+  markNoticesRead: (id?: string) => Promise<void>;
   unreadMessages: Resource<number>;
 } | null>(null);
 
@@ -81,7 +82,43 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
     return count ?? 0;
   }, [user.id, vendor.id]);
-  const notices = useResource(cache, "notifications:" + user.id, readNotices);
+  const storedNotices = useResource(cache, "notifications:" + user.id, readNotices);
+  const [marked, setMarked] = useState<Set<string>>(() => new Set());
+  const notices = {
+    ...storedNotices,
+    data: marked.size ? storedNotices.data?.map((n) => marked.has(n.id) ? { ...n, is_read: true } : n) : storedNotices.data,
+  };
+  useEffect(() => {
+    const rows = storedNotices.data;
+    if (!rows) return;
+    setMarked((previous) => {
+      if (!previous.size) return previous;
+      const remaining = new Set(rows.filter((n) => !n.is_read && previous.has(n.id)).map((n) => n.id));
+      return remaining.size === previous.size ? previous : remaining;
+    });
+  }, [storedNotices.data]);
+
+  async function markNoticesRead(id?: string) {
+    const ids = notices.data?.filter((n) => !n.is_read && (!id || n.id === id)).map((n) => n.id);
+    if (!ids?.length) return;
+    setMarked((previous) => new Set([...previous, ...ids]));
+    try {
+      let update = supabase.from("notifications").update({ is_read: true })
+        .eq("user_id", user.id).eq("is_read", false);
+      if (id) update = update.eq("id", id);
+      const { error } = await update;
+      if (error) throw error;
+    } catch (error) {
+      setMarked((previous) => {
+        const next = new Set(previous);
+        for (const failed of ids) next.delete(failed);
+        return next;
+      });
+      setPopup("Could not mark notifications as read. " + errorText(error));
+    } finally {
+      refresh("notifications");
+    }
+  }
   const unreadMessages = useResource(cache, "unread:" + vendor.id, readUnread);
   const alerts = user.user_metadata.vendor_alerts;
   useEffect(() => {
@@ -166,7 +203,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [popup]);
   return (
-    <LiveData.Provider value={{ cache, refresh, notices, unreadMessages }}>
+    <LiveData.Provider value={{ cache, refresh, notices, markNoticesRead, unreadMessages }}>
       {children}
       {popup && (
         <div role="status" className="toast">

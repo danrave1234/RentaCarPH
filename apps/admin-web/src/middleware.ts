@@ -4,7 +4,16 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
-  if (!request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"))) return response;
+  const clientNavigation =
+    request.headers.get("next-router-prefetch") === "1" ||
+    request.headers.get("rsc") === "1" ||
+    request.headers.get("purpose") === "prefetch" ||
+    request.nextUrl.searchParams.has("_rsc");
+  if (
+    request.method !== "GET" ||
+    clientNavigation ||
+    !request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"))
+  ) return response;
   const db = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
-import { noticeCategories, noticeGroup } from "@/lib/categories";
+import Link from "next/link";
+import { Bell, Check, CheckCheck } from "lucide-react";
+import { noticeCategories, noticeDestination, noticeGroup } from "@/lib/categories";
 import { formatRelativeTime, type Tables } from "@rentacarph/shared";
-import { supabase } from "@/lib/supabase";
-import { useAccount } from "./session";
 import { DataView, useLive } from "./live-data";
-import { Alert, Empty, useAction, FeedSkeleton } from "./ui";
+import { Empty, FeedSkeleton } from "./ui";
 
 export function NoticeFeed({
   rows,
@@ -16,22 +15,10 @@ export function NoticeFeed({
   rows: Tables<"notifications">[];
   compact?: boolean;
 }) {
-  const { user } = useAccount();
-  const { refresh } = useLive();
-  const { error, run, busy } = useAction();
-  async function mark(id: string) {
-    const { error } = await supabase
-      .from("notifications")
-      .update({ is_read: true })
-      .eq("id", id)
-      .eq("user_id", user.id);
-    if (error) throw error;
-    refresh("notifications");
-  }
+  const { markNoticesRead } = useLive();
   if (!rows.length) return <Empty icon={Bell} title="No notifications" />;
   return (
     <div className={"notice-feed" + (compact ? " compact" : "")}>
-      {error && <Alert>{error}</Alert>}
       {rows.map((n) => {
         const Icon = noticeCategories.find((c) => c.key === noticeGroup(n.category))?.icon ?? Bell;
         return (
@@ -40,18 +27,23 @@ export function NoticeFeed({
               <Icon size={17} />
             </span>
             <div className="notice-body">
-              <strong>{n.title}</strong>
+              <strong>
+                <Link className="notice-link" href={noticeDestination(n)}
+                  onClick={() => void markNoticesRead(n.id)}>
+                  {n.title}
+                </Link>
+              </strong>
               {!compact && <p>{n.body}</p>}
               <small>{formatRelativeTime(n.created_at)}</small>
             </div>
             {!n.is_read && (
               <button
-                className="unread-dot"
-                title="Mark as read"
+                className="notice-read"
                 aria-label={"Mark as read: " + n.title}
-                onClick={() => void run(() => mark(n.id))}
-                disabled={busy}
-              />
+                onClick={() => void markNoticesRead(n.id)}
+              >
+                <Check size={15} aria-hidden="true" /> Mark as read
+              </button>
             )}
           </article>
         );
@@ -61,10 +53,9 @@ export function NoticeFeed({
 }
 
 export function Notifications() {
-  const { notices, refresh } = useLive();
-  const { user } = useAccount();
+  const { notices, markNoticesRead } = useLive();
   const [filter, setFilter] = useState("all");
-  const { busy, error, run } = useAction();
+  const allRead = !!notices.data?.length && notices.data.every((n) => n.is_read);
   return (
     <div className="page-stack">
       <div className="page-heading">
@@ -74,24 +65,13 @@ export function Notifications() {
         </div>
         <button
           className="btn"
-          disabled={busy || !notices.data?.some((n) => !n.is_read)}
-          onClick={() =>
-            void run(async () => {
-              const { error } = await supabase
-                .from("notifications")
-                .update({ is_read: true })
-                .eq("user_id", user.id)
-                .eq("is_read", false);
-              if (error) throw error;
-              refresh("notifications");
-            })
-          }
+          disabled={!notices.data?.length || allRead}
+          onClick={() => void markNoticesRead()}
         >
           <CheckCheck size={17} />
-          Mark All as Read
+          <span aria-live="polite">{allRead ? "All marked as read" : "Mark All as Read"}</span>
         </button>
       </div>
-      {error && <Alert>{error}</Alert>}
       <DataView resource={notices} skeleton={<FeedSkeleton rows={5} />}>
         {(rows) => (
           <>

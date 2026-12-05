@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Banknote,
   CalendarCheck2,
   CircleDollarSign,
@@ -14,7 +16,7 @@ import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@ren
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { useRows, DataView } from "./live-data";
-import { Empty, Metric, Status, TableSkeleton, SkeletonBar } from "./ui";
+import { Empty, Metric, Modal, Status, TableSkeleton, SkeletonBar } from "./ui";
 
 type Payment = Awaited<ReturnType<typeof getPayments>>[number];
 const ledgerColumns = [
@@ -160,6 +162,61 @@ function reportData(payments: Payment[]) {
     groups.set(key, row);
   }
   return { gross, fee, net, rows: Array.from(groups.values()).sort((a, b) => b.gross - a.gross) };
+}
+
+export function EarningsBreakdownModal({ onClose }: { onClose: () => void }) {
+  const { vendor } = useAccount();
+  const payments = useRows(getPayments, vendor.id, "payments");
+  return (
+    <Modal title="Earnings breakdown" onClose={onClose} wide>
+      <DataView resource={payments} skeleton={<TableSkeleton cols={7} />}>
+        {(rows) => {
+          const paid = rows.filter((p) => p.status === "paid");
+          const pending = rows.filter((p) => p.status === "pending").length;
+          const sum = (key: "amount" | "platform_commission" | "vendor_net") =>
+            formatPHP(paid.reduce((total, payment) => total + payment[key], 0), true);
+          return (
+            <>
+              <dl className="earnings-summary">
+                <div><dt>Gross Rental Revenue</dt><dd>{sum("amount")}</dd></div>
+                <div><dt>Platform Commission</dt><dd>{sum("platform_commission")}</dd></div>
+                <div><dt>Net Vendor Earnings</dt><dd>{sum("vendor_net")}</dd></div>
+                <div><dt>Paid vs Pending</dt><dd>{paid.length} paid · {pending} pending</dd></div>
+              </dl>
+              <h3>Paid payments</h3>
+              {paid.length ? (
+                <div className="table-wrap">
+                  <table className="responsive-table" aria-label="Paid payments">
+                    <thead><tr>
+                      {["Booking Ref", "Vehicle", "Method", "Gross Amount", "Commission", "Net Earnings", "Date"].map(
+                        (label) => <th key={label} scope="col">{label}</th>,
+                      )}
+                    </tr></thead>
+                    <tbody>
+                      {paid.map((p) => (
+                        <tr key={p.id}>
+                          <td data-label="Booking Ref" className="ref">{p.booking?.booking_ref || "—"}</td>
+                          <td data-label="Vehicle">{vehicleName(p.booking?.vehicle)}</td>
+                          <td data-label="Method">{method(p.method)}</td>
+                          <td data-label="Gross Amount">{formatPHP(p.amount, true)}</td>
+                          <td data-label="Commission">{formatPHP(p.platform_commission, true)}</td>
+                          <td data-label="Net Earnings"><b>{formatPHP(p.vendor_net, true)}</b></td>
+                          <td data-label="Date">{formatDateShort(p.paid_at ?? p.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <Empty icon={Receipt} title="No paid payments yet" />}
+            </>
+          );
+        }}
+      </DataView>
+      <div className="actions modal-actions">
+        <Link href="/transactions" className="btn primary">View All Transactions <ArrowRight size={16} /></Link>
+      </div>
+    </Modal>
+  );
 }
 
 function ReportSkeleton() {

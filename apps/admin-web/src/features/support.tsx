@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bell,
-  Check,
+  ChevronRight,
   CheckCheck,
   CircleDollarSign,
   MessageSquare,
@@ -41,7 +42,26 @@ import {
   Tabs,
 } from "@/components/ui";
 
+const alertRoutes = [
+  [/incident/i, "/incidents"],
+  [/message|conversation/i, "/messages"],
+  [/payment|transaction|refund|payout/i, "/transactions"],
+  [/booking|reservation|extension|schedule/i, "/reservations"],
+  [/vendor|permit/i, "/vendors"],
+  [/kyc|customer|renter/i, "/customers"],
+  [/vehicle|fleet/i, "/vehicles"],
+] as const;
+
+function alertDestination(alert: Tables<"notifications">) {
+  for (const text of [alert.category, alert.title]) {
+    const match = alertRoutes.find(([pattern]) => pattern.test(text));
+    if (match) return match[1];
+  }
+  return alert.booking_id ? "/reservations" : "/dashboard";
+}
+
 export function Notifications() {
+  const router = useRouter();
   const { profile, refreshUnread } = useAdmin();
   const load = useCallback(
     () =>
@@ -63,7 +83,11 @@ export function Notifications() {
     rows = data.filter((n) =>
       filter === "unread" ? !n.is_read : filter === "read" ? n.is_read : true,
     );
-  function mark(id?: string) {
+  function mark(alert?: Tables<"notifications">) {
+    if (alert?.is_read) {
+      router.push(alertDestination(alert));
+      return;
+    }
     void action.run(
       async () => {
         let q = client()
@@ -71,13 +95,15 @@ export function Notifications() {
           .update({ is_read: true })
           .eq("user_id", profile.id)
           .eq("is_read", false);
-        if (id) q = q.eq("id", id);
+        if (alert) q = q.eq("id", alert.id);
         const result = await q;
         if (result.error) throw result.error;
       },
       () => {
         source.refresh();
-        refreshUnread();
+        refreshUnread(alert ? data.filter((n) => !n.is_read && n.id !== alert.id).length : 0);
+        if (alert && window.location.pathname === "/notifications")
+          router.push(alertDestination(alert));
       },
     );
   }
@@ -113,32 +139,28 @@ export function Notifications() {
             <ul className="alerts">
               {rows.map((n) => (
                 <li className={n.is_read ? "" : "unread"} key={n.id}>
-                  <span className="icon-box">
-                    <Bell size={17} />
-                  </span>
-                  <div>
-                    <strong>{n.title}</strong>
-                    <p>{n.body}</p>
-                    <small>
-                      {formatStatusLabel(n.category)} ·{" "}
-                      {formatRelativeTime(n.created_at)}
-                    </small>
-                  </div>
-                  {!n.is_read && (
-                    <button
-                      className="text-button"
-                      disabled={action.busy}
-                      onClick={() => mark(n.id)}
-                    >
-                      <Check size={15} />
-                      Mark as read
-                    </button>
-                  )}
+                  <button className="alert-row" type="button" disabled={action.busy} onClick={() => mark(n)}>
+                    <span className="icon-box"><Bell size={18} /></span>
+                    <span className="alert-copy">
+                      <strong>{n.title}</strong>
+                      <span className="alert-body">{n.body}</span>
+                      <span className="alert-meta">
+                        {!n.is_read && <b>Unread</b>}
+                        <span>{formatStatusLabel(n.category)}</span>
+                        <time dateTime={n.created_at}>{formatRelativeTime(n.created_at)}</time>
+                      </span>
+                    </span>
+                    <ChevronRight size={16} aria-hidden />
+                  </button>
                 </li>
               ))}
             </ul>
           ) : (
-            <Empty text="No alerts to show." />
+            <div className="alerts-empty">
+              <span className="icon-box"><Bell size={22} /></span>
+              <strong>{filter === "unread" ? "You're all caught up" : filter === "read" ? "No read alerts yet" : "No notifications yet"}</strong>
+              <small>{filter === "read" ? "Alerts you mark as read will appear here." : "New alerts will appear here when they arrive."}</small>
+            </div>
           ))}
       </Section>
     </>

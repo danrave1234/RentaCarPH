@@ -24,38 +24,46 @@ class ConversationsScreen extends StatelessWidget {
     body: Builder(builder: _conversations),
   );
 
-  Widget _conversations(
-    BuildContext context,
-  ) => LiveSection<List<Conversation>>(
-    load: context.read<ChatNotificationRepository>().conversations,
-    skeleton: const SkeletonList(ConversationTileSkeleton()),
-    builder: (rows) => rows.isEmpty
-        ? const FeedbackState(
-            'Open a vehicle and choose Message Vendor to start a conversation.',
-            icon: Icons.forum_outlined,
-          )
-        : ListView.separated(
-            padding: responsivePadding(context),
-            itemCount: rows.length,
-            separatorBuilder: (_, _) => const Divider(),
-            itemBuilder: (_, i) {
-              final room = rows[i];
-              return ListTile(
-                leading: VendorAvatar(
-                  logoUrl: room.logoUrl,
-                  ownerAvatarUrl: room.ownerAvatarUrl,
-                ),
-                title: Text(room.name),
-                subtitle: Text(
-                  room.lastMessage,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () =>
-                    context.push('/messages/${room.id}', extra: room.name),
-              );
-            },
-          ),
+  Widget _conversations(BuildContext context) => RefreshIndicator(
+    onRefresh: () async {
+      try {
+        await context.read<ChatNotificationRepository>().refreshConversations();
+      } catch (error) {
+        if (context.mounted) notice(context, friendly(error));
+      }
+    },
+    child: LiveSection<List<Conversation>>(
+      load: context.read<ChatNotificationRepository>().conversations,
+      skeleton: const SkeletonList(ConversationTileSkeleton()),
+      builder: (rows) => rows.isEmpty
+          ? const FeedbackState(
+              'Open a vehicle and choose Message Vendor to start a conversation.',
+              icon: Icons.forum_outlined,
+            )
+          : ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: responsivePadding(context),
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => const Divider(),
+              itemBuilder: (_, i) {
+                final room = rows[i];
+                return ListTile(
+                  leading: VendorAvatar(
+                    logoUrl: room.logoUrl,
+                    ownerAvatarUrl: room.ownerAvatarUrl,
+                  ),
+                  title: Text(room.name),
+                  subtitle: Text(
+                    room.lastMessage,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      context.push('/messages/${room.id}', extra: room.name),
+                );
+              },
+            ),
+    ),
   );
 }

@@ -45,6 +45,13 @@ class QueryCache {
 
   T? peekStream<T>(String key) => _streams[key]?.latest as T?;
 
+  void updateStream<T>(String key, T Function(T) update) {
+    final stream = _streams[key] as ReplayQuery<T>?;
+    if (stream != null && stream._hasValue) {
+      stream._emit(update(stream.latest as T));
+    }
+  }
+
   Stream<T> watch<T>(String key, Stream<T> Function() factory) =>
       _streams.putIfAbsent(key, () => ReplayQuery<T>(factory))
           as ReplayQuery<T>;
@@ -137,11 +144,7 @@ class ReplayQuery<T> extends Stream<T> {
       _source = _factory().listen(
         (value) {
           if (generation != _generation) return;
-          _failure = null;
-          latest = value;
-          _hasValue = true;
-          updated = DateTime.now();
-          _events.add(value);
+          _emit(value);
         },
         onError: (Object error, StackTrace stack) {
           if (generation == _generation) _onError(error, stack);
@@ -155,6 +158,14 @@ class ReplayQuery<T> extends Stream<T> {
     } finally {
       if (generation == _generation) _starting = false;
     }
+  }
+
+  void _emit(T value) {
+    _failure = null;
+    latest = value;
+    _hasValue = true;
+    updated = DateTime.now();
+    _events.add(value);
   }
 
   void _onError(Object error, StackTrace stack) {

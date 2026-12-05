@@ -14,3 +14,17 @@ export function noticeGroup(category: string) {
   if (/messag|chat/i.test(category)) return "messages";
   return category;
 }
+
+export function noticeDestination(notice: { category: string; title: string; booking_id: string | null }) {
+  for (const text of [notice.category, notice.title]) {
+    if (/verif|permit/i.test(text)) return "/profile";
+    if (/incident/i.test(text)) return "/incidents";
+    switch (noticeGroup(text)) {
+      case "reservations": return "/reservations";
+      case "payments": return "/transactions";
+      case "vehicle_schedule": return "/vehicles";
+      case "messages": return "/messages";
+    }
+  }
+  return notice.booking_id ? "/reservations" : "/notifications";
+}

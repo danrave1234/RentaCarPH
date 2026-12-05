@@ -49,7 +49,7 @@ const links = [
 ] as const;
 const AdminContext = createContext<{
   profile: Tables<"profiles">;
-  refreshUnread: () => void;
+  refreshUnread: (remaining: number) => void;
 } | null>(null);
 export function useAdmin() {
   const admin = useContext(AdminContext);
@@ -68,7 +68,18 @@ export function Shell({
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
+  const accountTrigger = useRef<HTMLButtonElement>(null);
   const logout = useAction();
+  function signOut() {
+    void logout.run(async () => {
+      const r = await client().auth.signOut({ scope: "local" });
+      if (r.error) throw r.error;
+      clearAdminCache();
+      window.location.replace("/login");
+    });
+  }
   const getCount = useCallback(async () => {
     const r = await client()
       .from("notifications")
@@ -79,6 +90,12 @@ export function Shell({
     return r.count ?? 0;
   }, [admin.id]);
   const unread = useResource(getCount, "unread:" + admin.id);
+  const [readUpdate, setReadUpdate] = useState<{ count: number; updatedAt: number } | null>(null);
+  const count = readUpdate?.updatedAt === unread.updatedAt ? readUpdate.count : unread.data;
+  function refreshUnread(remaining: number) {
+    setReadUpdate({ count: remaining, updatedAt: unread.updatedAt });
+    unread.refresh();
+  }
   useLive("notifications", unread.refresh, "user_id=eq." + admin.id);
   useEffect(() => {
     const db = client();
@@ -94,7 +111,29 @@ export function Shell({
     if (drawer) drawerRef.current?.showModal();
     else drawerRef.current?.close();
   }, [drawer]);
-  useEffect(() => setDrawer(false), [path]);
+  useEffect(() => {
+    setDrawer(false);
+    setAccountOpen(false);
+  }, [path]);
+  useEffect(() => {
+    if (!accountOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !accountRef.current?.contains(event.target))
+        setAccountOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+        accountTrigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissOnEscape);
+    };
+  }, [accountOpen]);
   const nav = (
     <>
       <div className="sidebar-brand">
@@ -105,6 +144,7 @@ export function Shell({
           <Link
             key={href}
             href={href}
+            prefetch={true}
             aria-current={path === href ? "page" : undefined}
             onClick={() => setDrawer(false)}
             className={path === href ? "nav-link active" : "nav-link"}
@@ -118,13 +158,7 @@ export function Shell({
         <button
           className="nav-link"
           disabled={logout.busy}
-          onClick={() =>
-            logout.run(async () => {
-              const r = await client().auth.signOut({ scope: "local" });
-              if (r.error) throw r.error;
-              window.location.replace("/login");
-            })
-          }
+          onClick={signOut}
         >
           <LogOut size={18} />
           Log Out
@@ -135,7 +169,7 @@ export function Shell({
   );
   return (
     <AdminContext.Provider
-      value={{ profile: admin, refreshUnread: unread.refresh }}
+      value={{ profile: admin, refreshUnread }}
     >
       <aside className="sidebar desktop-sidebar no-print">{nav}</aside>
       <dialog
@@ -181,25 +215,54 @@ export function Shell({
               href="/notifications"
               aria-label={
                 "Notifications" +
-                (unread.data !== null ? ", " + unread.data + " unread" : "")
+                (count !== null ? ", " + count + " unread" : "")
               }
             >
               <Bell size={20} />
-              {!!unread.data && <b>{unread.data > 99 ? "99+" : unread.data}</b>}
+              {!!count && <b>{count > 99 ? "99+" : count}</b>}
             </Link>
-            <Link className="account" href="/settings">
-              <span className="account-icon">
-                <ShieldCheck size={19} />
-              </span>
-              <span>
-                <strong>System Administrator</strong>
-                <small>Admin Account</small>
-              </span>
-              <ChevronDown size={14} />
-            </Link>
+            <div className="account-menu" ref={accountRef} onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
+            }}>
+              <button
+                type="button"
+                ref={accountTrigger}
+                className="account"
+                aria-label={`System Administrator account for ${admin.full_name || admin.email}`}
+                aria-expanded={accountOpen}
+                aria-controls="account-panel"
+                onClick={() => setAccountOpen(!accountOpen)}
+              >
+                <span className="account-icon"><ShieldCheck size={20} /></span>
+                <span className="account-label">
+                  <strong>System Administrator</strong>
+                  <small>{admin.full_name || admin.email}</small>
+                </span>
+                <ChevronDown className="account-chevron" size={14} />
+              </button>
+              <div id="account-panel" className="account-panel" hidden={!accountOpen}>
+                <div className="account-details">
+                  <strong>{admin.full_name || admin.email}</strong>
+                  <small>{admin.email}</small>
+                  <span>Administrator</span>
+                </div>
+                <Link href="/settings" onClick={() => setAccountOpen(false)}>
+                  <Settings size={17} /> Account Settings
+                </Link>
+                <Link href="/notifications" onClick={() => setAccountOpen(false)}>
+                  <Bell size={17} /> Notifications
+                  {count !== null && <span className="menu-count" aria-label={`${count} unread`}>{count}</span>}
+                </Link>
+                <hr />
+                <button className="account-logout" type="button" disabled={logout.busy} onClick={signOut}>
+                  <LogOut size={17} /> Log Out
+                </button>
+                <Notice error={logout.error} />
+              </div>
+            </div>
           </div>
         </header>
-        <main className="page-content" key={path}>
+        <main className="page-content">
           {children}
         </main>
       </div>

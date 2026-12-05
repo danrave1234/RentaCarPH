@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send, User } from "lucide-react";
 import { formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
@@ -74,49 +74,117 @@ function RenterProfile({ conversation, close }: { conversation: Conversation; cl
   );
 }
 
-function Thread({ conversation: c, back }: { conversation: Conversation; back: () => void }) {
+type Message = Awaited<ReturnType<typeof getMessages>>[number];
+const mobileQuery = "(max-width: 860px)";
+function watchLayout(change: () => void) {
+  const media = window.matchMedia(mobileQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+const isMobile = () => window.matchMedia(mobileQuery).matches;
+
+function Thread({ conversation: c, back, outgoing, setOutgoing }: {
+  conversation: Conversation;
+  back: () => void;
+  outgoing: Message[];
+  setOutgoing: React.Dispatch<React.SetStateAction<Message[]>>;
+}) {
   const { user } = useAccount();
   const { refresh } = useLive();
   const messages = useRows(getMessages, c.id, "messages");
   const [body, setBody] = useState("");
+  const [sendingId, setSendingId] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [readError, setReadError] = useState("");
   const { busy, error, run } = useAction();
   const visible = useRef<HTMLDivElement>(null);
-  const lastId = messages.data?.at(-1)?.id;
+  const savedIds = new Set(messages.data?.map((m) => m.id));
+  const local = outgoing.filter((m) => m.conversation_id === c.id && !savedIds.has(m.id));
+  const rows = [...(messages.data ?? []), ...local];
+  const lastId = rows.at(-1)?.id;
+  const lastUnreadAt = messages.data?.findLast((m) => !m.is_read && m.sender_id !== user.id)?.created_at;
+  useEffect(() => {
+    if (!messages.data?.length) return;
+    const saved = new Set(messages.data.map((m) => m.id));
+    setOutgoing((previous) => {
+      const next = previous.filter((m) => !saved.has(m.id) || Date.parse(m.created_at) > Date.parse(c.last_message_at));
+      return next.length === previous.length ? previous : next;
+    });
+  }, [messages.data, c.last_message_at, setOutgoing]);
   useEffect(() => {
     if (visible.current) visible.current.scrollTop = visible.current.scrollHeight;
   }, [lastId]);
   useEffect(() => {
-    const unread = (messages.data ?? []).filter((m) => !m.is_read && m.sender_id !== user.id);
-    if (!unread.length) return;
+    setReadError("");
+    if (!lastUnreadAt) return;
+    const cutoff = lastUnreadAt;
     let active = true;
+    let marking = false;
     async function mark() {
-      if (document.visibilityState !== "visible" || !visible.current?.getClientRects().length)
-        return;
-      // A delivery that arrives during this request must stay unread until rendered.
-      const lastRenderedAt = unread[unread.length - 1].created_at;
-      const result = await supabase
-        .from("messages")
-        .update({ is_read: true })
-        .eq("conversation_id", c.id)
-        .neq("sender_id", user.id)
-        .eq("is_read", false)
-        .lte("created_at", lastRenderedAt);
-      if (!active) return;
-      if (result.error) setReadError(errorText(result.error));
-      else {
-        setReadError("");
+      if (!active || marking || document.visibilityState !== "visible") return;
+      marking = true;
+      try {
+        const { error } = await supabase.from("messages").update({ is_read: true })
+          .eq("conversation_id", c.id).neq("sender_id", user.id)
+          .eq("is_read", false).lte("created_at", cutoff);
+        if (error) throw error;
         refresh("messages");
+      } catch (error) {
+        marking = false;
+        if (active) setReadError(errorText(error));
       }
     }
     void mark();
     document.addEventListener("visibilitychange", mark);
+    window.addEventListener("focus", mark);
     return () => {
       active = false;
       document.removeEventListener("visibilitychange", mark);
+      window.removeEventListener("focus", mark);
     };
-  }, [messages.data, c.id, user.id, refresh]);
+  }, [lastUnreadAt, c.id, user.id, refresh]);
+
+  async function send() {
+    const message: Message = {
+      id: crypto.randomUUID(),
+      conversation_id: c.id,
+      sender_id: user.id,
+      body: body.trim(),
+      created_at: new Date().toISOString(),
+      is_read: false,
+      attachment_url: null,
+    };
+    setOutgoing((previous) => [...previous, message]);
+    setSendingId(message.id);
+    setBody("");
+    let createdAt: string;
+    try {
+      const { data, error } = await supabase.from("messages").insert({
+        id: message.id, conversation_id: c.id, sender_id: user.id, body: message.body,
+      }).select("created_at").single();
+      if (error) throw error;
+      createdAt = data.created_at;
+    } catch (error) {
+      setOutgoing((previous) => previous.filter((m) => m.id !== message.id));
+      setBody(message.body);
+      refresh("messages", "conversations");
+      throw error;
+    } finally {
+      setSendingId("");
+    }
+    setOutgoing((previous) => previous.map((m) => m.id === message.id ? { ...m, created_at: createdAt } : m));
+    try {
+      const { error } = await supabase.from("conversations")
+        .update({ last_message_text: message.body, last_message_at: createdAt })
+        .eq("id", c.id).eq("vendor_id", c.vendor_id)
+        .or("last_message_at.is.null,last_message_at.lt." + createdAt);
+      if (error) throw error;
+    } catch (error) {
+      throw new Error("Message sent, but the conversation preview could not be saved. " + errorText(error));
+    } finally {
+      refresh("messages", "conversations");
+    }
+  }
   return (
     <section className="thread">
       <header>
@@ -137,7 +205,7 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
         </button>
       </header>
       <div ref={visible} className="message-scroll" role="log" aria-label="Message thread">
-        <DataView resource={messages} skeleton={<InboxSkeleton threadOnly />}>
+        <DataView resource={{ ...messages, data: messages.data || local.length ? rows : undefined }} skeleton={<InboxSkeleton threadOnly />}>
           {(rows) =>
             rows.length ? (
               rows.map((m) => (
@@ -149,7 +217,7 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
                     <p>{m.body}</p>
                     <small>
                       {formatDateTimeShort(m.created_at)}
-                      {m.sender_id === user.id &&
+                      {m.id === sendingId ? "Sending…" : m.sender_id === user.id &&
                         (m.is_read ? (
                           <CheckCheck aria-label="Read" size={14} />
                         ) : (
@@ -170,15 +238,7 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!body.trim()) return;
-          void run(async () => {
-            const { error } = await supabase
-              .from("messages")
-              .insert({ conversation_id: c.id, sender_id: user.id, body: body.trim() });
-            if (error) throw error;
-            setBody("");
-            refresh("messages", "conversations");
-          });
+          if (body.trim()) void run(send);
         }}
       >
         <input
@@ -202,19 +262,36 @@ export function Messages() {
   const { vendor } = useAccount();
   const list = useRows(getConversations, vendor.id, "conversations");
   const [selected, setSelected] = useState("");
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const mobile = useSyncExternalStore(watchLayout, isMobile, () => true);
+  const [outgoing, setOutgoing] = useState<Message[]>([]);
   const [query, setQuery] = useState("");
+  const stored = list.data;
+  useEffect(() => {
+    if (stored && !stored.some((c) => c.id === selected)) {
+      setSelected(stored[0]?.id ?? "");
+      setMobileOpen(false);
+    }
+  }, [stored, selected]);
   return (
     <DataView resource={list} skeleton={<InboxSkeleton />}>
-      {(rows) => {
+      {(storedRows) => {
+        const latest = new Map(outgoing.map((m) => [m.conversation_id, m]));
+        const rows = outgoing.length ? storedRows.map((c) => {
+          const message = latest.get(c.id);
+          return message && Date.parse(message.created_at) >= Date.parse(c.last_message_at)
+            ? { ...c, last_message_text: message.body, last_message_at: message.created_at }
+            : c;
+        }).sort((a, b) => Date.parse(b.last_message_at) - Date.parse(a.last_message_at)) : storedRows;
         const filtered = rows.filter((c) =>
           [c.renter?.full_name, subject(c), c.last_message_text]
             .join(" ")
             .toLowerCase()
             .includes(query.trim().toLowerCase()),
         );
-        const current = rows.find((c) => c.id === selected) || filtered[0];
+        const current = storedRows.find((c) => c.id === selected);
         return (
-          <div className={"card chat" + (selected ? " show-thread" : "")}>
+          <div className={"card chat" + (mobileOpen && current ? " show-thread" : "")}>
             <aside className="conversations">
               <div className="inbox-heading">
                 <h2>Conversations</h2>
@@ -233,8 +310,9 @@ export function Messages() {
                   filtered.map((c) => (
                     <button
                       key={c.id}
-                      className={"conversation " + (current?.id === c.id ? "selected" : "")}
-                      onClick={() => setSelected(c.id)}
+                      className="conversation"
+                      aria-pressed={current?.id === c.id && (!mobile || mobileOpen)}
+                      onClick={() => { setSelected(c.id); setMobileOpen(true); }}
                     >
                       <RenterAvatar renter={c.renter} />
                       <span className="conv-copy">
@@ -250,11 +328,13 @@ export function Messages() {
                 )}
               </div>
             </aside>
-            {current ? (
+            {current && (!mobile || mobileOpen) ? (
               <Thread
-                key={current.id + (selected ? "-selected" : "")}
+                key={current.id}
                 conversation={current}
-                back={() => setSelected("")}
+                back={() => setMobileOpen(false)}
+                outgoing={outgoing}
+                setOutgoing={setOutgoing}
               />
             ) : (
               <div className="thread">

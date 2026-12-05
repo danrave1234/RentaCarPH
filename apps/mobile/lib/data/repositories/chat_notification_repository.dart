@@ -9,12 +9,36 @@ class ChatNotificationRepository {
   final SupabaseService db;
   final QueryCache cache;
   ChatNotificationRepository(this.db, this.cache);
-  Stream<List<RenterNotification>> notifications() => cache.watch(
-    'notifications:${db.uid}',
-    () => db
-        .watch('notifications', 'user_id', db.uid)
-        .map((rows) => rows.map(RenterNotification.fromJson).toList()),
-  );
+
+  Stream<List<T>> _watch<T>(
+    String key,
+    Future<List<T>> Function() load,
+    Stream<List<T>> Function() updates,
+  ) => cache.watch(key, () async* {
+    yield await load();
+    yield* updates().handleError((Object _) {
+      // Keep the last snapshot visible while Realtime reconnects.
+    });
+  });
+
+  Stream<List<RenterNotification>> notifications() {
+    final uid = db.uid;
+    return _watch(
+      'notifications:$uid',
+      () async {
+        final rows = await db.client
+            .from('notifications')
+            .select()
+            .eq('user_id', uid)
+            .order('created_at', ascending: false);
+        return rows.map(RenterNotification.fromJson).toList();
+      },
+      () => db
+          .watch('notifications', 'user_id', uid)
+          .map((rows) => rows.map(RenterNotification.fromJson).toList()),
+    );
+  }
+
   Future<void> markRead(String id) async {
     await db.client
         .from('notifications')
@@ -24,22 +48,38 @@ class ChatNotificationRepository {
     cache.invalidate('notifications:${db.uid}');
   }
 
-  Stream<List<Conversation>> conversations() => cache.watch(
-    'conversations:${db.uid}',
-    () => db
-        .watch('conversations', 'renter_id', db.uid, order: 'last_message_at')
-        .asyncMap((_) async {
-          final rows = await db.client
-              .from('conversations')
-              .select(
-                'id,last_message_text,vendors(id,business_name,logo_url,'
-                'verification_status,owner:profiles!vendors_owner_user_id_fkey(avatar_url))',
-              )
-              .eq('renter_id', db.uid)
-              .order('last_message_at', ascending: false);
-          return rows.map(Conversation.fromJson).toList();
-        }),
-  );
+  Future<List<Conversation>> _loadConversations(
+    String uid, {
+    bool force = false,
+  }) => cache.fetch('conversations:$uid', () async {
+    final rows = await db.client
+        .from('conversations')
+        .select(
+          'id,last_message_text,vendors(id,business_name,logo_url,'
+          'verification_status,owner:profiles!vendors_owner_user_id_fkey(avatar_url))',
+        )
+        .eq('renter_id', uid)
+        .order('last_message_at', ascending: false);
+    return rows.map(Conversation.fromJson).toList();
+  }, force: force);
+
+  Stream<List<Conversation>> conversations() {
+    final uid = db.uid;
+    return _watch(
+      'conversations:$uid',
+      () => _loadConversations(uid),
+      () => db
+          .watch('conversations', 'renter_id', uid, order: 'last_message_at')
+          .asyncMap((_) => _loadConversations(uid, force: true)),
+    );
+  }
+
+  Future<void> refreshConversations() async {
+    final uid = db.uid;
+    cache.invalidate('conversations:$uid');
+    await _loadConversations(uid);
+  }
+
   Future<ChatVendorProfile> conversationProfile(
     String conversationId,
   ) => cache.fetch('conversationProfile:${db.uid}:$conversationId', () async {
@@ -93,20 +133,49 @@ class ChatNotificationRepository {
     }
   }
 
-  Stream<List<ChatMessage>> messages(String room) => cache.watch(
+  Stream<List<ChatMessage>> messages(String room) => _watch(
     'messages:$room',
+    () async {
+      final rows = await db.client
+          .from('messages')
+          .select()
+          .eq('conversation_id', room)
+          .order('created_at', ascending: false);
+      return rows.map(ChatMessage.fromJson).toList();
+    },
     () => db
         .watch('messages', 'conversation_id', room)
         .map((rows) => rows.map(ChatMessage.fromJson).toList()),
   );
+
   Future<void> send(String room, String text) async {
-    if (text.trim().isEmpty) return;
-    await db.client.from('messages').insert({
-      'conversation_id': room,
-      'sender_id': db.uid,
-      'body': text.trim(),
-    });
+    final body = text.trim(), uid = db.uid;
+    if (body.isEmpty) return;
+    final message = await db.client
+        .from('messages')
+        .insert({'conversation_id': room, 'sender_id': uid, 'body': body})
+        .select('id,sender_id,body,created_at')
+        .single();
+    final sent = ChatMessage.fromJson(message);
+    cache.updateStream<List<ChatMessage>>(
+      'messages:$room',
+      (rows) =>
+          [sent, ...rows.where((m) => m.id != sent.id)]
+            ..sort((a, b) => b.time.compareTo(a.time)),
+    );
     cache.invalidate('messages:$room');
-    cache.invalidate('conversations:${db.uid}');
+    final createdAt = message['created_at'] as String;
+    try {
+      await db.client
+          .from('conversations')
+          .update({'last_message_text': body, 'last_message_at': createdAt})
+          .eq('id', room)
+          .eq('renter_id', uid)
+          .or('last_message_at.is.null,last_message_at.lt.$createdAt');
+    } on Exception {
+      // The message is committed even if the preview update is denied or offline.
+    } finally {
+      cache.invalidate('conversations:$uid');
+    }
   }
 }
