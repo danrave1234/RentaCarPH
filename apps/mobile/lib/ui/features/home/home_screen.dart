@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -81,9 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(load);
       await featured;
     },
-    child: ListView(
+    child: ResponsiveListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: inset,
       children: [
         if (profile != null) ...[
           Align(

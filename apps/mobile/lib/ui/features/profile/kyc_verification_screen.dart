@@ -6,6 +6,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/profile_model.dart';
@@ -21,13 +23,14 @@ class KycVerificationScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final repo = context.read<AuthRepository>();
     return HeaderScaffold(
+      maxBodyWidth: ResponsiveFrame.formWidth,
       header: const CurvedCrimsonHeader(
         'Document Verification',
         back: true,
         compact: true,
+        actions: MainHeaderActions(),
       ),
-      body: ListView(
-        padding: inset,
+      body: ResponsiveListView(
         children: [
           LiveSection<Profile>(
             load: repo.profile,

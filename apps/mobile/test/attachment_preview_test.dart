@@ -11,6 +11,8 @@ import 'package:rentacarph_mobile/data/repositories/auth_repository.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:rentacarph_mobile/ui/features/profile/kyc_verification_screen.dart';
 
+import 'fixtures/header_actions.dart';
+
 final class _File extends PlatformFile {
   @override
   final String name;
@@ -74,8 +76,11 @@ void main() {
       addTearDown(() => FilePickerPlatform.instance = original);
       final auth = _Auth();
       await tester.pumpWidget(
-        Provider<AuthRepository>.value(
-          value: auth,
+        MultiProvider(
+          providers: [
+            Provider<AuthRepository>.value(value: auth),
+            ...headerActionProviders(),
+          ],
           child: const MaterialApp(home: KycVerificationScreen()),
         ),
       );

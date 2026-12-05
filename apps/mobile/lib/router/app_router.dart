@@ -32,9 +32,8 @@ GoRouter renterRouter(
   SessionViewModel session, {
   DateTime Function() clock = DateTime.now,
 }) {
-  final root = GlobalKey<NavigatorState>();
+  final signedInNavigator = GlobalKey<NavigatorState>();
   return GoRouter(
-    navigatorKey: root,
     initialLocation: '/home',
     refreshListenable: session,
     redirect: (_, state) {
@@ -64,98 +63,110 @@ GoRouter renterRouter(
       ),
       GoRoute(path: '/sign-up', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: '/recovery', builder: (_, _) => const RecoveryScreen()),
-      StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => _DoubleBackToExit(
-          clock: clock,
-          onBack: shell.currentIndex == 0 ? null : () => shell.goBranch(0),
-          child: _Tabs(shell),
-        ),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(path: '/browse', builder: (_, _) => const BrowseScreen()),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/bookings',
-                builder: (_, _) => const BookingsScreen(),
-                routes: [
-                  GoRoute(
-                    parentNavigatorKey: root,
-                    path: ':id/confirmed',
-                    builder: (_, s) => BookingConfirmedScreen(
-                      s.pathParameters['id']!,
-                      s.extra is Confirmation ? s.extra as Confirmation : null,
-                      key: ValueKey(s.pathParameters['id']),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/payments',
-                builder: (_, _) => const PaymentsScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/profile',
-                builder: (_, _) => const ProfileScreen(),
-                routes: [
-                  GoRoute(
-                    parentNavigatorKey: root,
-                    path: 'kyc',
-                    builder: (_, _) => const KycVerificationScreen(),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
-      GoRoute(path: '/map', builder: (_, _) => const MapLinkageScreen()),
-      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
-      GoRoute(
-        path: '/vehicles/:id',
-        builder: (_, s) => VehicleDetailScreen(
-          s.pathParameters['id']!,
-          key: ValueKey(s.pathParameters['id']),
-        ),
-      ),
-      GoRoute(
-        path: '/checkout/:id',
-        builder: (_, s) => CheckoutScreen(
-          s.pathParameters['id']!,
-          key: ValueKey(s.pathParameters['id']),
-        ),
-      ),
-      GoRoute(
-        path: '/notifications',
-        builder: (_, _) => const NotificationsScreen(),
-      ),
-      GoRoute(
-        path: '/messages',
-        builder: (_, _) => const ConversationsScreen(),
+      ShellRoute(
+        navigatorKey: signedInNavigator,
+        builder: (_, state, child) =>
+            _SignedInShell(uri: state.uri, child: child),
         routes: [
+          StatefulShellRoute.indexedStack(
+            builder: (_, _, shell) => _DoubleBackToExit(
+              clock: clock,
+              onBack: shell.currentIndex == 0 ? null : () => shell.goBranch(0),
+              child: _Tabs(shell),
+            ),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/browse',
+                    builder: (_, _) => const BrowseScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/bookings',
+                    builder: (_, _) => const BookingsScreen(),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: signedInNavigator,
+                        path: ':id/confirmed',
+                        builder: (_, s) => BookingConfirmedScreen(
+                          s.pathParameters['id']!,
+                          s.extra is Confirmation
+                              ? s.extra as Confirmation
+                              : null,
+                          key: ValueKey(s.pathParameters['id']),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/payments',
+                    builder: (_, _) => const PaymentsScreen(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/profile',
+                    builder: (_, _) => const ProfileScreen(),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: signedInNavigator,
+                        path: 'kyc',
+                        builder: (_, _) => const KycVerificationScreen(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          GoRoute(path: '/map', builder: (_, _) => const MapLinkageScreen()),
+          GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
           GoRoute(
-            path: ':id',
-            builder: (_, s) => ChatRoomScreen(
+            path: '/vehicles/:id',
+            builder: (_, s) => VehicleDetailScreen(
               s.pathParameters['id']!,
-              s.extra is String ? s.extra as String : 'Vendor chat',
               key: ValueKey(s.pathParameters['id']),
             ),
+          ),
+          GoRoute(
+            path: '/checkout/:id',
+            builder: (_, s) => CheckoutScreen(
+              s.pathParameters['id']!,
+              key: ValueKey(s.pathParameters['id']),
+            ),
+          ),
+          GoRoute(
+            path: '/notifications',
+            builder: (_, _) => const NotificationsScreen(),
+          ),
+          GoRoute(
+            path: '/messages',
+            builder: (_, _) => const ConversationsScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (_, s) => ChatRoomScreen(
+                  s.pathParameters['id']!,
+                  s.extra is String ? s.extra as String : 'Vendor chat',
+                  key: ValueKey(s.pathParameters['id']),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -202,94 +213,125 @@ class _TabsState extends State<_Tabs> {
     initialLocation: index == widget.shell.currentIndex,
   );
 
-  static const _items = [
-    BottomNavigationBarItem(
-      icon: Icon(Icons.home_outlined),
-      activeIcon: Icon(Icons.home),
-      label: 'Home',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.directions_car_outlined),
-      activeIcon: Icon(Icons.directions_car),
-      label: 'Browse',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.event_note_outlined),
-      label: 'Bookings',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.account_balance_wallet_outlined),
-      label: 'Payments',
-    ),
-    BottomNavigationBarItem(
-      icon: Icon(Icons.person_outline),
-      activeIcon: Icon(Icons.person),
-      label: 'Profile',
-    ),
-  ];
+  @override
+  Widget build(BuildContext context) {
+    if (context.dependOnInheritedWidgetOfExactType<_RailScope>() != null) {
+      return widget.shell;
+    }
+    return Scaffold(
+      body: widget.shell,
+      bottomNavigationBar: ColoredBox(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          child: BottomNavigationBar(
+            type: BottomNavigationBarType.fixed,
+            currentIndex: widget.shell.currentIndex,
+            selectedItemColor: red,
+            unselectedItemColor: muted,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            onTap: _selectBranch,
+            items: _items,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+const _tabletWidth = 720.0;
+const _tabPaths = ['/home', '/browse', '/bookings', '/payments', '/profile'];
+const _items = [
+  BottomNavigationBarItem(
+    icon: Icon(Icons.home_outlined),
+    activeIcon: Icon(Icons.home),
+    label: 'Home',
+  ),
+  BottomNavigationBarItem(
+    icon: Icon(Icons.directions_car_outlined),
+    activeIcon: Icon(Icons.directions_car),
+    label: 'Browse',
+  ),
+  BottomNavigationBarItem(
+    icon: Icon(Icons.event_note_outlined),
+    label: 'Bookings',
+  ),
+  BottomNavigationBarItem(
+    icon: Icon(Icons.account_balance_wallet_outlined),
+    label: 'Payments',
+  ),
+  BottomNavigationBarItem(
+    icon: Icon(Icons.person_outline),
+    activeIcon: Icon(Icons.person),
+    label: 'Profile',
+  ),
+];
+
+class _SignedInShell extends StatelessWidget {
+  const _SignedInShell({required this.uri, required this.child});
+
+  final Uri uri;
+  final Widget child;
+
+  int get selectedIndex => switch (uri.pathSegments.firstOrNull) {
+    'browse' || 'vehicles' || 'checkout' => 1,
+    'bookings' => 2,
+    'payments' => 3,
+    'profile' || 'settings' => 4,
+    _ => 0,
+  };
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 720;
+      if (constraints.maxWidth < _tabletWidth) return child;
       final extended = constraints.maxWidth >= 1000;
       return Scaffold(
         body: Row(
           children: [
-            if (wide) ...[
-              SafeArea(
-                right: false,
-                child: NavigationRail(
-                  extended: extended,
-                  minExtendedWidth: 192,
-                  labelType: extended
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  scrollable: true,
-                  selectedIndex: widget.shell.currentIndex,
-                  onDestinationSelected: _selectBranch,
-                  indicatorColor: roseTint,
-                  selectedIconTheme: const IconThemeData(color: crimson),
-                  selectedLabelTextStyle: const TextStyle(
-                    color: crimson,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  destinations: [
-                    for (final item in _items)
-                      NavigationRailDestination(
-                        icon: item.icon,
-                        selectedIcon: item.activeIcon,
-                        label: Text(item.label!),
-                      ),
-                  ],
+            SafeArea(
+              right: false,
+              child: NavigationRail(
+                extended: extended,
+                minExtendedWidth: 192,
+                labelType: extended
+                    ? NavigationRailLabelType.none
+                    : NavigationRailLabelType.all,
+                scrollable: true,
+                selectedIndex: selectedIndex,
+                onDestinationSelected: (index) => context.go(_tabPaths[index]),
+                indicatorColor: roseTint,
+                selectedIconTheme: const IconThemeData(color: crimson),
+                selectedLabelTextStyle: const TextStyle(
+                  color: crimson,
+                  fontWeight: FontWeight.w700,
                 ),
+                destinations: [
+                  for (final item in _items)
+                    NavigationRailDestination(
+                      icon: item.icon,
+                      selectedIcon: item.activeIcon,
+                      label: Text(item.label!),
+                    ),
+                ],
               ),
-              const VerticalDivider(width: 1),
-            ],
-            Expanded(child: widget.shell),
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(child: _RailScope(child: child)),
           ],
         ),
-        bottomNavigationBar: wide
-            ? null
-            : ColoredBox(
-                color: Colors.white,
-                child: SafeArea(
-                  top: false,
-                  child: BottomNavigationBar(
-                    type: BottomNavigationBarType.fixed,
-                    currentIndex: widget.shell.currentIndex,
-                    selectedItemColor: red,
-                    unselectedItemColor: muted,
-                    selectedFontSize: 12,
-                    unselectedFontSize: 12,
-                    onTap: _selectBranch,
-                    items: _items,
-                  ),
-                ),
-              ),
       );
     },
   );
+}
+
+// Tabs follow the outer shell's breakpoint, even after the rail narrows them.
+class _RailScope extends InheritedWidget {
+  const _RailScope({required super.child});
+
+  @override
+  bool updateShouldNotify(_RailScope oldWidget) => false;
 }
 
 class _DoubleBackToExit extends StatefulWidget {

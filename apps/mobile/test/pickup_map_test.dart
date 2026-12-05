@@ -13,6 +13,7 @@ import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
 import 'package:rentacarph_mobile/ui/features/browse/vehicle_detail_screen.dart';
 import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
 
+import 'fixtures/header_actions.dart';
 import 'fixtures/vehicle.dart';
 
 class _TestMaps extends GoogleMapsFlutterPlatform {
@@ -62,8 +63,11 @@ void main() {
     final repo = _RetryFleet();
     addTearDown(repo.cache.clear);
     await tester.pumpWidget(
-      Provider<VehicleRepository>.value(
-        value: repo,
+      MultiProvider(
+        providers: [
+          Provider<VehicleRepository>.value(value: repo),
+          ...headerActionProviders(),
+        ],
         child: const MaterialApp(home: MapLinkageScreen()),
       ),
     );
@@ -96,6 +100,7 @@ void main() {
         providers: [
           Provider<VehicleRepository>.value(value: repo),
           ChangeNotifierProvider(create: (_) => AccountViewModel()),
+          ...headerActionProviders(),
         ],
         child: const MaterialApp(home: VehicleDetailScreen('car')),
       ),

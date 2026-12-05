@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/update_dialog.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/services/app_update_service.dart';
@@ -34,9 +36,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) => HeaderScaffold(
-    header: const CurvedCrimsonHeader('Settings', back: true, compact: true),
-    body: ListView(
-      padding: inset,
+    header: const CurvedCrimsonHeader(
+      'Settings',
+      back: true,
+      compact: true,
+      actions: MainHeaderActions(),
+    ),
+    body: ResponsiveListView(
       children: [
         Panel(
           child: ValueListenableBuilder(

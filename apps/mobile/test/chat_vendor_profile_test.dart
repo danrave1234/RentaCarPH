@@ -2,16 +2,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
-import 'package:rentacarph_mobile/data/repositories/chat_notification_repository.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:rentacarph_mobile/ui/features/chat/chat_room_screen.dart';
+
+import 'fixtures/header_actions.dart';
 
 class _Db extends Fake implements SupabaseService {
   @override
   String get uid => 'renter';
 }
 
-class _Chat extends Fake implements ChatNotificationRepository {
+class _Chat extends EmptyInbox {
   final bool linked;
   _Chat(this.linked);
 
@@ -59,7 +60,7 @@ void main() {
         MultiProvider(
           providers: [
             Provider<SupabaseService>.value(value: _Db()),
-            Provider<ChatNotificationRepository>.value(value: _Chat(linked)),
+            ...headerActionProviders(chat: _Chat(linked)),
           ],
           child: const MaterialApp(home: ChatRoomScreen('room-1', 'Chat')),
         ),

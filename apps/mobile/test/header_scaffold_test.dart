@@ -2,8 +2,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rentacarph_mobile/core/widgets/curved_crimson_header.dart';
 import 'package:rentacarph_mobile/core/widgets/rentacar_logo.dart';
+import 'package:rentacarph_mobile/core/widgets/responsive.dart';
 
 void main() {
+  testWidgets('both tablet margins scroll the list and collapse the header', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.reset);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    const content = SizedBox(key: Key('content'), height: 2000);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HeaderScaffold(
+          header: const CurvedCrimsonHeader(
+            'Fleet',
+            subtitle: 'Available cars',
+          ),
+          body: Builder(
+            builder: (context) => ListView(
+              controller: scroll,
+              padding: responsivePadding(context),
+              children: const [content],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final header = find.byType(CurvedCrimsonHeader);
+    final expanded = tester.getSize(header).height;
+    final card = tester.getRect(find.byKey(content.key!));
+    expect(card.left, 180 + inset.left);
+    expect(card.right, 1020 - inset.right);
+    for (final x in [12.0, 1188.0]) {
+      expect(scroll.offset, 0);
+      expect(tester.getSize(header).height, expanded);
+      await tester.dragFrom(Offset(x, 600), const Offset(0, -220));
+      await tester.pumpAndSettle();
+      expect(scroll.offset, greaterThan(0), reason: 'Drag at x=$x');
+      expect(tester.getSize(header).height, lessThan(expanded));
+      expect(tester.getTopLeft(header).dy, 0);
+      scroll.jumpTo(0);
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('header animates across the two scroll thresholds', (
     tester,
   ) async {

@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -67,49 +68,51 @@ class PaymentsScreen extends StatelessWidget {
       actions: MainHeaderActions(),
       subtitle: 'View rental receipts and payment history.',
     ),
-    body: LiveSection<List<Payment>>(
-      load: context.read<BookingRepository>().payments,
-      skeleton: const SkeletonList(PaymentCardSkeleton()),
-      builder: (rows) => rows.isEmpty
-          ? const FeedbackState(
-              'Your rental payments will appear here.',
-              icon: Icons.account_balance_wallet_outlined,
-            )
-          : ListView.separated(
-              padding: inset,
-              itemCount: rows.length,
-              separatorBuilder: (_, _) => gap,
-              itemBuilder: (_, i) {
-                final p = rows[i];
-                return InkWell(
-                  onTap: () async {
-                    try {
-                      await receipt(context, p);
-                    } catch (e) {
-                      if (context.mounted) notice(context, friendly(e));
-                    }
-                  },
-                  child: Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(child: SectionTitle(php(p.amount))),
-                            StatusPill(p.status),
-                          ],
-                        ),
-                        Text(p.reference),
-                        Text(
-                          '${methodLabel(p.method)} · ${dateLabel(p.created)}',
-                          style: const TextStyle(color: muted),
-                        ),
-                      ],
-                    ),
+    body: Builder(builder: _payments),
+  );
+
+  Widget _payments(BuildContext context) => LiveSection<List<Payment>>(
+    load: context.read<BookingRepository>().payments,
+    skeleton: const SkeletonList(PaymentCardSkeleton()),
+    builder: (rows) => rows.isEmpty
+        ? const FeedbackState(
+            'Your rental payments will appear here.',
+            icon: Icons.account_balance_wallet_outlined,
+          )
+        : ListView.separated(
+            padding: responsivePadding(context),
+            itemCount: rows.length,
+            separatorBuilder: (_, _) => gap,
+            itemBuilder: (_, i) {
+              final p = rows[i];
+              return InkWell(
+                onTap: () async {
+                  try {
+                    await receipt(context, p);
+                  } catch (e) {
+                    if (context.mounted) notice(context, friendly(e));
+                  }
+                },
+                child: Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: SectionTitle(php(p.amount))),
+                          StatusPill(p.status),
+                        ],
+                      ),
+                      Text(p.reference),
+                      Text(
+                        '${methodLabel(p.method)} · ${dateLabel(p.created)}',
+                        style: const TextStyle(color: muted),
+                      ),
+                    ],
                   ),
-                );
-              },
-            ),
-    ),
+                ),
+              );
+            },
+          ),
   );
 }

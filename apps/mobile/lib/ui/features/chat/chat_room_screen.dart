@@ -7,6 +7,8 @@ import '../../../core/config/cebu_time.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -70,26 +72,32 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
         widget.title,
         back: true,
         compact: true,
-        actions: IconButton(
-          tooltip: 'Vendor profile',
-          color: Colors.white,
-          icon: const Icon(Icons.storefront_outlined),
-          onPressed: () {
-            FocusScope.of(context).unfocus();
-            showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              useSafeArea: true,
-              showDragHandle: true,
-              builder: (_) => _VendorProfileSheet(
-                load: () => repo.conversationProfile(widget.id),
-              ),
-            );
-          },
+        actions: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Vendor profile',
+              color: Colors.white,
+              icon: const Icon(Icons.storefront_outlined),
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  useSafeArea: true,
+                  showDragHandle: true,
+                  builder: (_) => _VendorProfileSheet(
+                    load: () => repo.conversationProfile(widget.id),
+                  ),
+                );
+              },
+            ),
+            const MainHeaderActions(),
+          ],
         ),
       ),
-      body: SafeArea(
-        child: Column(
+      body: Builder(
+        builder: (context) => Column(
           children: [
             Expanded(
               child: LiveSection<List<ChatMessage>>(
@@ -102,7 +110,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       )
                     : ListView.builder(
                         reverse: true,
-                        padding: inset,
+                        padding: responsivePadding(context),
                         itemCount: rows.length,
                         itemBuilder: (_, i) {
                           final m = rows[i], mine = m.sender == uid;
@@ -150,7 +158,13 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(10),
+              padding: responsivePadding(
+                context,
+                base: EdgeInsets.symmetric(
+                  horizontal: inset.left,
+                  vertical: 10,
+                ),
+              ),
               child: Row(
                 children: [
                   Expanded(

@@ -6,10 +6,12 @@ import '../cache/query_cache.dart';
 import '../config/cebu_time.dart';
 import '../theme/app_theme.dart';
 import 'php_format.dart';
+import 'responsive.dart';
 import 'skeletons.dart';
 
+export 'responsive.dart' show inset;
+
 const gap = SizedBox(height: 14);
-const inset = EdgeInsets.fromLTRB(18, 14, 18, 26);
 String friendly(Object error) => switch (error) {
   AuthException e => e.message,
   PostgrestException e => e.message,
@@ -91,6 +93,7 @@ class FeedbackState extends StatelessWidget {
         if (!constraints.hasBoundedHeight) return content;
         return SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
+          padding: responsivePadding(context, base: EdgeInsets.zero),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
             child: content,

@@ -8,6 +8,7 @@ import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/profile_model.dart';
@@ -87,8 +88,7 @@ class ProfileScreen extends StatelessWidget {
         actions: MainHeaderActions(),
         subtitle: 'Manage your renter account and verification.',
       ),
-      body: ListView(
-        padding: inset,
+      body: ResponsiveListView(
         children: [
           LiveSection<Profile>(
             load: repo.profile,

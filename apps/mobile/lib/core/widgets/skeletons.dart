@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'responsive.dart';
 
 class ShimmerBox extends StatefulWidget {
   final double? width;
@@ -244,7 +245,7 @@ class SkeletonList extends StatelessWidget {
   const SkeletonList(this.item, {super.key, this.count = 3});
   @override
   Widget build(BuildContext context) => ListView.separated(
-    padding: const EdgeInsets.all(16),
+    padding: responsivePadding(context, base: const EdgeInsets.all(16)),
     itemCount: count,
     itemBuilder: (_, _) => item,
     separatorBuilder: (_, _) => const SizedBox(height: 12),

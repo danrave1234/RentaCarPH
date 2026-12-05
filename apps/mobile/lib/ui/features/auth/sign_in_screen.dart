@@ -207,8 +207,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
   Widget build(BuildContext context) => HeaderScaffold(
     maxBodyWidth: ResponsiveFrame.formWidth,
     header: const CurvedCrimsonHeader('Reset password', compact: true),
-    body: ListView(
-      padding: inset,
+    body: ResponsiveListView(
       children: [
         TextField(
           obscureText: hidePassword,

@@ -69,46 +69,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         Expanded(
-          child: ResponsiveFrame(
-            maxWidth: ResponsiveFrame.formWidth,
-            child: PageView.builder(
-              controller: controller,
-              itemCount: slides.length,
-              onPageChanged: (page) => setState(() => index = page),
-              itemBuilder: (_, i) {
-                final (icon, title, description) = slides[i];
-                return Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(
-                          radius: 48,
-                          backgroundColor: rose,
-                          child: Icon(icon, size: 48, color: crimson),
-                        ),
-                        const SizedBox(height: 24),
-                        Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 25,
+          child: PageView.builder(
+            controller: controller,
+            itemCount: slides.length,
+            onPageChanged: (page) => setState(() => index = page),
+            itemBuilder: (_, i) {
+              final (icon, title, description) = slides[i];
+              return Center(
+                child: SingleChildScrollView(
+                  child: ResponsiveFrame(
+                    maxWidth: ResponsiveFrame.formWidth,
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          CircleAvatar(
+                            radius: 48,
+                            backgroundColor: rose,
+                            child: Icon(icon, size: 48, color: crimson),
                           ),
-                        ),
-                        gap,
-                        Text(
-                          description,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(height: 1.5, color: muted),
-                        ),
-                      ],
+                          const SizedBox(height: 24),
+                          Text(
+                            title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 25,
+                            ),
+                          ),
+                          gap,
+                          Text(
+                            description,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(height: 1.5, color: muted),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
         SafeArea(

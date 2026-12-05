@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -47,15 +49,17 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       'Vehicle Details',
       back: true,
       compact: true,
+      actions: MainHeaderActions(),
     ),
     body: FutureBuilder(
       future: car,
       initialData: context.read<VehicleRepository>().cache.peek<Vehicle>(
         'vehicle:${widget.id}',
       ),
-      builder: (_, s) => AsyncContent(
+      builder: (context, s) => AsyncContent(
         s,
         (v) => ListView(
+          padding: responsivePadding(context, base: EdgeInsets.zero),
           children: [
             Stack(
               children: [

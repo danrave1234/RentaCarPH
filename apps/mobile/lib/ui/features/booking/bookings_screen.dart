@@ -6,6 +6,7 @@ import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -62,7 +63,7 @@ class BookingsScreen extends StatelessWidget {
           children: [
             for (final closed in [false, true])
               Builder(
-                builder: (_) {
+                builder: (context) {
                   final items = rows.where((b) => b.closed == closed).toList();
                   if (closed) {
                     items.sort((a, b) => b.end.compareTo(a.end));
@@ -82,7 +83,7 @@ class BookingsScreen extends StatelessWidget {
                             )
                           : ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
-                              padding: inset,
+                              padding: responsivePadding(context),
                               itemCount: items.length,
                               itemBuilder: (_, i) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),

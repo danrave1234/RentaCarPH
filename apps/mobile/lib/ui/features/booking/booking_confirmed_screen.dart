@@ -5,6 +5,8 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
@@ -49,6 +51,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
       'Booking receipt',
       back: true,
       compact: true,
+      actions: MainHeaderActions(),
     ),
     body: FutureBuilder(
       future: receipt,
@@ -58,8 +61,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
         (data) {
           final (b, p) = data;
           final v = b.vehicle;
-          return ListView(
-            padding: inset,
+          return ResponsiveListView(
             children: [
               Icon(
                 p.status == 'paid' ? Icons.check_circle : Icons.receipt_long,

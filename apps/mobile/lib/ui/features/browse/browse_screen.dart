@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/repositories/vehicle_repository.dart';
@@ -16,7 +17,6 @@ class BrowseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<BrowseViewModel>();
     return HeaderScaffold(
-      maxBodyWidth: 1320,
       header: const CurvedCrimsonHeader(
         'Browse vehicles',
         subtitle: 'Cebu City, Philippines',
@@ -31,7 +31,7 @@ class BrowseScreen extends StatelessWidget {
             _ => 1,
           };
           return ListView(
-            padding: inset,
+            padding: responsivePadding(context),
             children: [
               Row(
                 children: [

@@ -10,6 +10,11 @@ import '../cache/query_cache.dart';
 class MainHeaderActions extends StatelessWidget {
   const MainHeaderActions({super.key});
 
+  void _open(BuildContext context, String path) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null && router.state.uri.path != path) router.push(path);
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifications = context
@@ -20,7 +25,7 @@ class MainHeaderActions extends StatelessWidget {
       children: [
         IconButton(
           tooltip: 'Notifications',
-          onPressed: () => context.push('/notifications'),
+          onPressed: () => _open(context, '/notifications'),
           icon: StreamBuilder<List<RenterNotification>>(
             stream: notifications,
             initialData: notifications is ReplayQuery<List<RenterNotification>>
@@ -42,12 +47,12 @@ class MainHeaderActions extends StatelessWidget {
         IconButton(
           tooltip: 'Messages',
           icon: const Icon(Icons.chat_bubble_outline, color: Colors.white),
-          onPressed: () => context.push('/messages'),
+          onPressed: () => _open(context, '/messages'),
         ),
         IconButton(
           tooltip: 'Settings',
           icon: const Icon(Icons.settings_outlined, color: Colors.white),
-          onPressed: () => context.push('/settings'),
+          onPressed: () => _open(context, '/settings'),
         ),
       ],
     );

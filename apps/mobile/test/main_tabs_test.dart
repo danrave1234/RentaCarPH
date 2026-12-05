@@ -94,6 +94,10 @@ class _Db extends Fake implements SupabaseService {}
 class _Vehicles extends VehicleRepository {
   _Vehicles(QueryCache cache) : super(_Db(), cache);
   @override
+  Future<Vehicle> detail(String id) async => testVehicle(id);
+  @override
+  Future<List<Json>> reviews(String id) async => [];
+  @override
   Future<List<Vehicle>> search(
     DateTime pickup,
     DateTime end, {
@@ -104,6 +108,14 @@ class _Vehicles extends VehicleRepository {
 }
 
 class _Bookings extends Fake implements BookingRepository {
+  @override
+  final cache = QueryCache();
+  @override
+  Future<Booking> booking(String id) async =>
+      (await watchBookings().first).singleWhere((b) => b.id == id);
+  @override
+  Future<Payment> payment(String id) async =>
+      (await payments().first).singleWhere((p) => p.bookingId == id);
   @override
   Stream<List<Booking>> watchBookings() => Stream.value(
     List.generate(
@@ -242,6 +254,9 @@ void main() {
         chat.events.add([]);
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/${label.toLowerCase()}');
+        expect(find.byType(BottomNavigationBar), findsNothing);
+        await tester.tap(find.byTooltip(label));
+        await tester.pumpAndSettle();
         if (label == 'Settings') {
           final intro = find.text('View App Introduction');
           await tester.ensureVisible(intro);
@@ -302,6 +317,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(rail, findsNothing);
     expect(tester.widget<BottomNavigationBar>(bar).currentIndex, 3);
+  });
+
+  testWidgets('tablet rail and header actions work on pushed screens', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(720, 1024);
+    addTearDown(tester.view.reset);
+    final router = await pumpTabs(tester);
+    final rail = find.byType(NavigationRail);
+    for (final (path, title, index) in [
+      ('/vehicles/0', 'Vehicle Details', 1),
+      ('/checkout/0', 'Secure Payment and Booking', 1),
+      ('/bookings/0/confirmed', 'Booking receipt', 2),
+      ('/settings', 'Settings', 4),
+      ('/notifications', 'Notifications', 0),
+    ]) {
+      unawaited(router.push<void>(path));
+      await tester.pump();
+      chat.events.add([]);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, path);
+      expect(tester.widget<NavigationRail>(rail).selectedIndex, index);
+      expect(find.byType(BottomNavigationBar), findsNothing);
+      final header = find.widgetWithText(CurvedCrimsonHeader, title);
+      final actions = find.descendant(
+        of: header,
+        matching: find.byType(MainHeaderActions),
+      );
+      for (final label in ['Notifications', 'Messages', 'Settings']) {
+        expect(
+          find
+              .descendant(of: actions, matching: find.byTooltip(label))
+              .hitTestable(),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(
+        find.descendant(of: rail, matching: find.text('Payments')),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/payments');
+      expect(tester.widget<NavigationRail>(rail).selectedIndex, 3);
+    }
   });
 
   testWidgets('Browse lays out one, two, or three vehicles per row', (
@@ -390,8 +449,11 @@ void main() {
     (tester) async {
       updates.latestResult.value = _current;
       await tester.pumpWidget(
-        Provider<AppUpdateService>.value(
-          value: updates,
+        MultiProvider(
+          providers: [
+            Provider<ChatNotificationRepository>.value(value: chat),
+            Provider<AppUpdateService>.value(value: updates),
+          ],
           child: const MaterialApp(home: SettingsScreen()),
         ),
       );

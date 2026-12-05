@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
@@ -209,6 +210,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
         'Google Map Linkage',
         back: true,
         compact: true,
+        actions: MainHeaderActions(),
       ),
       body: StreamBuilder<List<Vehicle>>(
         stream: repo.watchFleet(),

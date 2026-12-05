@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -105,21 +107,17 @@ class _CheckoutForm extends StatelessWidget {
         draft = vm.draft,
         method = vm.method;
     return HeaderScaffold(
+      maxBodyWidth: ResponsiveFrame.formWidth,
       header: const CurvedCrimsonHeader(
         'Secure Payment and Booking',
         back: true,
-        centerLogo: true,
         compact: true,
-        actions: Icon(
-          Icons.verified_user_outlined,
-          color: Colors.white,
-          size: 30,
-        ),
+        actions: MainHeaderActions(),
       ),
       body: FutureBuilder(
         future: vm.vehicle,
         initialData: vm.vehicles.cache.peek<Vehicle>('vehicle:${vm.vehicleId}'),
-        builder: (_, s) => AsyncContent(
+        builder: (context, s) => AsyncContent(
           s,
           (v) {
             final q = RentalQuote.calculate(
@@ -129,126 +127,112 @@ class _CheckoutForm extends StatelessWidget {
               end,
             );
             return ListView(
-              padding: EdgeInsets.zero,
+              padding: responsivePadding(context),
               children: [
-                Padding(
-                  padding: inset,
+                Panel(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SectionTitle('Booking Summary'),
+                      gap,
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: VehiclePhoto(v.images.firstOrNull, height: 130),
+                      ),
+                      gap,
+                      Text(
+                        v.title,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text('${v.seats} Seats   ·   ${v.transmission}'),
+                      Text(v.address),
+                    ],
+                  ),
+                ),
+                gap,
+                if (draft == null)
+                  IgnorePointer(
+                    ignoring: vm.preparing,
+                    child: RentalDates(pickup, end, vm.changeDates),
+                  )
+                else
+                  Panel(
+                    child: Text(
+                      '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
+                    ),
+                  ),
+                gap,
+                Panel(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Panel(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SectionTitle('Booking Summary'),
-                            gap,
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: VehiclePhoto(
-                                v.images.firstOrNull,
-                                height: 130,
-                              ),
-                            ),
-                            gap,
-                            Text(
-                              v.title,
-                              style: const TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text('${v.seats} Seats   ·   ${v.transmission}'),
-                            Text(v.address),
-                          ],
-                        ),
-                      ),
+                      const SectionTitle('Rental Fees Breakdown'),
                       gap,
-                      if (draft == null)
-                        IgnorePointer(
-                          ignoring: vm.preparing,
-                          child: RentalDates(pickup, end, vm.changeDates),
-                        )
-                      else
-                        Panel(
-                          child: Text(
-                            '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
-                          ),
-                        ),
+                      _fee(
+                        'Rental Rate (${q.days} ${q.days == 1 ? 'day' : 'days'})',
+                        q.subtotal,
+                      ),
+                      _fee(
+                        'Additional Charges: Collision Damage Waiver (CDW)',
+                        q.cdw,
+                      ),
                       gap,
                       Panel(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const SectionTitle('Rental Fees Breakdown'),
-                            gap,
-                            _fee(
-                              'Rental Rate (${q.days} ${q.days == 1 ? 'day' : 'days'})',
-                              q.subtotal,
-                            ),
-                            _fee(
-                              'Additional Charges: Collision Damage Waiver (CDW)',
-                              q.cdw,
-                            ),
-                            gap,
-                            Panel(
-                              color: rose,
-                              child: _fee(
-                                'Total Amount Payable',
-                                draft?.amount ?? q.total,
-                              ),
-                            ),
-                          ],
+                        color: rose,
+                        child: _fee(
+                          'Total Amount Payable',
+                          draft?.amount ?? q.total,
                         ),
-                      ),
-                      gap,
-                      const SectionTitle('Select Payment Method'),
-                      gap,
-                      for (final item in paymentMethods.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 7),
-                          child: Material(
-                            color: method == item.key ? rose : Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                color: method == item.key ? red : line,
-                              ),
-                            ),
-                            child: ListTile(
-                              onTap: vm.preparing
-                                  ? null
-                                  : () => vm.selectMethod(item.key),
-                              leading: Icon(
-                                method == item.key
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: red,
-                              ),
-                              title: Text(item.value),
-                              trailing: item.key == 'gcash'
-                                  ? const StatusPill(
-                                      'rejected',
-                                      label: 'Recommended',
-                                    )
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      const ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.lock_outline, color: red),
-                        title: Text('Secure simulated payment'),
-                        subtitle: Text(
-                          'Your reservation is confirmed after payment verification.',
-                        ),
-                      ),
-                      ActionButton(
-                        draft == null ? 'Pay and Book Now' : 'Resume payment',
-                        Icons.lock,
-                        () => checkout(context),
                       ),
                     ],
                   ),
+                ),
+                gap,
+                const SectionTitle('Select Payment Method'),
+                gap,
+                for (final item in paymentMethods.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Material(
+                      color: method == item.key ? rose : Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: method == item.key ? red : line,
+                        ),
+                      ),
+                      child: ListTile(
+                        onTap: vm.preparing
+                            ? null
+                            : () => vm.selectMethod(item.key),
+                        leading: Icon(
+                          method == item.key
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_off,
+                          color: red,
+                        ),
+                        title: Text(item.value),
+                        trailing: item.key == 'gcash'
+                            ? const StatusPill('rejected', label: 'Recommended')
+                            : null,
+                      ),
+                    ),
+                  ),
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.lock_outline, color: red),
+                  title: Text('Secure simulated payment'),
+                  subtitle: Text(
+                    'Your reservation is confirmed after payment verification.',
+                  ),
+                ),
+                ActionButton(
+                  draft == null ? 'Pay and Book Now' : 'Resume payment',
+                  Icons.lock,
+                  () => checkout(context),
                 ),
               ],
             );

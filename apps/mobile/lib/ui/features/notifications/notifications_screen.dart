@@ -6,6 +6,8 @@ import '../../../core/config/cebu_time.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/update_dialog.dart';
@@ -46,13 +48,14 @@ class NotificationsScreen extends StatelessWidget {
         'Notifications',
         back: true,
         compact: true,
+        actions: MainHeaderActions(),
       ),
       body: StreamBuilder<List<RenterNotification>>(
         stream: stream,
         initialData: replay?.latest,
         builder: (_, snapshot) => ValueListenableBuilder(
           valueListenable: context.read<AppUpdateService>().latestResult,
-          builder: (_, result, _) {
+          builder: (context, result, _) {
             final rows = snapshot.data ?? const <RenterNotification>[];
             final hasUpdate = result != null && result.hasUpdate;
             final feedback = snapshot.hasError
@@ -85,7 +88,7 @@ class NotificationsScreen extends StatelessWidget {
                   .add(n);
             }
             return ListView(
-              padding: inset,
+              padding: responsivePadding(context),
               children: [
                 if (hasUpdate) ...[_UpdateCard(result), gap],
                 if (snapshot.hasError) feedback,

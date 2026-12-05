@@ -239,9 +239,12 @@ class _HeaderScaffoldState extends State<HeaderScaffold> {
             removeTop: true,
             child: SafeArea(
               top: false,
-              child: ResponsiveFrame(
-                maxWidth: widget.maxBodyWidth,
-                child: HeaderScrollPage(child: widget.body),
+              child: LayoutBuilder(
+                builder: (_, constraints) => ResponsiveContentWidth(
+                  availableWidth: constraints.maxWidth,
+                  maxWidth: widget.maxBodyWidth,
+                  child: HeaderScrollPage(child: widget.body),
+                ),
               ),
             ),
           ),
