@@ -1,0 +1,55 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/models/notification_model.dart';
+import '../../data/repositories/chat_notification_repository.dart';
+import '../../data/services/app_update_service.dart';
+import '../cache/query_cache.dart';
+
+class MainHeaderActions extends StatelessWidget {
+  const MainHeaderActions({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final notifications = context
+        .read<ChatNotificationRepository>()
+        .notifications();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Notifications',
+          onPressed: () => context.push('/notifications'),
+          icon: StreamBuilder<List<RenterNotification>>(
+            stream: notifications,
+            initialData: notifications is ReplayQuery<List<RenterNotification>>
+                ? notifications.latest
+                : null,
+            builder: (_, snapshot) => ValueListenableBuilder(
+              valueListenable: context.read<AppUpdateService>().latestResult,
+              builder: (_, result, child) => Badge(
+                isLabelVisible:
+                    result?.hasUpdate == true ||
+                    (snapshot.data?.any((n) => !n.read) ?? false),
+                backgroundColor: Colors.amber,
+                child: child,
+              ),
+              child: const Icon(Icons.notifications_none, color: Colors.white),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Messages',
+          icon: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+          onPressed: () => context.push('/messages'),
+        ),
+        IconButton(
+          tooltip: 'Settings',
+          icon: const Icon(Icons.settings_outlined, color: Colors.white),
+          onPressed: () => context.push('/settings'),
+        ),
+      ],
+    );
+  }
+}

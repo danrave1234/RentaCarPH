@@ -36,6 +36,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int index = 0;
 
   Future<void> finish() async {
+    if (context.read<SessionViewModel>().userId != null && context.canPop()) {
+      context.pop();
+      return;
+    }
     try {
       await context.read<SessionViewModel>().completeOnboarding();
       if (mounted) context.go('/sign-in');

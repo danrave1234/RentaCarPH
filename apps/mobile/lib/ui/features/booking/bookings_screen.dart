@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -26,68 +27,85 @@ class BookingsScreen extends StatelessWidget {
       header: const CurvedCrimsonHeader(
         'My Bookings',
         subtitle: 'Track upcoming, active, and past Cebu rentals.',
-        footer: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-          child: TabBar(
-            labelColor: crimson,
-            unselectedLabelColor: muted,
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.tab,
-            indicator: BoxDecoration(
-              color: roseTint,
-              borderRadius: BorderRadius.all(Radius.circular(24)),
-            ),
-            tabs: [
-              Tab(
-                child: Text('Upcoming & Active', textAlign: TextAlign.center),
-              ),
-              Tab(
-                child: Text(
-                  'Completed & Cancelled',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
+        maxTextLines: 1,
+        actions: MainHeaderActions(),
       ),
-      body: LiveSection<List<Booking>>(
-        load: context.read<BookingRepository>().watchBookings,
-        skeleton: const SkeletonList(BookingCardSkeleton()),
-        builder: (rows) => TabBarView(
-          children: [
-            for (final closed in [false, true])
-              Builder(
-                builder: (_) {
-                  final items = rows.where((b) => b.closed == closed).toList();
-                  if (closed) items.sort((a, b) => b.end.compareTo(a.end));
-                  return RefreshIndicator(
-                    onRefresh: () async {
-                      final repo = context.read<BookingRepository>();
-                      repo.cache.invalidate('bookings:${repo.db.uid}');
-                    },
-                    child: items.isEmpty
-                        ? FeedbackState(
-                            closed
-                                ? 'No past bookings yet.'
-                                : 'Your upcoming rentals will appear here.',
-                            icon: Icons.event_available_outlined,
-                          )
-                        : ListView.builder(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: inset,
-                            itemCount: items.length,
-                            itemBuilder: (_, i) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: _BookingCard(items[i]),
-                            ),
-                          ),
-                  );
-                },
+      body: Column(
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(24)),
+              child: TabBar(
+                labelColor: crimson,
+                unselectedLabelColor: muted,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: roseTint,
+                  borderRadius: BorderRadius.all(Radius.circular(24)),
+                ),
+                tabs: [
+                  Tab(
+                    child: Text(
+                      'Upcoming & Active',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Tab(
+                    child: Text(
+                      'Completed & Cancelled',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
-          ],
-        ),
+            ),
+          ),
+          Expanded(
+            child: LiveSection<List<Booking>>(
+              load: context.read<BookingRepository>().watchBookings,
+              skeleton: const SkeletonList(BookingCardSkeleton()),
+              builder: (rows) => TabBarView(
+                children: [
+                  for (final closed in [false, true])
+                    Builder(
+                      builder: (_) {
+                        final items = rows
+                            .where((b) => b.closed == closed)
+                            .toList();
+                        if (closed) {
+                          items.sort((a, b) => b.end.compareTo(a.end));
+                        }
+                        return RefreshIndicator(
+                          onRefresh: () async {
+                            final repo = context.read<BookingRepository>();
+                            repo.cache.invalidate('bookings:${repo.db.uid}');
+                          },
+                          child: items.isEmpty
+                              ? FeedbackState(
+                                  closed ? 'No past bookings yet.' : 'Your upcoming rentals will appear here.',
+                                  icon: Icons.event_available_outlined,
+                                )
+                              : ListView.builder(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding: inset,
+                                  itemCount: items.length,
+                                  itemBuilder: (_, i) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 12),
+                                    child: _BookingCard(items[i]),
+                                  ),
+                                ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     ),
   );

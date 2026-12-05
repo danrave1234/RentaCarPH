@@ -53,7 +53,10 @@ Future<void> main() async {
           dispose: (_, cache) => cache.clear(),
         ),
         Provider.value(value: db),
-        Provider(create: (_) => AppUpdateService()),
+        Provider(
+          create: (_) => AppUpdateService(),
+          dispose: (_, service) => service.dispose(),
+        ),
         Provider(
           create: (c) => AuthRepository(db, storage, c.read<QueryCache>()),
         ),

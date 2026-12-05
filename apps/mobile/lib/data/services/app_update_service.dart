@@ -44,7 +44,8 @@ class AppUpdateService {
 
   final http.Client Function() _createClient;
   final Future<Directory> Function() _temporaryDirectory;
-  AppUpdateCheckResult? _cached;
+  final latestResult = ValueNotifier<AppUpdateCheckResult?>(null);
+  bool _disposed = false;
   DateTime? _expires;
   Future<AppUpdateCheckResult>? _checking;
   bool _downloading = false;
@@ -78,8 +79,9 @@ class AppUpdateService {
   Future<AppUpdateCheckResult> checkForUpdate({bool force = false}) {
     final pending = _checking;
     if (pending != null) return pending;
-    if (!force && _cached != null && DateTime.now().isBefore(_expires!)) {
-      return Future.value(_cached);
+    final cached = latestResult.value;
+    if (!force && cached != null && _expires?.isAfter(DateTime.now()) == true) {
+      return Future.value(cached);
     }
     return _checking = _fetchLatest().whenComplete(() => _checking = null);
   }
@@ -108,8 +110,8 @@ class AppUpdateService {
         installed,
         _parseRelease(release, installed),
       );
-      _cached = result;
       _expires = DateTime.now().add(const Duration(minutes: 15));
+      if (!_disposed) latestResult.value = result;
       return result;
     } finally {
       client.close();
@@ -215,4 +217,9 @@ class AppUpdateService {
 
   Future<void> installApk(String filePath) =>
       _channel.invokeMethod<void>('installApk', {'path': filePath});
+
+  void dispose() {
+    _disposed = true;
+    latestResult.dispose();
+  }
 }

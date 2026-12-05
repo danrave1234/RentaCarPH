@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
@@ -59,6 +60,8 @@ class PaymentsScreen extends StatelessWidget {
   Widget build(BuildContext context) => HeaderScaffold(
     header: const CurvedCrimsonHeader(
       'Payments',
+      maxTextLines: 1,
+      actions: MainHeaderActions(),
       subtitle: 'View rental receipts and payment history.',
     ),
     body: LiveSection<List<Payment>>(

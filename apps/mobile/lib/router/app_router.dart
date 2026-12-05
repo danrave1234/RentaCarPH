@@ -22,6 +22,7 @@ import '../ui/features/onboarding/onboarding_screen.dart';
 import '../ui/features/payments/payments_screen.dart';
 import '../ui/features/profile/kyc_verification_screen.dart';
 import '../ui/features/profile/profile_screen.dart';
+import '../ui/features/settings/settings_screen.dart';
 import '../ui/view_models/renter_view_models.dart';
 
 GoRouter renterRouter(SessionViewModel session) {
@@ -38,6 +39,7 @@ GoRouter renterRouter(SessionViewModel session) {
         return session.hasSeenOnboarding ? '/sign-in' : '/onboarding';
       }
       if (session.recovering) return path == '/recovery' ? null : '/recovery';
+      if (path == '/onboarding' && state.extra == true) return null;
       if (auth || path == '/onboarding' || path == '/recovery' || path == '/') {
         return '/home';
       }
@@ -106,6 +108,7 @@ GoRouter renterRouter(SessionViewModel session) {
         ],
       ),
       GoRoute(path: '/map', builder: (_, _) => const MapLinkageScreen()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
       GoRoute(
         path: '/vehicles/:id',
         builder: (_, s) => VehicleDetailScreen(
@@ -172,7 +175,7 @@ class _TabsState extends State<_Tabs> {
       }
       await showAppUpdateSheet(context, result.latest!, result.currentVersion);
     } catch (_) {
-      // Startup checks are best effort. Profile always offers a fresh check.
+      // Startup checks are best effort. Settings offers a fresh check.
     }
   }
 

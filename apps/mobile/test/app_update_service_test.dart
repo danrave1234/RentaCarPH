@@ -72,6 +72,7 @@ void main() {
         }),
       );
       final result = await service.checkForUpdate();
+      expect(service.latestResult.value, same(result));
       expect(result.currentVersion, '1.0.1');
       expect(result.hasUpdate, isTrue);
       final latest = result.latest!;
@@ -84,7 +85,8 @@ void main() {
       expect(latest.publishedAt, DateTime.utc(2026, 12, 1));
       await service.checkForUpdate();
       expect(requests, 1);
-      await service.checkForUpdate(force: true);
+      final refreshed = await service.checkForUpdate(force: true);
+      expect(service.latestResult.value, same(refreshed));
       expect(requests, 2);
     },
   );

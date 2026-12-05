@@ -9,6 +9,7 @@ class CurvedCrimsonHeader extends StatelessWidget {
   final Widget? actions, footer;
   final bool back, centerLogo, compact;
   final double? logoHeight;
+  final int? maxTextLines;
   const CurvedCrimsonHeader(
     this.title, {
     super.key,
@@ -19,6 +20,7 @@ class CurvedCrimsonHeader extends StatelessWidget {
     this.centerLogo = false,
     this.compact = false,
     this.logoHeight,
+    this.maxTextLines,
   });
   @override
   Widget build(BuildContext context) => ClipPath(
@@ -63,14 +65,20 @@ class CurvedCrimsonHeader extends StatelessWidget {
                 Row(
                   children: [
                     if (back) BackButton(color: Colors.white),
-                    const RentaCarLogo(),
-                    const Spacer(),
+                    const Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: RentaCarLogo(),
+                      ),
+                    ),
                     ?actions,
                   ],
                 ),
               SizedBox(height: compact ? 4 : 20),
               Text(
                 title,
+                maxLines: maxTextLines,
+                overflow: maxTextLines == null ? null : TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: compact ? 22 : 29,
                   height: 1.16,
@@ -84,6 +92,10 @@ class CurvedCrimsonHeader extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     subtitle!,
+                    maxLines: maxTextLines,
+                    overflow: maxTextLines == null
+                        ? null
+                        : TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontSize: 14),
                   ),
                 ),
@@ -123,7 +135,7 @@ class _Wave extends CustomClipper<Path> {
 }
 
 class HeaderScaffold extends StatelessWidget {
-  final CurvedCrimsonHeader header;
+  final Widget header;
   final Widget body;
   const HeaderScaffold({super.key, required this.header, required this.body});
   @override
