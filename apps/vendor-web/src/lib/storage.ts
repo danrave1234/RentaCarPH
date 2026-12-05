@@ -4,6 +4,15 @@ export const documentAccept = "image/jpeg,image/png,application/pdf";
 export const photoAccept = "image/jpeg,image/png,image/webp";
 type Bucket = "avatars" | "vehicle-images" | "kyc-documents" | "incident-evidence";
 
+export function isDefinitiveWriteRejection(error: { code?: unknown }, status: number) {
+  const code = typeof error.code === "string" ? error.code : "";
+  // A lost connection or an unknown transaction outcome can follow a successful commit.
+  if (status === 0 || status === 408 || status === 499 || code.startsWith("08") || code === "40003")
+    return false;
+  const databaseCode = /^(?:[0-9][0-9A-Z]|P0|F0|HV|XX)[0-9A-Z]{3}$/;
+  return (status >= 400 && status < 500) || databaseCode.test(code) || /^PGRST\d{3}$/.test(code);
+}
+
 export async function uploadFile(bucket: Bucket, userId: string, file: File) {
   const allowed =
     bucket === "vehicle-images" || bucket === "avatars"
@@ -23,14 +32,14 @@ export async function uploadFile(bucket: Bucket, userId: string, file: File) {
 export async function saveVendorLogo(userId: string, vendorId: string, file: File) {
   const path = await uploadFile("avatars", userId, file);
   const publicUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
-  const { error } = await supabase.from("vendors")
+  const { error, status } = await supabase.from("vendors")
     .update({ logo_url: publicUrl })
     .eq("id", vendorId)
     .eq("owner_user_id", userId)
     .select("id")
     .single();
   if (error) {
-    await supabase.storage.from("avatars").remove([path]);
+    if (isDefinitiveWriteRejection(error, status)) await supabase.storage.from("avatars").remove([path]);
     throw error;
   }
   return publicUrl;
@@ -44,7 +53,7 @@ export async function submitDocument(
   vehicleId?: string,
 ) {
   const path = await uploadFile("kyc-documents", userId, file);
-  const { error } = await supabase.rpc("submit_kyc_document", {
+  const { error, status } = await supabase.rpc("submit_kyc_document", {
     p_doc_type: docType,
     p_file_path: path,
     p_file_name: file.name,
@@ -53,7 +62,7 @@ export async function submitDocument(
     p_vehicle_id: vehicleId,
   });
   if (error) {
-    await supabase.storage.from("kyc-documents").remove([path]);
+    if (isDefinitiveWriteRejection(error, status)) await supabase.storage.from("kyc-documents").remove([path]);
     throw error;
   }
 }

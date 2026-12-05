@@ -10,12 +10,14 @@ import 'common.dart';
 Future<Attachment?> pickAttachment(
   BuildContext context, {
   bool photoOnly = false,
+  bool kyc = false,
 }) async {
   while (true) {
     if (!context.mounted) return null;
-    final source = await _chooseSource(context, photoOnly);
+    final source = await _chooseSource(context, photoOnly, kyc);
     if (source == null || !context.mounted) return null;
     final file = await Attachment.choose(
+      kyc: kyc,
       imageSource: switch (source) {
         'camera' => ImageSource.camera,
         'gallery' => ImageSource.gallery,
@@ -35,7 +37,7 @@ Future<Attachment?> pickAttachment(
   }
 }
 
-Future<String?> _chooseSource(BuildContext context, bool photoOnly) =>
+Future<String?> _chooseSource(BuildContext context, bool photoOnly, bool kyc) =>
     showModalBottomSheet<String>(
       context: context,
       useSafeArea: true,
@@ -61,7 +63,11 @@ Future<String?> _chooseSource(BuildContext context, bool photoOnly) =>
               if (!photoOnly)
                 ListTile(
                   leading: const Icon(Icons.upload_file),
-                  title: const Text('Browse JPEG, PNG, WebP or PDF'),
+                  title: Text(
+                    kyc
+                        ? 'Browse JPEG, PNG or PDF'
+                        : 'Browse JPEG, PNG, WebP or PDF',
+                  ),
                   onTap: () => Navigator.pop(sheet, 'file'),
                 ),
             ],
@@ -108,11 +114,13 @@ class _AttachmentPreview extends StatelessWidget {
                       child: path != null
                           ? Image.file(
                               File(path),
+                              cacheWidth: 1080,
                               height: 200,
                               fit: BoxFit.contain,
                             )
                           : Image.memory(
                               file.bytes,
+                              cacheWidth: 1080,
                               height: 200,
                               fit: BoxFit.contain,
                             ),

@@ -2,8 +2,9 @@
 
 import { useSearchParams } from "next/navigation";
 
-export function useQueryParam(name: string) {
+export function useQueryParam(name: string, allowed?: readonly string[]) {
   const params = useSearchParams();
+  const value = params.get(name) ?? "";
 
   function setValue(value: string) {
     const url = new URL(window.location.href);
@@ -12,5 +13,6 @@ export function useQueryParam(name: string) {
     window.history.replaceState(null, "", url);
   }
 
-  return [params.get(name) ?? "", setValue] as const;
+  const valid = !allowed || (params.getAll(name).length === 1 && allowed.includes(value));
+  return [valid ? value : "", setValue] as const;
 }

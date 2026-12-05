@@ -30,6 +30,7 @@ import {
   Select,
 } from "@/components/ui";
 
+const paymentStatuses = ["paid", "pending", "refunded", "failed"];
 const methods: Record<string, string> = {
   gcash: "GCash",
   maya: "Maya",
@@ -45,7 +46,7 @@ export default function Transactions() {
     [method, setMethod] = useState(""),
     [refundNotice, setRefundNotice] = useState(""),
     [target, setTarget] = useState<Payment | null>(null);
-  const [status, setStatus] = useQueryParam("status");
+  const [status, setStatus] = useQueryParam("status", paymentStatuses);
   const rows = data.filter(
     (p) =>
       (!method || p.method === method) &&
@@ -152,15 +153,7 @@ export default function Transactions() {
             all="All statuses"
             value={status}
             change={setStatus}
-            options={[
-              ...new Set([
-                "paid",
-                "pending",
-                "refunded",
-                "failed",
-                ...data.map((p) => p.status),
-              ]),
-            ]}
+            options={paymentStatuses}
           />
         </div>
         <Notice error={source.error} retry={source.refresh} />

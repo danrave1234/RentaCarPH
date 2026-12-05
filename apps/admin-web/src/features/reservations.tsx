@@ -5,6 +5,8 @@ import {
   formatDateRange,
   formatDateTimeShort,
   formatPHP,
+  RESERVATION_STATUSES,
+  reservationFilterStatus,
 } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
 import { useQueryParam } from "@/lib/use-query-param";
@@ -141,13 +143,13 @@ function BookingDetail({
 export default function Reservations() {
   const source = useResource(loadBookings),
     data = source.data ?? [];
-  const [query, setQuery] = useState(""),
-    [status, setStatus] = useState("");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useQueryParam("status", RESERVATION_STATUSES);
   const [bookingId, setBookingId] = useQueryParam("booking");
   const target = data.find((b) => b.id === bookingId);
   const rows = data.filter(
     (b) =>
-      (!status || b.status === status) &&
+      (!status || reservationFilterStatus(b.status) === status) &&
       matches(
         query,
         b.booking_ref,
@@ -174,7 +176,7 @@ export default function Reservations() {
           all="All reservations"
           value={status}
           change={setStatus}
-          items={[...new Set([...states, ...data.map((b) => b.status)])]}
+          items={RESERVATION_STATUSES}
         />
         <Notice error={source.error} retry={source.refresh} />
         {source.data && bookingId && !target && <Notice error="Reservation unavailable." />}

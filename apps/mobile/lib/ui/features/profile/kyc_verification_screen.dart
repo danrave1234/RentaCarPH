@@ -64,13 +64,13 @@ class KycVerificationScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SectionTitle(t.value),
-                    const Text('JPEG, PNG, WebP or PDF'),
+                    const Text('JPEG, PNG or PDF, up to 10 MB'),
                     gap,
                     ActionButton(
                       'Upload ${t.value}',
                       Icons.upload_file,
                       () async {
-                        final file = await pickAttachment(context);
+                        final file = await pickAttachment(context, kyc: true);
                         if (file == null) return;
                         await repo.submitDocument(t.key, file);
                         if (context.mounted) {

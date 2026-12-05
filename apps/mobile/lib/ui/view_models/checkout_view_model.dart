@@ -62,6 +62,7 @@ class CheckoutViewModel extends ChangeNotifier {
       final profile = await auth.profile().first;
       if (_disposed) return null;
       draft ??= await bookings.draft(vehicleId, pickup, end, method);
+      if (_disposed) return null;
       return (draft: draft!, method: method, phone: profile.phone);
     } finally {
       preparing = false;

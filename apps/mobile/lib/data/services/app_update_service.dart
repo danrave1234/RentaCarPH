@@ -141,7 +141,7 @@ class AppUpdateService {
       orElse: () => apks.first,
     );
     final url = apk['browser_download_url'] as String;
-    _httpsUrl(url);
+    _releaseUri(Uri.parse(url));
     return AppUpdateInfo(
       version: version,
       tagName: tag,
@@ -153,12 +153,38 @@ class AppUpdateService {
     );
   }
 
-  static Uri _httpsUrl(String url) {
-    final uri = Uri.parse(url);
-    if (uri.scheme != 'https' || uri.host.isEmpty) {
+  static Uri _releaseUri(Uri uri) {
+    const hosts = {
+      'github.com',
+      'objects.githubusercontent.com',
+      'release-assets.githubusercontent.com',
+    };
+    if (uri.scheme != 'https' ||
+        !hosts.contains(uri.host) ||
+        uri.userInfo.isNotEmpty) {
       throw const FormatException('The update download link is invalid.');
     }
     return uri;
+  }
+
+  static Future<http.StreamedResponse> _requestApk(
+    http.Client client,
+    String url,
+  ) async {
+    var uri = _releaseUri(Uri.parse(url));
+    for (var redirects = 0; ; redirects++) {
+      final request = http.Request('GET', uri)..followRedirects = false;
+      final response = await client.send(request).timeout(_timeout);
+      if (!const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
+        return response;
+      }
+      await response.stream.listen(null).cancel();
+      final location = response.headers['location'];
+      if (redirects >= 5 || location == null || location.isEmpty) {
+        throw const FormatException('The update download redirect is invalid.');
+      }
+      uri = _releaseUri(uri.resolve(location));
+    }
   }
 
   Future<String> downloadApk(
@@ -171,8 +197,7 @@ class AppUpdateService {
     _downloading = true;
     File? partial;
     try {
-      final request = http.Request('GET', _httpsUrl(url));
-      final response = await client.send(request).timeout(_timeout);
+      final response = await _requestApk(client, url);
       if (response.statusCode != 200) {
         throw const FormatException(
           'Could not download the APK. Please try again.',

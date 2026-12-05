@@ -9,14 +9,14 @@ import {
   formatDateTimeShort,
   formatPHP,
   formatStatusLabel,
+  RESERVATION_STATUSES,
+  reservationFilterStatus,
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { type Booking, getBookings, updateBookingStatus, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
 import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton } from "./ui";
-
-const statuses = ["confirmed", "pending", "ongoing", "completed", "cancelled"];
 
 function useBookingStatusUpdate() {
   const { refresh } = useLive();
@@ -349,8 +349,10 @@ function ReservationList() {
   const bookings = useRows(getBookings, vendor.id, "bookings");
   const params = useSearchParams();
   const bookingId = params.get("booking");
-  const requested = params.get("status") ?? "";
-  const status = statuses.includes(requested) ? requested : "all";
+  const requested = params.getAll("status");
+  const status = requested.length === 1
+    ? RESERVATION_STATUSES.find((value) => value === requested[0]) ?? "all"
+    : "all";
   function setStatus(value: string) {
     const url = new URL(window.location.href);
     if (value === "all") url.searchParams.delete("status");
@@ -370,10 +372,10 @@ function ReservationList() {
         {(rows) => (
           <>
             <div className="tabs" aria-label="Reservation filters">
-              {["all", ...statuses].map((s) => (
+              {["all", ...RESERVATION_STATUSES].map((s) => (
                 <button key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>
                   {s === "all" ? "All Reservations" : formatStatusLabel(s)}
-                  <b>{s === "all" ? rows.length : rows.filter((b) => b.status === s).length}</b>
+                  <b>{s === "all" ? rows.length : rows.filter((b) => reservationFilterStatus(b.status) === s).length}</b>
                 </button>
               ))}
             </div>
@@ -394,7 +396,7 @@ function ReservationList() {
                   onChange={(e) => setStatus(e.target.value)}
                 >
                   <option value="all">All statuses</option>
-                  {statuses.map((s) => (
+                  {RESERVATION_STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {formatStatusLabel(s)}
                     </option>
@@ -410,7 +412,7 @@ function ReservationList() {
                 }}
                 bookings={rows.filter(
                   (b) =>
-                    (status === "all" || b.status === status) &&
+                    (status === "all" || reservationFilterStatus(b.status) === status) &&
                     [b.booking_ref, b.id, b.renter?.full_name, vehicleName(b.vehicle)]
                       .join(" ")
                       .toLowerCase()

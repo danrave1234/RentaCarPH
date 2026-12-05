@@ -18,6 +18,10 @@ export function errorText(error: unknown) {
 }
 
 const Session = createContext<{ state: SessionState; reload: () => void } | null>(null);
+const deactivated = {
+  status: "denied",
+  message: "Your vendor account has been deactivated. Contact an administrator for assistance.",
+} as const;
 
 async function getAccount(user: User): Promise<SessionState> {
   const [profileResult, vendorResult] = await Promise.all([
@@ -32,6 +36,7 @@ async function getAccount(user: User): Promise<SessionState> {
     return { status: "guest" };
   }
   let vendor = vendorResult.data;
+  if (vendor && vendor.account_status !== "active") return deactivated;
   if ((!vendor && profile.role !== "vendor") || !profile.is_active) {
     return {
       status: "denied",
@@ -54,6 +59,7 @@ async function getAccount(user: User): Promise<SessionState> {
     const saved = await supabase.from("vendors").select("*").eq("owner_user_id", user.id).single();
     if (saved.error) throw saved.error;
     vendor = saved.data;
+    if (vendor.account_status !== "active") return deactivated;
   }
   // Complete registration after email confirmation when signup did not return a session.
   if (metadata.vendor_setup_pending && metadata.business_address) {
@@ -70,6 +76,7 @@ async function getAccount(user: User): Promise<SessionState> {
       .single();
     if (updated.error) throw updated.error;
     vendor = updated.data;
+    if (vendor.account_status !== "active") return deactivated;
     const cleared = await supabase.auth.updateUser({ data: { vendor_setup_pending: false } });
     if (cleared.error) throw cleared.error;
   }

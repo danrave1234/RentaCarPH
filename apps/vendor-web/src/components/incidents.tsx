@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { CircleAlert, FileText, Plus } from "lucide-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getBookings, getIncidents, getVehicles, vehicleName } from "@/lib/queries";
-import { documentAccept, uploadFile, viewPrivateFile } from "@/lib/storage";
+import { documentAccept, isDefinitiveWriteRejection, uploadFile, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
@@ -31,7 +31,7 @@ function ReportForm({ close, initialVehicle, initialBooking }: {
     const form = new FormData(e.currentTarget);
     void run(async () => {
       const path = evidence ? await uploadFile("incident-evidence", user.id, evidence) : null;
-      const { error } = await supabase.from("incident_reports").insert({
+      const { error, status } = await supabase.from("incident_reports").insert({
         vendor_id: vendor.id,
         reported_by: user.id,
         vehicle_id: String(form.get("vehicle")),
@@ -42,7 +42,9 @@ function ReportForm({ close, initialVehicle, initialBooking }: {
         evidence_urls: path ? [path] : [],
       });
       if (error) {
-        if (path) await supabase.storage.from("incident-evidence").remove([path]);
+        if (path && isDefinitiveWriteRejection(error, status)) {
+          await supabase.storage.from("incident-evidence").remove([path]);
+        }
         throw error;
       }
       refresh("incident_reports");

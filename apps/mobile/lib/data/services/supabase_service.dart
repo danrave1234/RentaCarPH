@@ -7,15 +7,43 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile_model.dart';
 
 class Attachment {
+  static const maxBytes = 10 * 1024 * 1024;
+  static const _kycExtensions = ['jpg', 'jpeg', 'png', 'pdf'];
+  static const _kycError = 'Choose a JPEG, PNG or PDF file.';
   final String name, mime;
   final String? path;
   final Uint8List bytes;
   Attachment._(this.name, this.mime, this.bytes, this.path);
 
-  static Future<Attachment?> choose({ImageSource? imageSource}) async {
+  static void _checkSize(int size) {
+    if (size > maxBytes) {
+      throw const FormatException('File must be 10 MB or smaller.');
+    }
+  }
+
+  static void _checkKycName(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 ||
+        !_kycExtensions.contains(name.substring(dot + 1).toLowerCase())) {
+      throw const FormatException(_kycError);
+    }
+  }
+
+  void _validateKyc() {
+    _checkKycName(name);
+    if (!const {'image/jpeg', 'image/png', 'application/pdf'}.contains(mime)) {
+      throw const FormatException(_kycError);
+    }
+  }
+
+  static Future<Attachment?> choose({
+    ImageSource? imageSource,
+    bool kyc = false,
+  }) async {
     final String name;
     final String? path;
-    final Uint8List bytes;
+    final int? size;
+    final Stream<List<int>> Function() openRead;
     if (imageSource != null) {
       final image = await ImagePicker().pickImage(
         source: imageSource,
@@ -25,17 +53,27 @@ class Attachment {
       if (image == null) return null;
       name = image.name;
       path = image.path;
-      bytes = await image.readAsBytes();
+      size = await image.length();
+      openRead = image.openRead;
     } else {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
-        allowedExtensions: ['jpg', 'jpeg', 'png', 'webp', 'pdf'],
+        allowedExtensions: kyc ? _kycExtensions : [..._kycExtensions, 'webp'],
       );
       if (file == null) return null;
       name = file.name;
       path = file.path;
-      bytes = await file.readAsBytes();
+      size = await file.length();
+      openRead = file.readAsByteStream;
     }
+    if (kyc) _checkKycName(name);
+    if (size != null) _checkSize(size);
+    final buffer = BytesBuilder(copy: false);
+    await for (final chunk in openRead()) {
+      _checkSize(buffer.length + chunk.length);
+      buffer.add(chunk);
+    }
+    final bytes = buffer.takeBytes();
     final mime = switch (bytes) {
       [0xff, 0xd8, 0xff, ...] => 'image/jpeg',
       [0x89, 0x50, 0x4e, 0x47, ...] => 'image/png',
@@ -44,12 +82,16 @@ class Attachment {
       [0x25, 0x50, 0x44, 0x46, ...] when imageSource == null =>
         'application/pdf',
       _ => throw FormatException(
-        imageSource == null
+        kyc
+            ? _kycError
+            : imageSource == null
             ? 'Choose a JPEG, PNG, WebP or PDF file.'
             : 'Choose a JPEG, PNG or WebP image.',
       ),
     };
-    return Attachment._(name, mime, bytes, path);
+    final attachment = Attachment._(name, mime, bytes, path);
+    if (kyc) attachment._validateKyc();
+    return attachment;
   }
 }
 
@@ -76,6 +118,8 @@ class SupabaseService {
     Attachment file,
     Future<void> Function(String) record,
   ) async {
+    Attachment._checkSize(file.bytes.length);
+    if (bucket == 'kyc-documents') file._validateKyc();
     final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final path = '$uid/${DateTime.now().microsecondsSinceEpoch}_$safeName';
     await client.storage

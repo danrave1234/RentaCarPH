@@ -10,6 +10,7 @@ import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/repositories/auth_repository.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:rentacarph_mobile/ui/features/profile/kyc_verification_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 
 import 'fixtures/header_actions.dart';
 
@@ -19,10 +20,18 @@ final class _File extends PlatformFile {
   final Uint8List bytes;
   @override
   final String? path;
-  _File(this.name, this.bytes, {this.path});
+  final int? reportedSize;
+  bool read = false;
+  _File(this.name, this.bytes, {this.path, this.reportedSize});
 
   @override
-  Future<Uint8List> readAsBytes() async => bytes;
+  Future<int> length() async => reportedSize ?? bytes.length;
+
+  @override
+  Stream<Uint8List> readAsByteStream() {
+    read = true;
+    return Stream.value(bytes);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -30,6 +39,7 @@ final class _File extends PlatformFile {
 
 class _Picker extends FilePickerPlatform {
   late PlatformFile selected;
+  List<String>? extensions;
   @override
   Future<PlatformFile?> pickFile({
     String? dialogTitle,
@@ -43,7 +53,10 @@ class _Picker extends FilePickerPlatform {
     WindowsOptions windowsOptions = const WindowsOptions(),
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
-  }) async => selected;
+  }) async {
+    extensions = allowedExtensions;
+    return selected;
+  }
 }
 
 class _Auth extends Fake implements AuthRepository {
@@ -67,6 +80,71 @@ class _Auth extends Fake implements AuthRepository {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+    'size limit is inclusive and rejects oversized files before reading',
+    () async {
+      final original = FilePickerPlatform.instance;
+      final picker = _Picker();
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = original);
+      const limit = 10 * 1024 * 1024;
+      final pdf = Uint8List(limit)..setAll(0, utf8.encode('%PDF'));
+      final oversized = _File('large.pdf', pdf, reportedSize: limit + 1);
+      picker.selected = oversized;
+      final sizeError = isA<FormatException>().having(
+        (e) => e.message,
+        'message',
+        'File must be 10 MB or smaller.',
+      );
+      await expectLater(Attachment.choose(), throwsA(sizeError));
+      expect(oversized.read, isFalse);
+      picker.selected = _File('limit.pdf', pdf);
+      expect((await Attachment.choose())!.bytes.length, limit);
+      picker.selected = _File(
+        'underreported.pdf',
+        Uint8List(limit + 1),
+        reportedSize: 1,
+      );
+      await expectLater(Attachment.choose(), throwsA(sizeError));
+    },
+  );
+
+  test(
+    'KYC rejects WebP extensions and content at selection and upload',
+    () async {
+      final original = FilePickerPlatform.instance;
+      final picker = _Picker();
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = original);
+      final webp = Uint8List.fromList(utf8.encode('RIFF0000WEBP'));
+      final wrongName = _File(
+        'license.WEBP',
+        Uint8List.fromList(utf8.encode('%PDF')),
+      );
+      picker.selected = wrongName;
+      await expectLater(Attachment.choose(kyc: true), throwsFormatException);
+      expect(wrongName.read, isFalse);
+      expect(picker.extensions, ['jpg', 'jpeg', 'png', 'pdf']);
+      picker.selected = _File('license.jpg', webp);
+      await expectLater(Attachment.choose(kyc: true), throwsFormatException);
+      final ordinaryAttachment = (await Attachment.choose())!;
+      expect(ordinaryAttachment.mime, 'image/webp');
+      final db = SupabaseService(
+        SupabaseClient('https://example.test', 'test-key'),
+      );
+      addTearDown(db.client.dispose);
+      await expectLater(
+        db.uploadAndRecord(
+          'kyc-documents',
+          ordinaryAttachment,
+          (_) => fail('Unexpected upload'),
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
   testWidgets(
     'KYC previews the selected image, changes to PDF, and uploads only on confirmation',
     (tester) async {
@@ -105,7 +183,13 @@ void main() {
       await tapSheetAction(browse);
       expect(find.text('license.png'), findsOneWidget);
       expect(
-        find.byWidgetPredicate((w) => w is Image && w.image is FileImage),
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is ResizeImage &&
+              (w.image as ResizeImage).width == 1080 &&
+              (w.image as ResizeImage).imageProvider is FileImage,
+        ),
         findsOneWidget,
       );
       expect(auth.submitted, isEmpty);

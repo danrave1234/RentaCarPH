@@ -122,6 +122,82 @@ void main() {
     expect((await service.checkForUpdate()).hasUpdate, isFalse);
   });
 
+  test(
+    'rejects unsafe APK links in releases and before each download hop',
+    () async {
+      const initial = 'https://github.com/releases/mobile.apk';
+      for (final bad in [
+        'http://github.com/mobile.apk',
+        'https://github.com.example.test/mobile.apk',
+        'https://github.com@example.test/mobile.apk',
+      ]) {
+        final requests = <String>[];
+        final service = AppUpdateService(
+          createClient: () => MockClient((request) async {
+            requests.add(request.url.toString());
+            if (requests.last == AppUpdateService.latestReleaseApi) {
+              return http.Response(
+                jsonEncode({
+                  'tag_name': 'v1.2.3',
+                  'assets': [
+                    {...otherApk, 'browser_download_url': bad},
+                  ],
+                }),
+                200,
+              );
+            }
+            return http.Response('', 302, headers: {'location': bad});
+          }),
+        );
+        addTearDown(service.dispose);
+        await expectLater(service.checkForUpdate(), throwsFormatException);
+        await expectLater(
+          service.downloadApk(bad, onProgress: (_, _) {}),
+          throwsFormatException,
+        );
+        await expectLater(
+          service.downloadApk(initial, onProgress: (_, _) {}),
+          throwsFormatException,
+        );
+        expect(requests, [AppUpdateService.latestReleaseApi, initial]);
+      }
+    },
+  );
+
+  test(
+    'follows validated relative and GitHub release asset redirects',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('rentacar-redirect-');
+      addTearDown(() => dir.delete(recursive: true));
+      final urls = [
+        'https://github.com/releases/mobile.apk',
+        'https://github.com/releases/asset',
+        'https://objects.githubusercontent.com/file',
+        'https://release-assets.githubusercontent.com/file?signature=abc',
+      ];
+      var hop = 0;
+      final service = AppUpdateService(
+        temporaryDirectory: () async => dir,
+        createClient: () => MockClient.streaming((request, _) async {
+          expect(request.followRedirects, isFalse);
+          expect(request.url.toString(), urls[hop++]);
+          if (hop == urls.length) {
+            return http.StreamedResponse(Stream.value([1]), 200);
+          }
+          return http.StreamedResponse(
+            const Stream.empty(),
+            307,
+            headers: {'location': hop == 1 ? 'asset' : urls[hop]},
+          );
+        }),
+      );
+      addTearDown(service.dispose);
+      final path = await service.downloadApk(urls.first, onProgress: (_, _) {});
+      expect(await File(path).readAsBytes(), [1]);
+      expect(hop, urls.length);
+    },
+  );
+
   test('cleans partial APK on failure, then streams progress and publishes the complete file', () async {
     final dir = await Directory.systemTemp.createTemp('rentacar-update-');
     addTearDown(() => dir.delete(recursive: true));

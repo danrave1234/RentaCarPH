@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/cache/query_cache.dart';
@@ -31,16 +35,51 @@ class BookingRepository {
     DateTime end,
     String method,
   ) async {
-    final data = await db.client.rpc(
-      'create_booking_and_payment_draft',
-      params: {
-        'p_vehicle_id': vehicle,
-        'p_pickup_at': pickup.toUtc().toIso8601String(),
-        'p_return_at': end.toUtc().toIso8601String(),
-        'p_method': method,
-        'p_notes': null,
-      },
-    );
+    final renter = db.uid;
+    final startAt = pickup.toUtc().toIso8601String();
+    final returnAt = end.toUtc().toIso8601String();
+    final dynamic data;
+    try {
+      data = await db.client.rpc(
+        'create_booking_and_payment_draft',
+        params: {
+          'p_vehicle_id': vehicle,
+          'p_pickup_at': startAt,
+          'p_return_at': returnAt,
+          'p_method': method,
+          'p_notes': null,
+        },
+      );
+    } catch (error, stack) {
+      if (!_mayHaveCommitted(error)) rethrow;
+      // A lost RPC response can leave an unpaid booking that blocks a retry.
+      try {
+        final payment = await db.client
+            .from('payments')
+            .select(
+              'booking_id,payment_ref,bookings!inner(booking_ref,total_amount)',
+            )
+            .eq('renter_id', renter)
+            .eq('status', 'pending')
+            .eq('bookings.renter_id', renter)
+            .eq('bookings.status', 'pending_payment')
+            .eq('bookings.vehicle_id', vehicle)
+            .eq('bookings.pickup_at', startAt)
+            .eq('bookings.return_at', returnAt)
+            .maybeSingle();
+        if (payment != null && db.uid == renter) {
+          final draft = PaymentDraft.fromJson({
+            ...payment,
+            ...payment['bookings'] as Json,
+          });
+          _rentalChanged(draft.bookingId);
+          return draft;
+        }
+      } catch (_) {
+        // Keep the original failure if the lookup also fails.
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
     final issue = data is Map ? data['error'] ?? data['code'] : data;
     if (issue == 'KYC_REQUIRED' || issue == 'BOOKING_CONFLICT') {
       throw PostgrestException(message: issue.toString());
@@ -49,6 +88,18 @@ class BookingRepository {
     _rentalChanged(draft.bookingId);
     return draft;
   }
+
+  static bool _mayHaveCommitted(Object error) => switch (error) {
+    TimeoutException() ||
+    SocketException() ||
+    HttpException() ||
+    ClientException() => true,
+    PostgrestException(:final code, :final message) =>
+      const {'408', '502', '503', '504'}.contains(code) &&
+          !message.contains('KYC_REQUIRED') &&
+          !message.contains('BOOKING_CONFLICT'),
+    _ => false,
+  };
 
   Future<Confirmation> complete(String id, String method) async {
     try {

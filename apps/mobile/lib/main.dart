@@ -20,6 +20,14 @@ import 'data/services/supabase_service.dart';
 import 'router/app_router.dart';
 import 'ui/view_models/renter_view_models.dart';
 
+bool isRecoveryUri(Uri uri) =>
+    uri.scheme == 'rentacarph' &&
+    uri.host == 'auth' &&
+    uri.path == '/recovery' &&
+    uri.queryParameters.containsKey('code') &&
+    !uri.fragment.contains('access_token') &&
+    !uri.queryParameters.containsKey('access_token');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
@@ -39,7 +47,10 @@ Future<void> main() async {
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.anonKey,
-    authOptions: FlutterAuthClientOptions(localStorage: storage),
+    authOptions: FlutterAuthClientOptions(
+      localStorage: storage,
+      detectSessionInUriPredicate: isRecoveryUri,
+    ),
   );
   final db = SupabaseService(Supabase.instance.client);
   final preferences = await SharedPreferences.getInstance();

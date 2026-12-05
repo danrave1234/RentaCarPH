@@ -13,7 +13,7 @@ import {
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { type Vehicle } from "@/lib/queries";
-import { documentAccept, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
+import { documentAccept, isDefinitiveWriteRejection, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
 import { useAccount } from "./session";
 import { Alert, Field, Modal, useAction } from "./ui";
 import { useLive } from "./live-data";
@@ -115,7 +115,9 @@ export function VehicleForm({
               .single()
           : await supabase.from("vehicles").insert(payload).select("id").single();
         if (result.error) {
-          if (paths.length) await bucket.remove(paths);
+          if (paths.length && isDefinitiveWriteRejection(result.error, result.status)) {
+            await bucket.remove(paths);
+          }
           throw result.error;
         }
         id = result.data.id;

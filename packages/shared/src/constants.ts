@@ -29,6 +29,12 @@ export const VEHICLE_CATEGORIES = [
 export const TRANSMISSIONS = ["Automatic", "Manual"] as const;
 export const FUEL_TYPES = ["Gasoline", "Diesel", "Hybrid", "Electric"] as const;
 
+export const RESERVATION_STATUSES = ["pending_payment", "confirmed", "ongoing", "completed", "cancelled"] as const;
+
+export function reservationFilterStatus(storedStatus: string) {
+  return storedStatus === "pending" ? "pending_payment" : storedStatus;
+}
+
 export function buildGoogleMapsDirectionsUrl(lat: number, lng: number): string {
   return `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
 }

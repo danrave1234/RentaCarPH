@@ -60,6 +60,8 @@ const loadRenters = () =>
 type Vendor = Awaited<ReturnType<typeof loadVendors>>[number];
 type Renter = Tables<"profiles">;
 const accountStates = ["active", "pending", "inactive"];
+const vendorStatusConflict =
+  "Another administrator changed this vendor’s status. Review its current status before trying again.";
 const kycStates = ["verified", "pending", "unverified", "rejected"];
 type ModalProps = { close: () => void; done: () => void };
 
@@ -177,7 +179,7 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
     [address, setAddress] = useState(vendor?.business_address ?? "");
   const [owner, setOwner] = useState(""),
     [password, setPassword] = useState(""),
-    [status, setStatus] = useState(vendor?.account_status ?? "pending");
+    [status, setStatus] = useState("pending");
   const action = useAction();
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -188,7 +190,6 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
           business_email: email.trim(),
           business_address: address.trim(),
           business_phone: phone.trim() || null,
-          account_status: status,
         };
       if (!business.business_name || !business.business_address)
         throw new Error("Enter a business name and address.");
@@ -262,24 +263,28 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
       }
       const linked = await db
         .from("vendors")
-        .select("id")
+        .select("id,account_status")
         .eq("owner_user_id", ownerId)
         .maybeSingle();
       if (linked.error) throw linked.error;
-      if (linked.data)
+      if (linked.data) {
+        // Signup can create this row before the registration form finishes.
+        if (linked.data.account_status === "inactive" && status !== "inactive")
+          throw new Error(vendorStatusConflict);
+        const result = await db
+          .from("vendors")
+          .update({ ...business, account_status: status })
+          .eq("id", linked.data.id)
+          .eq("account_status", linked.data.account_status)
+          .select("id")
+          .maybeSingle();
+        if (result.error) throw result.error;
+        if (!result.data) throw new Error(vendorStatusConflict);
+      } else
         checked(
           await db
             .from("vendors")
-            .update(business)
-            .eq("id", linked.data.id)
-            .select("id")
-            .single(),
-        );
-      else
-        checked(
-          await db
-            .from("vendors")
-            .insert({ ...business, owner_user_id: ownerId })
+            .insert({ ...business, account_status: status, owner_user_id: ownerId })
             .select("id")
             .single(),
         );
@@ -341,12 +346,14 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
             onChange={(e) => setPhone(e.target.value)}
           />
         </label>
-        <Select
-          label="Account status"
-          value={status}
-          change={setStatus}
-          options={accountStates}
-        />
+        {!vendor && (
+          <Select
+            label="Account status"
+            value={status}
+            change={setStatus}
+            options={accountStates}
+          />
+        )}
         <label className="wide">
           Business address
           <input
@@ -369,6 +376,53 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
     </Modal>
   );
 }
+
+function VendorStatusForm({
+  vendor, close, done, refresh,
+}: { vendor: Vendor; refresh: () => void } & ModalProps) {
+  const previousStatus = vendor.account_status;
+  const [status, setStatus] = useState(previousStatus === "active" ? "inactive" : "active");
+  const action = useAction();
+  function changeStatus() {
+    void action.run(async () => {
+      const result = await client()
+        .from("vendors")
+        .update({ account_status: status })
+        .eq("id", vendor.id)
+        .eq("account_status", previousStatus)
+        .select("id")
+        .maybeSingle();
+      if (result.error) throw result.error;
+      if (!result.data) {
+        refresh();
+        throw new Error(vendorStatusConflict);
+      }
+    }, done);
+  }
+  return (
+    <Modal title="Change vendor status" sub={vendor.business_name} close={close} busy={action.busy}>
+      <Pill value={previousStatus} />
+      <Select
+        label="New account status"
+        value={status}
+        change={setStatus}
+        options={accountStates.filter((value) => value !== previousStatus)}
+      />
+      <Notice error={action.error} />
+      <div className="actions">
+        <button
+          className={status === "inactive" ? "button danger" : "button primary"}
+          disabled={action.busy}
+          onClick={changeStatus}
+        >
+          Save status change
+        </button>
+        <button className="button secondary" disabled={action.busy} onClick={close}>Cancel</button>
+      </div>
+    </Modal>
+  );
+}
+
 export function Vendors() {
   const source = useResource(loadVendors),
     data = source.data ?? [];
@@ -377,11 +431,10 @@ export function Vendors() {
     [permitFilter, setPermitFilter] = useState(""),
     [sort, setSort] = useState("new");
   const [dialog, setDialog] = useState<
-    | { mode: "review" | "edit" | "deactivate"; row: Vendor }
+    | { mode: "review" | "edit" | "status"; row: Vendor }
     | { mode: "add" }
     | null
   >(null);
-  const action = useAction();
   const close = () => setDialog(null),
     done = () => {
       close();
@@ -500,18 +553,17 @@ export function Vendors() {
                     </button>
                     <button
                       aria-label={"Edit " + v.business_name}
-                      title="Edit details and status"
+                      title="Edit vendor details"
                       onClick={() => setDialog({ mode: "edit", row: v })}
                     >
                       <Pencil size={15} />
                     </button>
                     <button
-                      aria-label={"Deactivate " + v.business_name}
-                      title="Deactivate vendor"
-                      disabled={v.account_status === "inactive"}
-                      onClick={() => setDialog({ mode: "deactivate", row: v })}
+                      aria-label={"Change account status for " + v.business_name}
+                      title="Change account status"
+                      onClick={() => setDialog({ mode: "status", row: v })}
                     >
-                      <Ban size={15} />
+                      {v.account_status === "active" ? <Ban size={15} /> : <UserCheck size={15} />}
                     </button>
                   </div>
                 </td>
@@ -527,43 +579,8 @@ export function Vendors() {
       {dialog?.mode === "review" && (
         <Review type="vendor" target={dialog.row} close={close} done={done} />
       )}
-      {dialog?.mode === "deactivate" && (
-        <Modal
-          title="Deactivate vendor?"
-          sub={dialog.row.business_name}
-          close={close}
-          busy={action.busy}
-        >
-          <p>The vendor’s account status will change to inactive.</p>
-          <Notice error={action.error} />
-          <div className="actions">
-            <button
-              className="button danger"
-              disabled={action.busy}
-              onClick={() =>
-                action.run(async () => {
-                  checked(
-                    await client()
-                      .from("vendors")
-                      .update({ account_status: "inactive" })
-                      .eq("id", dialog.row.id)
-                      .select("id")
-                      .single(),
-                  );
-                }, done)
-              }
-            >
-              Deactivate vendor
-            </button>
-            <button
-              className="button secondary"
-              disabled={action.busy}
-              onClick={close}
-            >
-              Cancel
-            </button>
-          </div>
-        </Modal>
+      {dialog?.mode === "status" && (
+        <VendorStatusForm vendor={dialog.row} close={close} done={done} refresh={source.refresh} />
       )}
     </>
   );
