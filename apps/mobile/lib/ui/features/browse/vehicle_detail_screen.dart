@@ -174,7 +174,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   gap,
                   FilledButton(
                     onPressed: () => context.push('/checkout/${v.id}'),
-                    child: const Text('Book This Vehicle'),
+                    child: const Text('Continue to Booking Details'),
                   ),
                 ],
               ),

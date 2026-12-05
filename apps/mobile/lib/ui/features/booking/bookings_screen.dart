@@ -251,19 +251,11 @@ class _BookingActionState extends State<_BookingAction> {
         gap,
         if (widget.type == 'Request Extension') ...[
           Text('Current return · ${dateLabel(widget.booking.end)}'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.edit_calendar),
-            title: const Text('Requested return'),
-            subtitle: Text(dateLabel(end)),
-            onTap: () async {
-              final value = await pickMoment(
-                context,
-                end,
-                earliest: widget.booking.end.add(const Duration(minutes: 1)),
-              );
-              if (value != null && mounted) setState(() => end = value);
-            },
+          DateSelector(
+            label: 'Requested return',
+            value: end,
+            earliest: widget.booking.end.add(const Duration(minutes: 1)),
+            onChanged: (value) => setState(() => end = value),
           ),
           Text(
             'Additional rental · ${php(RentalQuote.calculate(widget.booking.rate, 0, widget.booking.end, end).total)}',

@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../view_models/renter_view_models.dart';
+import 'password_visibility_button.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({super.key});
@@ -69,121 +71,120 @@ class _SignInScreenState extends State<SignInScreen> {
             subtitle: 'Access your RentaCarPH account.',
             centerLogo: true,
           ),
-          Padding(
-            padding: inset,
-            child: Form(
-              key: form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  TextFormField(
-                    controller: email,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.username],
-                    decoration: const InputDecoration(
-                      labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.mail_outline),
+          ResponsiveFrame(
+            maxWidth: ResponsiveFrame.formWidth,
+            child: Padding(
+              padding: inset,
+              child: Form(
+                key: form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.username],
+                      decoration: const InputDecoration(
+                        labelText: 'Email Address',
+                        prefixIcon: Icon(Icons.mail_outline),
+                      ),
+                      validator: (s) => s != null && s.trim().contains('@')
+                          ? null
+                          : 'Enter your email address.',
                     ),
-                    validator: (s) => s != null && s.trim().contains('@')
-                        ? null
-                        : 'Enter your email address.',
-                  ),
-                  gap,
-                  TextFormField(
-                    controller: password,
-                    obscureText: hidden,
-                    autofillHints: const [AutofillHints.password],
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        tooltip: hidden ? 'Show password' : 'Hide password',
-                        onPressed: () => setState(() => hidden = !hidden),
-                        icon: Icon(
-                          hidden
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
+                    gap,
+                    TextFormField(
+                      controller: password,
+                      obscureText: hidden,
+                      autofillHints: const [AutofillHints.password],
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        prefixIcon: const Icon(Icons.lock_outline),
+                        suffixIcon: PasswordVisibilityButton(
+                          hidden: hidden,
+                          onPressed: () => setState(() => hidden = !hidden),
                         ),
                       ),
+                      validator: (s) => s == null || s.isEmpty
+                          ? 'Enter your password.'
+                          : null,
                     ),
-                    validator: (s) =>
-                        s == null || s.isEmpty ? 'Enter your password.' : null,
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Checkbox(
-                            value: remember,
-                            onChanged: (v) =>
-                                setState(() => remember = v ?? false),
-                          ),
-                          const Text('Remember me'),
-                        ],
-                      ),
-                      TextButton(
-                        onPressed: reset,
-                        child: const Text('Forgot Password?'),
-                      ),
-                    ],
-                  ),
-                  ActionButton('Sign In', Icons.login, () async {
-                    if (form.currentState!.validate()) {
-                      await context.read<AuthRepository>().signIn(
-                        email.text,
-                        password.text,
-                        remember,
-                      );
-                    }
-                  }),
-                  const SizedBox(height: 38),
-                  const Row(
-                    children: [
-                      Expanded(child: Divider(indent: 12, endIndent: 16)),
-                      Icon(
-                        Icons.directions_car_outlined,
-                        color: muted,
-                        size: 34,
-                      ),
-                      Icon(Icons.groups_outlined, color: crimson, size: 34),
-                      Expanded(child: Divider(indent: 16, endIndent: 12)),
-                    ],
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
-                    child: Text(
-                      'Customers and car owners can create and manage their profiles on RentaCarPH.',
-                      textAlign: TextAlign.center,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: remember,
+                              onChanged: (v) =>
+                                  setState(() => remember = v ?? false),
+                            ),
+                            const Text('Remember me'),
+                          ],
+                        ),
+                        TextButton(
+                          onPressed: reset,
+                          child: const Text('Forgot Password?'),
+                        ),
+                      ],
                     ),
-                  ),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text("Don't have an account?"),
-                      TextButton(
-                        onPressed: () => context.push('/sign-up'),
-                        child: const Text(
-                          'Sign Up',
-                          style: TextStyle(
-                            color: crimson,
-                            fontWeight: FontWeight.bold,
+                    ActionButton('Sign In', Icons.login, () async {
+                      if (form.currentState!.validate()) {
+                        await context.read<AuthRepository>().signIn(
+                          email.text,
+                          password.text,
+                          remember,
+                        );
+                      }
+                    }),
+                    const SizedBox(height: 38),
+                    const Row(
+                      children: [
+                        Expanded(child: Divider(indent: 12, endIndent: 16)),
+                        Icon(
+                          Icons.directions_car_outlined,
+                          color: muted,
+                          size: 34,
+                        ),
+                        Icon(Icons.groups_outlined, color: crimson, size: 34),
+                        Expanded(child: Divider(indent: 16, endIndent: 12)),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
+                      child: Text(
+                        'Customers and car owners can create and manage their profiles on RentaCarPH.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        const Text("Don't have an account?"),
+                        TextButton(
+                          onPressed: () => context.push('/sign-up'),
+                          child: const Text(
+                            'Sign Up',
+                            style: TextStyle(
+                              color: crimson,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  TextButton(
-                    onPressed: () => context.push('/onboarding'),
-                    child: const Text(
-                      'View App Introduction',
-                      style: TextStyle(color: muted),
+                      ],
                     ),
-                  ),
-                ],
+                    TextButton(
+                      onPressed: () => context.push('/onboarding'),
+                      child: const Text(
+                        'View App Introduction',
+                        style: TextStyle(color: muted),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -201,16 +202,25 @@ class RecoveryScreen extends StatefulWidget {
 
 class _RecoveryScreenState extends State<RecoveryScreen> {
   String password = '';
+  bool hidePassword = true;
   @override
   Widget build(BuildContext context) => HeaderScaffold(
+    maxBodyWidth: ResponsiveFrame.formWidth,
     header: const CurvedCrimsonHeader('Reset password', compact: true),
     body: ListView(
       padding: inset,
       children: [
         TextField(
-          obscureText: true,
+          obscureText: hidePassword,
           onChanged: (s) => password = s,
-          decoration: const InputDecoration(labelText: 'New password'),
+          decoration: InputDecoration(
+            labelText: 'New password',
+            suffixIcon: PasswordVisibilityButton(
+              hidden: hidePassword,
+              fieldName: 'new password',
+              onPressed: () => setState(() => hidePassword = !hidePassword),
+            ),
+          ),
         ),
         gap,
         ActionButton('Save password', Icons.lock_outline, () async {

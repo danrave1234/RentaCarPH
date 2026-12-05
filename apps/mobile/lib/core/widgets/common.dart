@@ -241,56 +241,123 @@ class RentalDates extends StatelessWidget {
           'Cebu time (UTC+8)',
           style: TextStyle(color: muted, fontSize: 11),
         ),
-        Row(
-          children: [
-            Expanded(child: _date(context, 'Pickup', pickup, true)),
-            const Icon(Icons.arrow_forward, size: 16, color: muted),
-            Expanded(child: _date(context, 'Return', end, false)),
-          ],
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final startTile = DateSelector(
+              label: 'Pickup',
+              value: pickup,
+              onChanged: (date) => changed(
+                date,
+                end.isAfter(date) ? end : date.add(const Duration(days: 1)),
+              ),
+            );
+            final endTile = DateSelector(
+              label: 'Return',
+              value: end,
+              earliest: pickup.add(const Duration(minutes: 1)),
+              onChanged: (date) => changed(pickup, date),
+            );
+            if (constraints.maxWidth < 480) {
+              return Column(
+                children: [startTile, const SizedBox(height: 8), endTile],
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: startTile),
+                const SizedBox(width: 10),
+                Expanded(child: endTile),
+              ],
+            );
+          },
         ),
       ],
     ),
   );
-  Widget _date(BuildContext context, String name, DateTime value, bool first) =>
-      InkWell(
-        onTap: () async {
-          final date = await pickMoment(
-            context,
-            value,
-            earliest: first ? null : pickup.add(const Duration(minutes: 1)),
-          );
-          if (date == null || !context.mounted) return;
-          if (first) {
-            changed(
-              date,
-              end.isAfter(date) ? end : date.add(const Duration(days: 1)),
-            );
-          } else {
-            changed(pickup, date);
-          }
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  color: red,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+}
+
+class DateSelector extends StatelessWidget {
+  const DateSelector({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.onChanged,
+    this.earliest,
+  });
+
+  final String label;
+  final DateTime value;
+  final DateTime? earliest;
+  final ValueChanged<DateTime> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.white,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: () async {
+            final date = await pickMoment(context, value, earliest: earliest);
+            if (date != null && context.mounted) onChanged(date);
+          },
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: red.withValues(alpha: 0.35),
+                width: 1.4,
               ),
-              Text(
-                dateLabel(value),
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+            ),
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const CircleAvatar(
+                  radius: 17,
+                  backgroundColor: roseTint,
+                  child: Icon(
+                    Icons.calendar_month_outlined,
+                    color: crimson,
+                    size: 20,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: crimson,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        dateLabel(value),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const Text(
+                        'Tap to select',
+                        style: TextStyle(color: muted, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.edit_calendar_outlined,
+                  size: 18,
+                  color: crimson,
+                ),
+              ],
+            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

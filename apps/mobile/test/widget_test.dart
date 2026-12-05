@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rentacarph_mobile/ui/features/auth/sign_in_screen.dart';
+import 'package:rentacarph_mobile/ui/features/auth/sign_up_screen.dart';
 
 void main() {
   testWidgets(
@@ -40,4 +41,40 @@ void main() {
       expect(find.byType(SignInScreen), findsOneWidget);
     },
   );
+
+  testWidgets('sign up toggles password and confirm password independently', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+
+    bool isHidden(String label) => tester
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .obscureText;
+
+    Future<void> tapToggle(String tooltip) async {
+      final button = find.byTooltip(tooltip);
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+    }
+
+    expect(isHidden('Password'), isTrue);
+    expect(isHidden('Confirm Password'), isTrue);
+
+    await tapToggle('Show password');
+    expect(isHidden('Password'), isFalse);
+    expect(isHidden('Confirm Password'), isTrue);
+
+    await tapToggle('Show confirm password');
+    expect(isHidden('Password'), isFalse);
+    expect(isHidden('Confirm Password'), isFalse);
+
+    await tapToggle('Hide password');
+    expect(isHidden('Password'), isTrue);
+    expect(isHidden('Confirm Password'), isFalse);
+
+    await tapToggle('Hide confirm password');
+    expect(isHidden('Password'), isTrue);
+    expect(isHidden('Confirm Password'), isTrue);
+  });
 }

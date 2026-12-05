@@ -197,54 +197,98 @@ class _TabsState extends State<_Tabs> {
     }
   }
 
+  void _selectBranch(int index) => widget.shell.goBranch(
+    index,
+    initialLocation: index == widget.shell.currentIndex,
+  );
+
+  static const _items = [
+    BottomNavigationBarItem(
+      icon: Icon(Icons.home_outlined),
+      activeIcon: Icon(Icons.home),
+      label: 'Home',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.directions_car_outlined),
+      activeIcon: Icon(Icons.directions_car),
+      label: 'Browse',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.event_note_outlined),
+      label: 'Bookings',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.account_balance_wallet_outlined),
+      label: 'Payments',
+    ),
+    BottomNavigationBarItem(
+      icon: Icon(Icons.person_outline),
+      activeIcon: Icon(Icons.person),
+      label: 'Profile',
+    ),
+  ];
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: widget.shell,
-    bottomNavigationBar: ColoredBox(
-      color: Colors.white,
-      child: SafeArea(
-        top: false,
-        child: BottomNavigationBar(
-          type: BottomNavigationBarType.fixed,
-          currentIndex: widget.shell.currentIndex,
-          selectedItemColor: red,
-          unselectedItemColor: muted,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          onTap: (i) {
-            widget.shell.goBranch(
-              i,
-              initialLocation: i == widget.shell.currentIndex,
-            );
-          },
-          items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.directions_car_outlined),
-              activeIcon: Icon(Icons.directions_car),
-              label: 'Browse',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.event_note_outlined),
-              label: 'Bookings',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.account_balance_wallet_outlined),
-              label: 'Payments',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'Profile',
-            ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 720;
+      final extended = constraints.maxWidth >= 1000;
+      return Scaffold(
+        body: Row(
+          children: [
+            if (wide) ...[
+              SafeArea(
+                right: false,
+                child: NavigationRail(
+                  extended: extended,
+                  minExtendedWidth: 192,
+                  labelType: extended
+                      ? NavigationRailLabelType.none
+                      : NavigationRailLabelType.all,
+                  scrollable: true,
+                  selectedIndex: widget.shell.currentIndex,
+                  onDestinationSelected: _selectBranch,
+                  indicatorColor: roseTint,
+                  selectedIconTheme: const IconThemeData(color: crimson),
+                  selectedLabelTextStyle: const TextStyle(
+                    color: crimson,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  destinations: [
+                    for (final item in _items)
+                      NavigationRailDestination(
+                        icon: item.icon,
+                        selectedIcon: item.activeIcon,
+                        label: Text(item.label!),
+                      ),
+                  ],
+                ),
+              ),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(child: widget.shell),
           ],
         ),
-      ),
-    ),
+        bottomNavigationBar: wide
+            ? null
+            : ColoredBox(
+                color: Colors.white,
+                child: SafeArea(
+                  top: false,
+                  child: BottomNavigationBar(
+                    type: BottomNavigationBarType.fixed,
+                    currentIndex: widget.shell.currentIndex,
+                    selectedItemColor: red,
+                    unselectedItemColor: muted,
+                    selectedFontSize: 12,
+                    unselectedFontSize: 12,
+                    onTap: _selectBranch,
+                    items: _items,
+                  ),
+                ),
+              ),
+      );
+    },
   );
 }
 

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'rentacar_logo.dart';
+import 'responsive.dart';
 
 const _duration = Duration(milliseconds: 180);
 const _curve = Curves.easeOutCubic;
@@ -45,7 +46,9 @@ class CurvedCrimsonHeader extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final scopeCollapsed = HeaderCollapseScope.maybeOf(context) ?? false;
+    final scopeCollapsed =
+        (HeaderCollapseScope.maybeOf(context) ?? false) ||
+        MediaQuery.sizeOf(context).height < 520;
     final isCollapsed = compact || scopeCollapsed;
     final logo = TweenAnimationBuilder<double>(
       tween: Tween(end: isCollapsed ? 24 : logoHeight ?? 32),
@@ -201,7 +204,13 @@ class _Wave extends CustomClipper<Path> {
 class HeaderScaffold extends StatefulWidget {
   final Widget header;
   final Widget body;
-  const HeaderScaffold({super.key, required this.header, required this.body});
+  final double maxBodyWidth;
+  const HeaderScaffold({
+    super.key,
+    required this.header,
+    required this.body,
+    this.maxBodyWidth = ResponsiveFrame.generalWidth,
+  });
   @override
   State<HeaderScaffold> createState() => _HeaderScaffoldState();
 }
@@ -230,7 +239,10 @@ class _HeaderScaffoldState extends State<HeaderScaffold> {
             removeTop: true,
             child: SafeArea(
               top: false,
-              child: HeaderScrollPage(child: widget.body),
+              child: ResponsiveFrame(
+                maxWidth: widget.maxBodyWidth,
+                child: HeaderScrollPage(child: widget.body),
+              ),
             ),
           ),
         ),

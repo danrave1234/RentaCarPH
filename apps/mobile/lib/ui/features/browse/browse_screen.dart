@@ -16,133 +16,165 @@ class BrowseScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final vm = context.watch<BrowseViewModel>();
     return HeaderScaffold(
+      maxBodyWidth: 1320,
       header: const CurvedCrimsonHeader(
         'Browse vehicles',
         subtitle: 'Cebu City, Philippines',
         maxTextLines: 1,
         actions: MainHeaderActions(),
       ),
-      body: ListView(
-        padding: inset,
-        children: [
-          Row(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = switch (constraints.maxWidth) {
+            >= 960 => 3,
+            >= 600 => 2,
+            _ => 1,
+          };
+          return ListView(
+            padding: inset,
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: red,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.manage_search, color: Colors.white),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: red,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.manage_search, color: Colors.white),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionTitle('Vehicle Search and Selection'),
+                        Text('Find a ride for your rental dates.'),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              gap,
+              RentalDates(vm.pickup, vm.end, vm.dates),
+              gap,
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: vm.text,
+                      onChanged: vm.search,
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search by brand, model, or type',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filled(
+                    tooltip: 'Filter vehicles',
+                    style: IconButton.styleFrom(
+                      backgroundColor: red,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () async {
+                      final result = await showModalBottomSheet<SearchFilters>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        showDragHandle: true,
+                        builder: (_) =>
+                            SafeArea(top: false, child: _Filters(vm.filters)),
+                      );
+                      if (result != null && context.mounted) vm.apply(result);
+                    },
+                    icon: Badge(
+                      isLabelVisible: vm.filters != anyFilters,
+                      child: const Icon(Icons.tune),
+                    ),
+                  ),
+                ],
+              ),
+              gap,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    SectionTitle('Vehicle Search and Selection'),
-                    Text('Find a ride for your rental dates.'),
+                    for (final c in [null, 'Sedan', 'SUV', 'Van', 'Pickup'])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 7),
+                        child: ChoiceChip(
+                          label: Text(c ?? 'All Vehicles'),
+                          selected: c == vm.category,
+                          showCheckmark: true,
+                          checkmarkColor: Colors.white,
+                          side: BorderSide(
+                            color: c == vm.category
+                                ? crimson
+                                : red.withValues(alpha: 0.35),
+                          ),
+                          selectedColor: crimson,
+                          labelStyle: TextStyle(
+                            color: c == vm.category ? Colors.white : ink,
+                          ),
+                          onSelected: (_) => vm.select(c),
+                        ),
+                      ),
                   ],
                 ),
               ),
-            ],
-          ),
-          gap,
-          RentalDates(vm.pickup, vm.end, vm.dates),
-          gap,
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  initialValue: vm.text,
-                  onChanged: vm.search,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Search by brand, model, or type',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                tooltip: 'Filter vehicles',
-                style: IconButton.styleFrom(
-                  backgroundColor: red,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () async {
-                  final result = await showModalBottomSheet<SearchFilters>(
-                    context: context,
-                    isScrollControlled: true,
-                    useSafeArea: true,
-                    showDragHandle: true,
-                    builder: (_) =>
-                        SafeArea(top: false, child: _Filters(vm.filters)),
-                  );
-                  if (result != null && context.mounted) vm.apply(result);
-                },
-                icon: Badge(
-                  isLabelVisible: vm.filters != anyFilters,
-                  child: const Icon(Icons.tune),
-                ),
-              ),
-            ],
-          ),
-          gap,
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final c in [null, 'Sedan', 'SUV', 'Van', 'Pickup'])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 7),
-                    child: ChoiceChip(
-                      label: Text(c ?? 'All Vehicles'),
-                      selected: c == vm.category,
-                      showCheckmark: false,
-                      selectedColor: crimson,
-                      labelStyle: TextStyle(
-                        color: c == vm.category ? Colors.white : ink,
+              gap,
+              const SectionTitle('Available Vehicles'),
+              FutureBuilder(
+                future: vm.results,
+                initialData: vm.cachedResults,
+                builder: (_, s) => AsyncContent(
+                  s,
+                  (cars) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        '${cars.length} Vehicles Found',
+                        style: const TextStyle(color: muted),
                       ),
-                      onSelected: (_) => vm.select(c),
-                    ),
+                      gap,
+                      if (cars.isEmpty)
+                        const FeedbackState(
+                          'No vehicles match. Try different dates or filters.',
+                          icon: Icons.search_off,
+                        ),
+                      for (var start = 0; start < cars.length; start += columns)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (
+                                var column = 0;
+                                column < columns;
+                                column++
+                              ) ...[
+                                if (column > 0) const SizedBox(width: 14),
+                                Expanded(
+                                  child: start + column < cars.length
+                                      ? VehicleCard(cars[start + column])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
-          gap,
-          const SectionTitle('Available Vehicles'),
-          FutureBuilder(
-            future: vm.results,
-            initialData: vm.cachedResults,
-            builder: (_, s) => AsyncContent(
-              s,
-              (cars) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${cars.length} Vehicles Found',
-                    style: const TextStyle(color: muted),
-                  ),
-                  gap,
-                  if (cars.isEmpty)
-                    const FeedbackState(
-                      'No vehicles match. Try different dates or filters.',
-                      icon: Icons.search_off,
-                    ),
-                  for (final v in cars)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: VehicleCard(v),
-                    ),
-                ],
+                  skeleton: const VehicleCardSkeleton(),
+                  retry: vm.reload,
+                ),
               ),
-              skeleton: const VehicleCardSkeleton(),
-              retry: vm.reload,
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

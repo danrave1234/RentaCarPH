@@ -204,6 +204,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
   Widget build(BuildContext context) {
     final repo = context.read<VehicleRepository>();
     return HeaderScaffold(
+      maxBodyWidth: double.infinity,
       header: const CurvedCrimsonHeader(
         'Google Map Linkage',
         back: true,

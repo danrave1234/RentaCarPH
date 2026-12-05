@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
 import 'package:rentacarph_mobile/core/widgets/curved_crimson_header.dart';
 import 'package:rentacarph_mobile/core/widgets/header_actions.dart';
+import 'package:rentacarph_mobile/core/widgets/vehicle_card.dart';
 import 'package:rentacarph_mobile/data/models/booking_model.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
 import 'package:rentacarph_mobile/data/models/notification_model.dart';
@@ -24,6 +25,8 @@ import 'package:rentacarph_mobile/router/app_router.dart';
 import 'package:rentacarph_mobile/ui/features/notifications/notifications_screen.dart';
 import 'package:rentacarph_mobile/ui/features/settings/settings_screen.dart';
 import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
+
+import 'fixtures/vehicle.dart';
 
 const _current = AppUpdateCheckResult('1.0.3', null);
 const _available = AppUpdateCheckResult(
@@ -97,7 +100,7 @@ class _Vehicles extends VehicleRepository {
     String? category,
     String text = '',
     SearchFilters filters = anyFilters,
-  }) async => [];
+  }) async => [for (var i = 0; i < 3; i++) testVehicle('$i')];
 }
 
 class _Bookings extends Fake implements BookingRepository {
@@ -270,10 +273,77 @@ void main() {
     expect(tester.getRect(list).bottom, tester.getRect(bar).top);
   });
 
+  testWidgets('tabs adapt at 720 and 1000 and keep the current branch', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(719, 1024);
+    addTearDown(tester.view.reset);
+    await pumpTabs(tester);
+    final bar = find.byType(BottomNavigationBar);
+    final rail = find.byType(NavigationRail);
+    expect(bar, findsOneWidget);
+    expect(rail, findsNothing);
+    await tester.tap(find.descendant(of: bar, matching: find.text('Browse')));
+    await tester.pumpAndSettle();
+    for (final width in [720.0, 999.0, 1000.0]) {
+      tester.view.physicalSize = Size(width, width == 720 ? 1024 : 500);
+      await tester.pumpAndSettle();
+      expect(bar, findsNothing);
+      expect(tester.widget<NavigationRail>(rail).extended, width >= 1000);
+      expect(tester.widget<NavigationRail>(rail).selectedIndex, 1);
+      expect(find.text('Browse vehicles'), findsOneWidget);
+    }
+    await tester.tap(
+      find.descendant(of: rail, matching: find.text('Payments')),
+    );
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(719, 1024);
+    await tester.pumpAndSettle();
+    expect(rail, findsNothing);
+    expect(tester.widget<BottomNavigationBar>(bar).currentIndex, 3);
+  });
+
+  testWidgets('Browse lays out one, two, or three vehicles per row', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    tester.view.physicalSize = const Size(1300, 1400);
+    await tester.pumpAndSettle();
+    final railSpace = tester.getSize(find.byType(NavigationRail)).width + 1;
+    for (final (width, columns) in [
+      (599.0, 1),
+      (600.0, 2),
+      (959.0, 2),
+      (960.0, 3),
+    ]) {
+      tester.view.physicalSize = Size(
+        width + (width < 720 ? 0 : railSpace),
+        1400,
+      );
+      await tester.pumpAndSettle();
+      final cards = find.byType(VehicleCard);
+      expect(cards, findsNWidgets(3));
+      final firstRow = tester.getTopLeft(cards.first).dy;
+      for (var i = 0; i < 3; i++) {
+        expect(
+          tester.getTopLeft(cards.at(i)).dy == firstRow,
+          i < columns,
+          reason: 'width $width, card $i',
+        );
+      }
+    }
+  });
+
   testWidgets(
     'Android back returns to Home, prompts, and exits within two seconds',
     (tester) async {
       var exits = 0;
+      await tester.binding.setSurfaceSize(const Size(390, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (call) async {

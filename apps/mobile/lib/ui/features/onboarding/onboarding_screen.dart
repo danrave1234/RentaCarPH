@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/responsive.dart';
 import '../../view_models/renter_view_models.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -68,84 +69,90 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         Expanded(
-          child: PageView.builder(
-            controller: controller,
-            itemCount: slides.length,
-            onPageChanged: (page) => setState(() => index = page),
-            itemBuilder: (_, i) {
-              final (icon, title, description) = slides[i];
-              return Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 48,
-                        backgroundColor: rose,
-                        child: Icon(icon, size: 48, color: crimson),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 25,
+          child: ResponsiveFrame(
+            maxWidth: ResponsiveFrame.formWidth,
+            child: PageView.builder(
+              controller: controller,
+              itemCount: slides.length,
+              onPageChanged: (page) => setState(() => index = page),
+              itemBuilder: (_, i) {
+                final (icon, title, description) = slides[i];
+                return Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 48,
+                          backgroundColor: rose,
+                          child: Icon(icon, size: 48, color: crimson),
                         ),
-                      ),
-                      gap,
-                      Text(
-                        description,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(height: 1.5, color: muted),
-                      ),
-                    ],
+                        const SizedBox(height: 24),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 25,
+                          ),
+                        ),
+                        gap,
+                        Text(
+                          description,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(height: 1.5, color: muted),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
         SafeArea(
           top: false,
-          child: Padding(
-            padding: inset,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Semantics(
-                  label: 'Page ${index + 1} of ${slides.length}',
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (int i = 0; i < slides.length; i++)
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 240),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: i == index ? 24 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: i == index ? crimson : line,
-                            borderRadius: BorderRadius.circular(4),
+          child: ResponsiveFrame(
+            maxWidth: ResponsiveFrame.formWidth,
+            child: Padding(
+              padding: inset,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    label: 'Page ${index + 1} of ${slides.length}',
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (int i = 0; i < slides.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 240),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == index ? 24 : 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: i == index ? crimson : line,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                gap,
-                FilledButton(
-                  onPressed: index == slides.length - 1
-                      ? finish
-                      : () => controller.nextPage(
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeOutCubic,
-                        ),
-                  child: Text(
-                    index == slides.length - 1 ? 'Get Started' : 'Next',
+                  gap,
+                  FilledButton(
+                    onPressed: index == slides.length - 1
+                        ? finish
+                        : () => controller.nextPage(
+                            duration: const Duration(milliseconds: 300),
+                            curve: Curves.easeOutCubic,
+                          ),
+                    child: Text(
+                      index == slides.length - 1 ? 'Get Started' : 'Next',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

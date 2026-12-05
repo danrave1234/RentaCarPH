@@ -6,9 +6,14 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
 import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
 import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
+import 'package:rentacarph_mobile/ui/features/browse/vehicle_detail_screen.dart';
+import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
+
+import 'fixtures/vehicle.dart';
 
 class _TestMaps extends GoogleMapsFlutterPlatform {
   @override
@@ -22,6 +27,15 @@ class _TestMaps extends GoogleMapsFlutterPlatform {
 }
 
 class _Controller extends Fake implements GoogleMapController {}
+
+class _VehicleDetails extends Fake implements VehicleRepository {
+  @override
+  final cache = QueryCache();
+  @override
+  Future<Vehicle> detail(String id) async => testVehicle(id);
+  @override
+  Future<List<Json>> reviews(String id) async => [];
+}
 
 class _RetryFleet extends Fake implements VehicleRepository {
   @override
@@ -70,6 +84,34 @@ void main() {
     expect(repo.attempts, 2);
     expect(find.text('No vehicles to display.'), findsOneWidget);
     expect(tester.state(map), same(state));
+  });
+
+  testWidgets('vehicle details offer a clear next step to booking details', (
+    tester,
+  ) async {
+    final repo = _VehicleDetails();
+    addTearDown(repo.cache.clear);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<VehicleRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => AccountViewModel()),
+        ],
+        child: const MaterialApp(home: VehicleDetailScreen('car')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(
+      FilledButton,
+      'Continue to Booking Details',
+    );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(button.hitTestable(), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('book this vehicle', caseSensitive: false)),
+      findsNothing,
+    );
   });
 
   for (final lite in [false, true]) {
