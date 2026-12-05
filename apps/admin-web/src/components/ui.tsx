@@ -16,13 +16,15 @@ import {
   ChevronLeft,
   ChevronRight,
   FileSearch,
-  LoaderCircle,
   Search,
   X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { formatStatusLabel, getStatusTone } from "@rentacarph/shared";
+
+import { FeedSkeleton, SkeletonBar } from "@rentacarph/shared/skeletons";
+export { FeedSkeleton, InboxSkeleton, SkeletonBar } from "@rentacarph/shared/skeletons";
 
 export function Hero({
   title,
@@ -89,7 +91,7 @@ export function ViewAll({
   );
 }
 export type Metric = { label: string; value: ReactNode; icon: LucideIcon };
-export function Metrics({ items }: { items: Metric[] }) {
+export function Metrics({ items, loading = false }: { items: Metric[]; loading?: boolean }) {
   return (
     <div
       className="metrics"
@@ -100,7 +102,9 @@ export function Metrics({ items }: { items: Metric[] }) {
           <span className="icon-box">
             <Icon size={20} strokeWidth={1.7} />
           </span>
-          <span className="metric-value">{value}</span>
+          <span className="metric-value">
+            {loading ? <SkeletonBar width="4.5rem" height="1.6rem" /> : value}
+          </span>
           <span className="metric-label">{label}</span>
         </div>
       ))}
@@ -211,16 +215,35 @@ function labelRowCells(node: ReactNode, heads: string[]): ReactNode {
   });
 }
 
+export function TableSkeleton({ heads, rows = 4 }: { heads: string[]; rows?: number }) {
+  return Array.from({ length: rows }, (_, row) => (
+    <tr key={row} aria-hidden="true">
+      {heads.map((head) => <td data-label={head} key={head}><SkeletonBar width="75%" /></td>)}
+    </tr>
+  ));
+}
+
+export function DocumentSkeleton() {
+  return (
+    <div className="document-skeleton" role="status" aria-label="Loading document preview">
+      <div className="skeleton skeleton-card" />
+      <SkeletonBar width="55%" />
+    </div>
+  );
+}
+
 export function Table({
   heads,
   children,
+  loading = false,
 }: {
   heads: string[];
-  children: ReactNode;
+  children?: ReactNode;
+  loading?: boolean;
 }) {
   return (
     <div className="table-scroll">
-      <table className="responsive-table">
+      <table className="responsive-table" aria-busy={loading}>
         <thead>
           <tr>
             {heads.map((h) => (
@@ -230,7 +253,7 @@ export function Table({
             ))}
           </tr>
         </thead>
-        <tbody>{labelRowCells(children, heads)}</tbody>
+        <tbody>{loading ? <TableSkeleton heads={heads} /> : labelRowCells(children, heads)}</tbody>
       </table>
     </div>
   );
@@ -262,42 +285,34 @@ export function Notice({
   ) : null;
 }
 export function Load({
-  data,
-  error,
-  refresh,
+  data, error, refresh, skeleton = <FeedSkeleton />,
 }: {
   data: unknown;
   error: string;
   refresh: () => void;
+  skeleton?: ReactNode;
 }) {
-  return (
-    <>
-      {error ? (
-        <Notice error={error} retry={refresh} />
-      ) : data === null ? (
-        <div className="loading" role="status">
-          <LoaderCircle size={19} />
-          Loading records…
-        </div>
-      ) : null}
-    </>
-  );
+  if (error) return <Notice error={error} retry={refresh} />;
+  return data === null ? skeleton : null;
 }
 export function PagedTable<T extends { id: string }>({
   rows,
   heads,
   render,
+  loading = false,
   pageSize = 10,
   filterKey = "",
 }: {
   rows: T[];
   heads: string[];
   render: (row: T, index: number) => ReactNode;
+  loading?: boolean;
   pageSize?: number;
   filterKey?: string;
 }) {
   const [page, setPage] = useState(0);
   useEffect(() => setPage(0), [filterKey]);
+  if (loading) return <Table heads={heads} loading />;
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
   const current = Math.min(page, pages - 1),
     start = current * pageSize;

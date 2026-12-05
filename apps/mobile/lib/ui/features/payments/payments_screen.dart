@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/payment_model.dart';
 import '../../../data/repositories/booking_repository.dart';
@@ -54,10 +56,14 @@ class PaymentsScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Payments')),
+  Widget build(BuildContext context) => HeaderScaffold(
+    header: const CurvedCrimsonHeader(
+      'Payments',
+      subtitle: 'View rental receipts and payment history.',
+    ),
     body: LiveSection<List<Payment>>(
       load: context.read<BookingRepository>().payments,
+      skeleton: const SkeletonList(PaymentCardSkeleton()),
       builder: (rows) => rows.isEmpty
           ? const FeedbackState(
               'Your rental payments will appear here.',

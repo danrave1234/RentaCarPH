@@ -19,7 +19,7 @@ import { useLive } from "./live-data";
 
 const PickupMap = dynamic(() => import("./pickup-map"), {
   ssr: false,
-  loading: () => <div className="map loading">Loading Cebu map…</div>,
+  loading: () => <div className="map skeleton" aria-label="Loading Google Map" />,
 });
 
 export function VehicleForm({
@@ -47,7 +47,7 @@ export function VehicleForm({
   async function search() {
     setSearching(true);
     try {
-      setResults(await geocodeCebuAddress(address.trim()));
+      setResults(await geocodeCebuAddress(address.trim(), process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY));
     } catch {
       setResults([]);
     } finally {
@@ -213,7 +213,7 @@ export function VehicleForm({
             <button
               type="button"
               className="btn self-start"
-              disabled={searching || !address.trim()}
+              disabled={!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || searching || !address.trim()}
               onClick={search}
             >
               <Search size={16} />
@@ -238,7 +238,7 @@ export function VehicleForm({
               </div>
             )}
             {searched && results.length === 0 && (
-              <small>No address found. Select the pickup point on the map.</small>
+              <small>No address found. Enter the pickup coordinates below.</small>
             )}
             <PickupMap lat={Number.parseFloat(lat)} lng={Number.parseFloat(lng)} onPick={pick} />
             <div className="form-grid">

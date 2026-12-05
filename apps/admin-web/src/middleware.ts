@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
+  if (!request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-"))) return response;
   const db = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -21,7 +22,6 @@ export async function middleware(request: NextRequest) {
     },
   );
   await db.auth.getUser();
-  response.headers.set("Cache-Control", "private, no-store");
   return response;
 }
 

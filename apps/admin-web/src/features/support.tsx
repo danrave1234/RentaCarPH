@@ -32,6 +32,8 @@ import {
   Empty,
   Hero,
   Initial,
+  FeedSkeleton,
+  InboxSkeleton,
   Load,
   Notice,
   SearchBox,
@@ -53,7 +55,7 @@ export function Notifications() {
       ),
     [profile.id],
   );
-  const source = useResource(load),
+  const source = useResource(load, "notifications:" + profile.id),
     action = useAction();
   useLive("notifications", source.refresh, "user_id=eq." + profile.id);
   const [filter, setFilter] = useState("");
@@ -104,7 +106,7 @@ export function Notifications() {
           value={filter}
           change={setFilter}
         />
-        <Load {...source} />
+        <Load {...source} skeleton={<FeedSkeleton />} />
         <Notice error={action.error} />
         {source.data &&
           (rows.length ? (
@@ -173,7 +175,7 @@ function Thread({
       ),
     [c.id],
   );
-  const source = useResource(load),
+  const source = useResource(load, "messages:" + c.id),
     action = useAction(),
     [body, setBody] = useState("");
   useLive("messages", source.refresh, "conversation_id=eq." + c.id);
@@ -196,7 +198,7 @@ function Thread({
         </div>
       </div>
       <div ref={scroller} className="bubbles">
-        <Load {...source} />
+        <Load {...source} skeleton={<InboxSkeleton threadOnly />} />
         {source.data?.map((m) => (
           <article
             key={m.id}
@@ -293,7 +295,7 @@ export function Messages() {
         description="Monitor renter and vendor conversations and respond as support."
       />
       <Section title="Platform conversations">
-        <Load {...source} />
+        <Load {...source} skeleton={<InboxSkeleton />} />
         {source.data && (
           <div className="inbox">
             <aside>
@@ -351,7 +353,7 @@ export function Settings() {
       ),
     [profile.id],
   );
-  const source = useResource(load),
+  const source = useResource(load, "profile:" + profile.id),
     p = source.data ?? profile;
   const [edit, setEdit] = useState(false),
     [draft, setDraft] = useState({ name: "", phone: "", address: "" });
@@ -390,7 +392,7 @@ export function Settings() {
                 </small>
               </div>
             </div>
-            <Load {...source} />
+            <Notice error={source.error} retry={source.refresh} />
             {edit ? (
               <form
                 onSubmit={(e) => {

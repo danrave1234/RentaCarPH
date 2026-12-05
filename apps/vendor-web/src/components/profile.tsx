@@ -8,7 +8,7 @@ import { documentAccept, submitDocument, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount, useSession } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
-import { Alert, Field, Modal, Status, useAction } from "./ui";
+import { Alert, Field, Modal, Status, useAction, FeedSkeleton } from "./ui";
 
 function EditBusiness({ close }: { close: () => void }) {
   const { vendor, user } = useAccount();
@@ -185,7 +185,7 @@ export function Profile() {
               {notice}
             </p>
           )}
-          <DataView resource={docs}>
+          <DataView resource={docs} skeleton={<FeedSkeleton rows={2} />}>
             {(rows) =>
               rows
                 .filter((d) => d.doc_type === "business_permit")

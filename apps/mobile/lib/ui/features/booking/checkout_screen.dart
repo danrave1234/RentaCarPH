@@ -7,15 +7,17 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
+import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/booking_repository.dart';
 import '../../../data/repositories/vehicle_repository.dart';
-import '../../view_models/renter_view_models.dart';
 import '../../view_models/checkout_view_model.dart';
+import '../../view_models/renter_view_models.dart';
 import 'simulated_gcash_sheet.dart';
 
 class CheckoutScreen extends StatelessWidget {
@@ -32,6 +34,7 @@ class CheckoutScreen extends StatelessWidget {
         context.read<AuthRepository>(),
         search.pickup,
         search.end,
+        context.read<AccountViewModel>(),
       ),
       child: const _CheckoutForm(),
     );
@@ -101,145 +104,158 @@ class _CheckoutForm extends StatelessWidget {
         end = vm.end,
         draft = vm.draft,
         method = vm.method;
-    return Scaffold(
+    return HeaderScaffold(
+      header: const CurvedCrimsonHeader(
+        'Secure Payment and Booking',
+        back: true,
+        centerLogo: true,
+        compact: true,
+        actions: Icon(
+          Icons.verified_user_outlined,
+          color: Colors.white,
+          size: 30,
+        ),
+      ),
       body: FutureBuilder(
         future: vm.vehicle,
-        builder: (_, s) => AsyncContent(s, (v) {
-          final q = RentalQuote.calculate(v.dailyRate, v.cdwRate, pickup, end);
-          return ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const CurvedCrimsonHeader(
-                'Secure Payment and Booking',
-                back: true,
-                actions: Icon(
-                  Icons.verified_user_outlined,
-                  color: Colors.white,
-                  size: 30,
-                ),
-              ),
-              Padding(
-                padding: inset,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Panel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SectionTitle('Booking Summary'),
-                          gap,
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: VehiclePhoto(
-                              v.images.firstOrNull,
-                              height: 130,
-                            ),
-                          ),
-                          gap,
-                          Text(
-                            v.title,
-                            style: const TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text('${v.seats} Seats   ·   ${v.transmission}'),
-                          Text(v.address),
-                        ],
-                      ),
-                    ),
-                    gap,
-                    if (draft == null)
-                      IgnorePointer(
-                        ignoring: vm.preparing,
-                        child: RentalDates(pickup, end, vm.changeDates),
-                      )
-                    else
+        initialData: vm.vehicles.cache.peek<Vehicle>('vehicle:${vm.vehicleId}'),
+        builder: (_, s) => AsyncContent(
+          s,
+          (v) {
+            final q = RentalQuote.calculate(
+              v.dailyRate,
+              v.cdwRate,
+              pickup,
+              end,
+            );
+            return ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                Padding(
+                  padding: inset,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                       Panel(
-                        child: Text(
-                          '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SectionTitle('Booking Summary'),
+                            gap,
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: VehiclePhoto(
+                                v.images.firstOrNull,
+                                height: 130,
+                              ),
+                            ),
+                            gap,
+                            Text(
+                              v.title,
+                              style: const TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text('${v.seats} Seats   ·   ${v.transmission}'),
+                            Text(v.address),
+                          ],
                         ),
                       ),
-                    gap,
-                    Panel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SectionTitle('Rental Fees Breakdown'),
-                          gap,
-                          _fee(
-                            'Rental Rate (${q.days} ${q.days == 1 ? 'day' : 'days'})',
-                            q.subtotal,
-                          ),
-                          _fee(
-                            'Additional Charges: Collision Damage Waiver (CDW)',
-                            q.cdw,
-                          ),
-                          gap,
-                          Panel(
-                            color: rose,
-                            child: _fee(
-                              'Total Amount Payable',
-                              draft?.amount ?? q.total,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    gap,
-                    const SectionTitle('Select Payment Method'),
-                    gap,
-                    for (final item in paymentMethods.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 7),
-                        child: Material(
-                          color: method == item.key ? rose : Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                              color: method == item.key ? red : line,
-                            ),
-                          ),
-                          child: ListTile(
-                            onTap: vm.preparing
-                                ? null
-                                : () => vm.selectMethod(item.key),
-                            leading: Icon(
-                              method == item.key
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_off,
-                              color: red,
-                            ),
-                            title: Text(item.value),
-                            trailing: item.key == 'gcash'
-                                ? const StatusPill(
-                                    'rejected',
-                                    label: 'Recommended',
-                                  )
-                                : null,
+                      gap,
+                      if (draft == null)
+                        IgnorePointer(
+                          ignoring: vm.preparing,
+                          child: RentalDates(pickup, end, vm.changeDates),
+                        )
+                      else
+                        Panel(
+                          child: Text(
+                            '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
                           ),
                         ),
+                      gap,
+                      Panel(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SectionTitle('Rental Fees Breakdown'),
+                            gap,
+                            _fee(
+                              'Rental Rate (${q.days} ${q.days == 1 ? 'day' : 'days'})',
+                              q.subtotal,
+                            ),
+                            _fee(
+                              'Additional Charges: Collision Damage Waiver (CDW)',
+                              q.cdw,
+                            ),
+                            gap,
+                            Panel(
+                              color: rose,
+                              child: _fee(
+                                'Total Amount Payable',
+                                draft?.amount ?? q.total,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    const ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.lock_outline, color: red),
-                      title: Text('Secure simulated payment'),
-                      subtitle: Text(
-                        'Your reservation is confirmed after payment verification.',
+                      gap,
+                      const SectionTitle('Select Payment Method'),
+                      gap,
+                      for (final item in paymentMethods.entries)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: Material(
+                            color: method == item.key ? rose : Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: method == item.key ? red : line,
+                              ),
+                            ),
+                            child: ListTile(
+                              onTap: vm.preparing
+                                  ? null
+                                  : () => vm.selectMethod(item.key),
+                              leading: Icon(
+                                method == item.key
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: red,
+                              ),
+                              title: Text(item.value),
+                              trailing: item.key == 'gcash'
+                                  ? const StatusPill(
+                                      'rejected',
+                                      label: 'Recommended',
+                                    )
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      const ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(Icons.lock_outline, color: red),
+                        title: Text('Secure simulated payment'),
+                        subtitle: Text(
+                          'Your reservation is confirmed after payment verification.',
+                        ),
                       ),
-                    ),
-                    ActionButton(
-                      draft == null ? 'Pay and Book Now' : 'Resume payment',
-                      Icons.lock,
-                      () => checkout(context),
-                    ),
-                  ],
+                      ActionButton(
+                        draft == null ? 'Pay and Book Now' : 'Resume payment',
+                        Icons.lock,
+                        () => checkout(context),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        }, retry: vm.reload),
+              ],
+            );
+          },
+          skeleton: const SkeletonList(CheckoutSkeleton(), count: 1),
+          retry: vm.reload,
+        ),
       ),
     );
   }

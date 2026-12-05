@@ -30,7 +30,7 @@ import {
 } from "lucide-react";
 import type { Tables } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
-import { useLive, useResource, useAction } from "@/lib/data";
+import { clearAdminCache, useLive, useResource, useAction } from "@/lib/data";
 import { Brand } from "./brand";
 import { Notice } from "./ui";
 
@@ -78,13 +78,15 @@ export function Shell({
     if (r.error) throw new Error(r.error.message);
     return r.count ?? 0;
   }, [admin.id]);
-  const unread = useResource(getCount);
+  const unread = useResource(getCount, "unread:" + admin.id);
   useLive("notifications", unread.refresh, "user_id=eq." + admin.id);
   useEffect(() => {
     const db = client();
     const { data } = db.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT" || (session && session.user.id !== admin.id))
+      if (event === "SIGNED_OUT" || (session && session.user.id !== admin.id)) {
+        clearAdminCache();
         window.location.replace("/login");
+      }
     });
     return () => data.subscription.unsubscribe();
   }, [admin.id]);

@@ -1,3 +1,5 @@
+@import "@rentacarph/shared/skeletons.css";
+
 :root {
   --ink: #202129;
   --muted: #656874;
@@ -175,17 +177,11 @@ small {
   background: #ecfdf5;
   color: #116449;
 }
-.loading,
 .empty {
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--muted);
-}
-.loading {
-  gap: 0.65rem;
-  padding: 2rem 1rem;
-  font-size: 0.9rem;
 }
 .empty {
   flex-direction: column;
@@ -408,31 +404,16 @@ textarea {
   width: fit-content;
   color: white;
 }
-.brand svg {
-  width: 5.8rem;
-  height: 1.4rem;
-  margin: 0 0 -0.24rem 0.1rem;
+.brand img {
+  display: block;
+  width: 9.5rem;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
 }
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  font-size: 1.76rem;
-  font-weight: 850;
-  font-style: italic;
-  line-height: 1.08;
-  letter-spacing: -0.085em;
-}
-.wordmark b {
-  display: inline-block;
-  background: white;
+.brand.brand-dark,
+.brand-dark :is(.brand-sub, small) {
   color: #990000;
-  margin: 0.16rem 0 0 0.32rem;
-  font-size: 0.85rem;
-  border-radius: 0.2rem;
-  padding: 0.1rem 0.24rem;
-  font-style: normal;
-  letter-spacing: -0.07em;
-  line-height: 1.1;
 }
 .brand-sub {
   margin: 0.48rem 0 0 0.12rem;
@@ -691,11 +672,6 @@ textarea {
   letter-spacing: -0.055em;
   line-height: 1.24;
   overflow-wrap: anywhere;
-}
-.metric .loading {
-  justify-content: flex-start;
-  font-size: 0.8rem;
-  padding: 0.3rem 0;
 }
 .dashboard-grid {
   display: grid;
@@ -1183,3 +1159,14 @@ td b {
     background: white;
   }
 }
+
+.skeleton-table > div {
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.1rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+}
+.skeleton-nav { display: grid; gap: 1.65rem; padding: 1.5rem 0.75rem; opacity: 0.35; }
+.skeleton-hero { min-height: 9rem; }
+.vehicle-body > .skeleton + .skeleton { margin-top: 1rem; }
+.vehicle-cover.skeleton { aspect-ratio: 1.96; }

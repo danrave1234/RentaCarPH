@@ -7,7 +7,8 @@ class CurvedCrimsonHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? actions, footer;
-  final bool back;
+  final bool back, centerLogo, compact;
+  final double? logoHeight;
   const CurvedCrimsonHeader(
     this.title, {
     super.key,
@@ -15,6 +16,9 @@ class CurvedCrimsonHeader extends StatelessWidget {
     this.actions,
     this.footer,
     this.back = false,
+    this.centerLogo = false,
+    this.compact = false,
+    this.logoHeight,
   });
   @override
   Widget build(BuildContext context) => ClipPath(
@@ -32,23 +36,43 @@ class CurvedCrimsonHeader extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 16, 22, 40),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            compact ? 4 : 16,
+            20,
+            compact ? 20 : 34,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  if (back) BackButton(color: Colors.white),
-                  const RentaCarLogo(),
-                  const Spacer(),
-                  ?actions,
-                ],
-              ),
-              const SizedBox(height: 24),
+              if (centerLogo)
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Center(child: RentaCarLogo(height: logoHeight ?? 54)),
+                    if (back)
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: BackButton(color: Colors.white),
+                      ),
+                    if (actions != null)
+                      Align(alignment: Alignment.centerRight, child: actions!),
+                  ],
+                )
+              else
+                Row(
+                  children: [
+                    if (back) BackButton(color: Colors.white),
+                    const RentaCarLogo(),
+                    const Spacer(),
+                    ?actions,
+                  ],
+                ),
+              SizedBox(height: compact ? 4 : 20),
               Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 29,
+                style: TextStyle(
+                  fontSize: compact ? 22 : 29,
                   height: 1.16,
                   letterSpacing: -.9,
                   fontWeight: FontWeight.w800,
@@ -96,4 +120,25 @@ class _Wave extends CustomClipper<Path> {
     ..close();
   @override
   bool shouldReclip(_Wave oldClipper) => false;
+}
+
+class HeaderScaffold extends StatelessWidget {
+  final CurvedCrimsonHeader header;
+  final Widget body;
+  const HeaderScaffold({super.key, required this.header, required this.body});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Column(
+      children: [
+        header,
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: body,
+          ),
+        ),
+      ],
+    ),
+  );
 }

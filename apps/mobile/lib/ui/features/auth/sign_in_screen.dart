@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -64,6 +65,7 @@ class _SignInScreenState extends State<SignInScreen> {
         const CurvedCrimsonHeader(
           'Sign In',
           subtitle: 'Access your RentaCarPH account.',
+          centerLogo: true,
         ),
         Padding(
           padding: inset,
@@ -135,10 +137,45 @@ class _SignInScreenState extends State<SignInScreen> {
                     );
                   }
                 }),
-                const SizedBox(height: 16),
+                const SizedBox(height: 38),
+                const Row(
+                  children: [
+                    Expanded(child: Divider(indent: 12, endIndent: 16)),
+                    Icon(Icons.directions_car_outlined, color: muted, size: 34),
+                    Icon(Icons.groups_outlined, color: crimson, size: 34),
+                    Expanded(child: Divider(indent: 16, endIndent: 12)),
+                  ],
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
+                  child: Text(
+                    'Customers and car owners can create and manage their profiles on RentaCarPH.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text("Don't have an account?"),
+                    TextButton(
+                      onPressed: () => context.push('/sign-up'),
+                      child: const Text(
+                        'Sign Up',
+                        style: TextStyle(
+                          color: crimson,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 TextButton(
-                  onPressed: () => context.push('/sign-up'),
-                  child: const Text("Don't have an account? Sign Up"),
+                  onPressed: () => context.push('/onboarding'),
+                  child: const Text(
+                    'View App Introduction',
+                    style: TextStyle(color: muted),
+                  ),
                 ),
               ],
             ),
@@ -158,8 +195,8 @@ class RecoveryScreen extends StatefulWidget {
 class _RecoveryScreenState extends State<RecoveryScreen> {
   String password = '';
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Reset password')),
+  Widget build(BuildContext context) => HeaderScaffold(
+    header: const CurvedCrimsonHeader('Reset password', compact: true),
     body: ListView(
       padding: inset,
       children: [

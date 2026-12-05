@@ -8,7 +8,7 @@ import { documentAccept, uploadFile, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
-import { Alert, Empty, Field, Modal, Status, useAction } from "./ui";
+import { Alert, Empty, Field, Modal, Status, useAction, FeedSkeleton, SkeletonBar } from "./ui";
 
 const types = ["damaged_vehicle", "stolen_vehicle", "car_update", "late_return"];
 function ReportForm({ close }: { close: () => void }) {
@@ -45,9 +45,9 @@ function ReportForm({ close }: { close: () => void }) {
   }
   return (
     <Modal title="Report incident / maintenance" onClose={close} busy={busy}>
-      <DataView resource={vehicles}>
+      <DataView resource={vehicles} skeleton={<SkeletonBar height="2.5rem" />}>
         {(fleet) => (
-          <DataView resource={bookings}>
+          <DataView resource={bookings} skeleton={<SkeletonBar height="2.5rem" />}>
             {(rows) => (
               <form className="form-stack" onSubmit={submit}>
                 <Field label="Vehicle">
@@ -133,7 +133,7 @@ export function Incidents() {
         </button>
       </div>
       {error && <Alert>{error}</Alert>}
-      <DataView resource={reports}>
+      <DataView resource={reports} skeleton={<FeedSkeleton rows={4} />}>
         {(rows) => (
           <section className="card">
             {!rows.length ? (

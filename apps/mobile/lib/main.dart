@@ -1,8 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/cache/query_cache.dart';
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositories/auth_repository.dart';
@@ -23,19 +25,36 @@ Future<void> main() async {
     authOptions: FlutterAuthClientOptions(localStorage: storage),
   );
   final db = SupabaseService(Supabase.instance.client);
-  final alerts = LocalNotificationService(db.client);
-  await alerts.initialize();
+  final preferences = await SharedPreferences.getInstance();
+  final onboarded =
+      preferences.getBool(SessionViewModel.onboardingKey) ?? false;
   runApp(
     MultiProvider(
       providers: [
+        Provider(
+          create: (_) => QueryCache(),
+          dispose: (_, cache) => cache.clear(),
+        ),
         Provider.value(value: db),
-        Provider.value(value: alerts),
-        Provider(create: (_) => AuthRepository(db, storage)),
-        Provider(create: (_) => BookingRepository(db)),
-        Provider(create: (_) => VehicleRepository(db)),
-        Provider(create: (_) => ChatNotificationRepository(db)),
+        Provider(
+          create: (c) => AuthRepository(db, storage, c.read<QueryCache>()),
+        ),
+        Provider(create: (c) => BookingRepository(db, c.read<QueryCache>())),
+        Provider(create: (c) => VehicleRepository(db, c.read<QueryCache>())),
+        Provider(
+          create: (c) => ChatNotificationRepository(db, c.read<QueryCache>()),
+        ),
+        Provider(
+          create: (c) =>
+              LocalNotificationService(c.read<ChatNotificationRepository>()),
+        ),
         ChangeNotifierProvider(
-          create: (_) => SessionViewModel(db.client, alerts),
+          create: (c) => SessionViewModel(
+            db.client,
+            c.read<LocalNotificationService>(),
+            c.read<QueryCache>(),
+            hasSeenOnboarding: onboarded,
+          ),
         ),
         ChangeNotifierProvider(create: (_) => AccountViewModel()),
       ],
@@ -52,6 +71,7 @@ class RentaCarApp extends StatefulWidget {
 
 class _RentaCarAppState extends State<RentaCarApp> with WidgetsBindingObserver {
   late final GoRouter router;
+  DateTime? pausedAt;
   @override
   void initState() {
     super.initState();
@@ -61,8 +81,15 @@ class _RentaCarAppState extends State<RentaCarApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) pausedAt ??= DateTime.now();
     if (state == AppLifecycleState.resumed) {
-      context.read<AccountViewModel>().refresh();
+      final start = pausedAt;
+      pausedAt = null;
+      if (start != null &&
+          DateTime.now().difference(start) > const Duration(seconds: 60)) {
+        context.read<QueryCache>().refreshStaleStreams();
+        context.read<AccountViewModel>().refresh();
+      }
     }
   }
 
@@ -83,7 +110,10 @@ class _RentaCarAppState extends State<RentaCarApp> with WidgetsBindingObserver {
       routerConfig: router,
       builder: (context, child) => ChangeNotifierProvider(
         key: ValueKey(uid),
-        create: (_) => BrowseViewModel(context.read<VehicleRepository>()),
+        create: (_) => BrowseViewModel(
+          context.read<VehicleRepository>(),
+          context.read<AccountViewModel>(),
+        ),
         child: child!,
       ),
     );

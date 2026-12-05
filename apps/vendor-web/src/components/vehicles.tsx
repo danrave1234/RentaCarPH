@@ -7,7 +7,7 @@ import { getVehicles, vehicleName, type Vehicle } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, Modal, Status, VehiclePhoto, useAction } from "./ui";
+import { Alert, Empty, Modal, Status, VehiclePhoto, useAction, FleetGridSkeleton } from "./ui";
 import { VehicleForm } from "./vehicle-form";
 
 const options = [
@@ -50,7 +50,7 @@ export function Vehicles() {
         </button>
       </div>
       {error && !deleting && <Alert>{error}</Alert>}
-      <DataView resource={vehicles}>
+      <DataView resource={vehicles} skeleton={<FleetGridSkeleton count={3} />}>
         {(rows) =>
           rows.length === 0 ? (
             <section className="card">

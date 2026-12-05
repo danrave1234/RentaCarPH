@@ -1,6 +1,6 @@
 # RentaCarPH — Setup & Run Guide
 
-This repository contains all **RentaCarPH** applications connected to the live **Cloud Supabase** backend (`https://pigfgxrnmgaxmdbjiazh.supabase.co`) with **zero mock vehicles, bookings, payments, or reports**.
+This repository contains all **RentaCarPH** applications connected to the live **Cloud Supabase** backend (`https://pigfgxrnmgaxmdbjiazh.supabase.co`).
 
 ---
 
@@ -13,9 +13,29 @@ This repository contains all **RentaCarPH** applications connected to the live *
 
 ---
 
-## 2. Seeded User Accounts (`supabase/seed.sql`)
+## 2. Choose the demo dataset
 
-The idempotent account seed at `supabase/seed.sql` creates one verified account per role (all with password **`RentaCar2026!`**):
+Use a development or demo Supabase project with the application schema installed. Set `$env:DATABASE_URL` to its PostgreSQL connection URI for a database owner, then run one command from the repository root. Without a connection URI, paste the selected SQL file into the target project's SQL Editor and click **Run**.
+
+| To start with | Command | SQL Editor file |
+| --- | --- | --- |
+| Populated Cebu dashboards | `.\scripts\seed.ps1` or `.\scripts\seed.ps1 -Mode demo` | `supabase/seed_demo.sql` |
+| Three verified accounts and an empty fleet | `.\scripts\seed.ps1 -Mode accounts` | `supabase/seed.sql` |
+
+**Accounts mode deletes every operational row and every user outside the three core accounts, including self-registered users.** It also resets booking, payment and incident reference counters.
+
+Demo mode creates eight accounts, six vehicles and five bookings. Rerunning it refreshes the dates around the current time. Sign in as the core renter to see a completed Vios rental and an upcoming Fortuner reservation, or as the core vendor to review Juan's Xpander extension request.
+
+| Additional demo accounts | What to inspect |
+| --- | --- |
+| `mactan.vendor@rentacarph.com` | Mactan Island Auto Rentals, its BR-V and Ranger, and Maria's completed rental |
+| `lahug.vendor@rentacarph.com` | Lahug Premier Cars with a pending business permit |
+| `juan@rentacarph.com`, `maria@rentacarph.com` | Verified renters with booking history |
+| `kevin@rentacarph.com` | Pending KYC with two document records |
+
+The verification rows contain example Storage paths. Opening a document preview requires a matching file in the private `kyc-documents` bucket.
+
+All seeded users share the password **`RentaCar2026!`**. Both modes include these core accounts.
 
 | Role | Portal / App | Email | Password | Status |
 | :--- | :--- | :--- | :--- | :--- |

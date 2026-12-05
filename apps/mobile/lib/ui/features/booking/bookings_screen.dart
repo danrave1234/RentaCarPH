@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/repositories/auth_repository.dart';
@@ -20,21 +22,39 @@ class BookingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 2,
-    child: Scaffold(
-      appBar: AppBar(
-        title: const Text('My bookings'),
-        bottom: const TabBar(
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
-          tabs: [
-            Tab(text: 'Upcoming & Active'),
-            Tab(text: 'Completed & Cancelled'),
-          ],
+    child: HeaderScaffold(
+      header: const CurvedCrimsonHeader(
+        'My Bookings',
+        subtitle: 'Track upcoming, active, and past Cebu rentals.',
+        footer: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+          child: TabBar(
+            labelColor: crimson,
+            unselectedLabelColor: muted,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: roseTint,
+              borderRadius: BorderRadius.all(Radius.circular(24)),
+            ),
+            tabs: [
+              Tab(
+                child: Text('Upcoming & Active', textAlign: TextAlign.center),
+              ),
+              Tab(
+                child: Text(
+                  'Completed & Cancelled',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: LiveSection<List<Booking>>(
         load: context.read<BookingRepository>().watchBookings,
+        skeleton: const SkeletonList(BookingCardSkeleton()),
         builder: (rows) => TabBarView(
           children: [
             for (final closed in [false, true])
@@ -43,24 +63,26 @@ class BookingsScreen extends StatelessWidget {
                   final items = rows.where((b) => b.closed == closed).toList();
                   if (closed) items.sort((a, b) => b.end.compareTo(a.end));
                   return RefreshIndicator(
-                    onRefresh: () async =>
-                        context.read<AccountViewModel>().refresh(),
-                    child: ListView.builder(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: inset,
-                      itemCount: items.isEmpty ? 1 : items.length,
-                      itemBuilder: (_, i) => items.isEmpty
-                          ? FeedbackState(
-                              closed
-                                  ? 'No past bookings yet.'
-                                  : 'Your upcoming rentals will appear here.',
-                              icon: Icons.event_available_outlined,
-                            )
-                          : Padding(
+                    onRefresh: () async {
+                      final repo = context.read<BookingRepository>();
+                      repo.cache.invalidate('bookings:${repo.db.uid}');
+                    },
+                    child: items.isEmpty
+                        ? FeedbackState(
+                            closed
+                                ? 'No past bookings yet.'
+                                : 'Your upcoming rentals will appear here.',
+                            icon: Icons.event_available_outlined,
+                          )
+                        : ListView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: inset,
+                            itemCount: items.length,
+                            itemBuilder: (_, i) => Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: _BookingCard(items[i]),
                             ),
-                    ),
+                          ),
                   );
                 },
               ),

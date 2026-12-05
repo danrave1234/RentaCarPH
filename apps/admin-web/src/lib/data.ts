@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { Database } from "@rentacarph/shared";
+import { useCallback, useEffect, useId, useRef, useState, useMemo, useSyncExternalStore } from "react";
+import { CachedResource, ResourceCache, STALE_TIME, type Database } from "@rentacarph/shared";
 import { client } from "./supabase";
 
 type Failure = { message: string };
@@ -33,30 +33,44 @@ export function errorMessage(error: unknown) {
     return error.message;
   return "Unable to complete this request. Please try again.";
 }
-export function useResource<T>(loader: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState("");
-  const [version, setVersion] = useState(0);
-  const refresh = useCallback(() => setVersion((v) => v + 1), []);
+const adminCache = new ResourceCache();
+const loaderKeys = new WeakMap<Function, string>();
+let nextKey = 0;
+function keyFor(loader: Function) {
+  let key = loaderKeys.get(loader);
+  if (!key) {
+    key = "loader:" + ++nextKey;
+    loaderKeys.set(loader, key);
+  }
+  return key;
+}
+
+export function clearAdminCache() {
+  adminCache.clear();
+}
+
+export function useResource<T>(
+  loader: () => Promise<T>,
+  key = keyFor(loader),
+  { staleTime = STALE_TIME }: { staleTime?: number } = {},
+) {
+  const resource = useMemo(() => typeof window === "undefined"
+    ? new CachedResource<T>() : adminCache.get<T>(key), [key]);
+  const entry = useSyncExternalStore(resource.subscribe, resource.snapshot, resource.snapshot);
   useEffect(() => {
-    let current = true;
-    setError("");
-    void loader()
-      .then((value) => {
-        if (current) setData(value);
-      })
-      .catch((err) => {
-        if (current) setError(errorMessage(err));
-      });
-    return () => {
-      current = false;
-    };
-  }, [loader, version]);
-  return { data, error, refresh };
+    resource.load(loader, errorMessage, staleTime);
+  }, [resource, loader, staleTime, entry.requestedRevision]);
+  const refresh = useCallback(() => {
+    resource.invalidate();
+    const overview = keyFor(loadOverview);
+    if (key !== overview) adminCache.invalidate(overview);
+  }, [resource, key]);
+  return { data: entry.data ?? null, error: entry.error, refresh, updatedAt: entry.updatedAt };
 }
 type Table = keyof Database["public"]["Tables"];
 export function useLive(table: Table, refresh: () => void, filter?: string) {
   const id = useId();
+  const lastFocus = useRef(0);
   useEffect(() => {
     const db = client();
     const channel = db
@@ -70,11 +84,17 @@ export function useLive(table: Table, refresh: () => void, filter?: string) {
     const poll = window.setInterval(() => {
       if (!document.hidden) refresh();
     }, 45000);
-    window.addEventListener("focus", refresh);
+    const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocus.current < 30_000) return;
+      lastFocus.current = now;
+      refresh();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
       void db.removeChannel(channel);
       clearInterval(poll);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
     };
   }, [id, table, filter, refresh]);
 }
@@ -142,3 +162,32 @@ export const loadIncidents = () =>
       .order("id"),
   );
 export type Incident = Awaited<ReturnType<typeof loadIncidents>>[number];
+
+export async function loadOverview() {
+  const db = client();
+  const [vendors, customers, vehicles, bookings, payments, recent] =
+    await Promise.all([
+      db.from("vendors").select("id", { head: true, count: "exact" }),
+      db
+        .from("profiles")
+        .select("id", { head: true, count: "exact" })
+        .eq("role", "renter"),
+      db.from("vehicles").select("id", { head: true, count: "exact" }),
+      db.from("bookings").select("id", { head: true, count: "exact" }),
+      collect(() =>
+        db.from("payments").select("amount").eq("status", "paid").order("id"),
+      ),
+      db
+        .from("bookings")
+        .select(bookingsSelect)
+        .order("created_at", { ascending: false })
+        .limit(6),
+    ]);
+  for (const res of [vendors, customers, vehicles, bookings])
+    if (res.error) throw new Error(res.error.message);
+  return {
+    counts: [vendors.count, customers.count, vehicles.count, bookings.count],
+    volume: payments.reduce((s, p) => s + p.amount, 0),
+    recent: checked(recent),
+  };
+}

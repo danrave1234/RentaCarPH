@@ -5,9 +5,11 @@ import '../../data/models/vehicle_model.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/booking_repository.dart';
 import '../../data/repositories/vehicle_repository.dart';
+import 'renter_view_models.dart';
 
 class CheckoutViewModel extends ChangeNotifier {
   final String vehicleId;
+  final AccountViewModel? account;
   final VehicleRepository vehicles;
   final BookingRepository bookings;
   final AuthRepository auth;
@@ -24,8 +26,10 @@ class CheckoutViewModel extends ChangeNotifier {
     this.bookings,
     this.auth,
     this.pickup,
-    this.end,
-  ) {
+    this.end, [
+    this.account,
+  ]) {
+    account?.addListener(reload);
     vehicle = vehicles.detail(vehicleId);
   }
 
@@ -67,6 +71,7 @@ class CheckoutViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    account?.removeListener(reload);
     _disposed = true;
     super.dispose();
   }

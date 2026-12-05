@@ -2,7 +2,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/session";
-import { Loading } from "@/components/ui";
+import { WorkspaceSkeleton } from "@/components/ui";
 
 export default function Home() {
   const { state } = useSession();
@@ -11,5 +11,5 @@ export default function Home() {
     if (state.status !== "loading")
       router.replace(state.status === "ready" ? "/dashboard" : "/login");
   }, [router, state.status]);
-  return <Loading />;
+  return <WorkspaceSkeleton />;
 }

@@ -4,7 +4,9 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/chat_model.dart';
 import '../../../data/repositories/chat_notification_repository.dart';
 import '../../../data/services/supabase_service.dart';
@@ -59,14 +61,15 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) {
     final uid = context.read<SupabaseService>().uid,
         repo = context.read<ChatNotificationRepository>();
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+    return HeaderScaffold(
+      header: CurvedCrimsonHeader(widget.title, back: true, compact: true),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: LiveSection<List<ChatMessage>>(
                 load: () => repo.messages(widget.id),
+                skeleton: const SkeletonList(ChatBubbleSkeleton(), count: 1),
                 builder: (rows) => rows.isEmpty
                     ? const FeedbackState(
                         'Send a message to your rental partner.',

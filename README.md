@@ -1,6 +1,6 @@
 # RentaCarPH — Cebu City Car Rental Platform
 
-**RentaCarPH** is a full-stack car rental platform built for Cebu City, Philippines, uniting three role-specific applications on a live **Cloud Supabase** backend (`ap-southeast-1`) with **zero mock operational data**:
+**RentaCarPH** is a full-stack car rental platform built for Cebu City, Philippines. Its three role-specific applications share a **Cloud Supabase** backend (`ap-southeast-1`).
 
 1. **Android Mobile App (`apps/mobile`)** — Flutter (Dart), Android-only Renter application.
 2. **Vendor Web Portal (`apps/vendor-web`)** — Next.js 15 (App Router, TypeScript, Tailwind CSS v4), mobile-responsive fleet & booking management portal.
@@ -21,7 +21,18 @@
 
 ---
 
-## Seeded Test Accounts (`supabase/seed.sql`)
+## Choose a database seed
+
+Run one command from the repository root against a development or demo database with the RentaCarPH schema installed.
+
+| Mode | PowerShell command | SQL file | Result |
+| --- | --- | --- | --- |
+| Demo (default) | `.\scripts\seed.ps1 -Mode demo` | `supabase/seed_demo.sql` | Eight accounts, six vehicles, five bookings and connected dashboard activity. Rerun to refresh the rental dates. |
+| Accounts | `.\scripts\seed.ps1 -Mode accounts` | `supabase/seed.sql` | **Deletes all operational rows and all users except the three below**, including self-registered users. Resets reference counters. |
+
+With `DATABASE_URL` set to the target PostgreSQL connection URI, the script applies the selected file using `psql`. With it unset, the script prints the SQL Editor instruction. Each file runs independently.
+
+### Shared test accounts
 
 All three seeded accounts share the password **`RentaCar2026!`** (and live self-registration is also enabled for new Vendors and Renters):
 
@@ -46,7 +57,8 @@ RentaCarPH/
 │   └── shared/        # Shared Supabase database types, formatters & helpers
 └── supabase/
     ├── migrations/    # PostgreSQL schema, RLS policies, RPCs, Realtime setup
-    └── seed.sql       # Clean account-only seed (zero mock vehicles/bookings)
+    ├── seed.sql       # Reset to the three core accounts
+    └── seed_demo.sql  # Cebu rental and verification demo
 ```
 
 ---

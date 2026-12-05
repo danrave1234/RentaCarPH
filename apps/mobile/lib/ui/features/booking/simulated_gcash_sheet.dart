@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
 import '../../../data/repositories/booking_repository.dart';
@@ -180,7 +181,7 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
                 padding: const EdgeInsets.all(20),
                 child: Column(
                   children: [
-                    CircularProgressIndicator(color: brand),
+                    const ShimmerBox(width: 160, height: 8, radius: 4),
                     gap,
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),

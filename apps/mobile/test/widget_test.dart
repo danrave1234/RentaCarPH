@@ -7,6 +7,14 @@ void main() {
     'sign in form accepts email/password input and toggles password visibility',
     (tester) async {
       await tester.pumpWidget(const MaterialApp(home: SignInScreen()));
+      expect(
+        find.text(
+          'Customers and car owners can create and manage their profiles on RentaCarPH.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('View App Introduction'), findsOneWidget);
+      expect(find.text('Sign Up'), findsOneWidget);
       final email = find.widgetWithText(TextFormField, 'Email Address');
       final password = find.widgetWithText(TextFormField, 'Password');
 

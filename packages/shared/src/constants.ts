@@ -13,8 +13,6 @@ export const CEBU_CENTER = {
   lng: 123.8854,
 } as const;
 
-export const OPENFREEMAP_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty";
-
 export const VEHICLE_CATEGORIES = ["Sedan", "SUV", "Van", "Pickup"] as const;
 export const TRANSMISSIONS = ["Automatic", "Manual"] as const;
 export const FUEL_TYPES = ["Gasoline", "Diesel", "Hybrid", "Electric"] as const;
@@ -27,18 +25,33 @@ export function buildWazeDirectionsUrl(lat: number, lng: number): string {
   return `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
 }
 
-export async function geocodeCebuAddress(query: string): Promise<Array<{ display_name: string; lat: number; lng: number }>> {
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=ph&q=${encodeURIComponent(query + ", Cebu")}`;
-  const res = await fetch(url, {
-    headers: { Accept: "application/json" },
-  });
-  if (!res.ok) return [];
-  const data = (await res.json()) as Array<{ display_name: string; lat: string; lon: string }>;
-  return data.map((item) => ({
-    display_name: item.display_name,
-    lat: Number(item.lat),
-    lng: Number(item.lon),
+type AddressResult = { display_name: string; lat: number; lng: number };
+const addressCache = new Map<string, AddressResult[]>();
+
+export async function geocodeCebuAddress(query: string, apiKey?: string): Promise<AddressResult[]> {
+  const address = query.trim();
+  const key = apiKey?.trim();
+  if (!key || !address) return [];
+  const cacheKey = address.toLowerCase();
+  const cached = addressCache.get(cacheKey);
+  if (cached) return cached;
+
+  const url = "https://maps.googleapis.com/maps/api/geocode/json?address=" + encodeURIComponent(address + ", Cebu, Philippines")
+    + "&components=country:PH&bounds=10.12,123.65|10.55,124.12&key=" + encodeURIComponent(key);
+  const response = await fetch(url);
+  if (!response.ok) return [];
+  const data: {
+    status: string;
+    results: { formatted_address: string; geometry: { location: { lat: number; lng: number } } }[];
+  } = await response.json();
+  if (data.status !== "OK" && data.status !== "ZERO_RESULTS") return [];
+  const results = data.results.map(({ formatted_address, geometry }) => ({
+    display_name: formatted_address,
+    lat: geometry.location.lat,
+    lng: geometry.location.lng,
   }));
+  addressCache.set(cacheKey, results);
+  return results;
 }
 
 export type StatusTone = "green" | "blue" | "amber" | "red" | "gray";

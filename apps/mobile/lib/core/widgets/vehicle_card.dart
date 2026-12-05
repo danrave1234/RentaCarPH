@@ -1,9 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/models/vehicle_model.dart';
 import '../theme/app_theme.dart';
 import 'php_format.dart';
+import 'skeletons.dart';
 import 'status_pill.dart';
 
 class VehiclePhoto extends StatelessWidget {
@@ -23,14 +25,13 @@ class VehiclePhoto extends StatelessWidget {
       ),
     );
     if (url == null || url!.isEmpty) return fallback;
-    return Image.network(
-      url!,
+    return CachedNetworkImage(
+      imageUrl: url!,
       width: double.infinity,
       height: height,
       fit: BoxFit.cover,
-      errorBuilder: (_, _, _) => fallback,
-      loadingBuilder: (_, child, progress) =>
-          progress == null ? child : fallback,
+      errorWidget: (_, _, _) => fallback,
+      placeholder: (_, _) => ShimmerBox(height: height, radius: 0),
     );
   }
 }

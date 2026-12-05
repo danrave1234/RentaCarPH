@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,49 +5,33 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/repositories/auth_repository.dart';
-import '../../view_models/renter_view_models.dart';
 
-class KycVerificationScreen extends StatefulWidget {
+class KycVerificationScreen extends StatelessWidget {
   const KycVerificationScreen({super.key});
-  @override
-  State<KycVerificationScreen> createState() => _KycVerificationScreenState();
-}
-
-class _KycVerificationScreenState extends State<KycVerificationScreen> {
   static const types = {
     'drivers_license': "Driver's License",
     'valid_id': 'Valid ID',
   };
-  late Timer refresh;
-  @override
-  void initState() {
-    super.initState();
-    refresh = Timer.periodic(const Duration(seconds: 30), (_) {
-      if (ModalRoute.of(context)?.isCurrent == true) {
-        context.read<AccountViewModel>().refresh();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    refresh.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final repo = context.read<AuthRepository>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Document Verification')),
+    return HeaderScaffold(
+      header: const CurvedCrimsonHeader(
+        'Document Verification',
+        back: true,
+        compact: true,
+      ),
       body: ListView(
         padding: inset,
         children: [
           LiveSection<Profile>(
             load: repo.profile,
+            skeleton: const DocumentRowSkeleton(),
             builder: (p) => Panel(
               color: rose,
               child: Column(
@@ -89,7 +71,6 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
                         if (file == null) return;
                         await repo.submitDocument(t.key, file);
                         if (context.mounted) {
-                          context.read<AccountViewModel>().refresh();
                           notice(context, '${t.value} submitted for review.');
                         }
                       },
@@ -103,6 +84,7 @@ class _KycVerificationScreenState extends State<KycVerificationScreen> {
           gap,
           LiveSection<List<VerificationDocument>>(
             load: repo.documents,
+            skeleton: const DocumentRowSkeleton(),
             builder: (docs) => Column(
               children: [
                 if (docs.isEmpty)

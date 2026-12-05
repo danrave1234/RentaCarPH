@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -5,16 +6,25 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/repositories/auth_repository.dart';
-import '../../view_models/renter_view_models.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
+  Widget _initial(Profile p) => CircleAvatar(
+    backgroundColor: roseTint,
+    child: Text(
+      p.name.isEmpty ? '?' : p.name[0].toUpperCase(),
+      style: const TextStyle(fontSize: 30, color: red),
+    ),
+  );
+
   Future<void> edit(BuildContext context, Profile profile) async {
     var name = profile.name, phone = profile.phone, address = profile.address;
-    final saved = await showModalBottomSheet<bool>(
+    await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -61,39 +71,45 @@ class ProfileScreen extends StatelessWidget {
         ),
       ),
     );
-    if (saved == true && context.mounted) {
-      context.read<AccountViewModel>().refresh();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final repo = context.read<AuthRepository>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+    return HeaderScaffold(
+      header: const CurvedCrimsonHeader(
+        'My Profile',
+        subtitle: 'Manage your renter account and verification.',
+      ),
       body: ListView(
         padding: inset,
         children: [
           LiveSection<Profile>(
             load: repo.profile,
+            skeleton: const ProfileCardSkeleton(),
             builder: (p) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Panel(
                   child: Column(
                     children: [
-                      CircleAvatar(
-                        radius: 40,
-                        backgroundColor: roseTint,
-                        foregroundImage: p.avatar == null
-                            ? null
-                            : NetworkImage(p.avatar!),
-                        onForegroundImageError: p.avatar == null
-                            ? null
-                            : (_, _) {},
-                        child: Text(
-                          p.name.isEmpty ? '?' : p.name[0].toUpperCase(),
-                          style: const TextStyle(fontSize: 30, color: red),
+                      ClipOval(
+                        child: SizedBox.square(
+                          dimension: 80,
+                          child: p.avatar == null
+                              ? _initial(p)
+                              : Image(
+                                  image: CachedNetworkImageProvider(p.avatar!),
+                                  fit: BoxFit.cover,
+                                  frameBuilder: (_, child, frame, syncLoad) =>
+                                      syncLoad || frame != null
+                                      ? child
+                                      : const ShimmerBox(
+                                          height: 80,
+                                          radius: 40,
+                                        ),
+                                  errorBuilder: (_, _, _) => _initial(p),
+                                ),
                         ),
                       ),
                       gap,
@@ -115,9 +131,6 @@ class ProfileScreen extends StatelessWidget {
                           );
                           if (file == null) return;
                           await repo.avatar(file);
-                          if (context.mounted) {
-                            context.read<AccountViewModel>().refresh();
-                          }
                         },
                       ),
                     ],
@@ -140,17 +153,17 @@ class ProfileScreen extends StatelessWidget {
                     ],
                   ),
                 ),
-                gap,
-                ListTile(
-                  tileColor: rose,
-                  leading: const Icon(Icons.badge_outlined, color: red),
-                  title: const Text('Document Verification'),
-                  subtitle: const Text('Driver’s license and valid ID'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.push('/profile/kyc'),
-                ),
               ],
             ),
+          ),
+          gap,
+          ListTile(
+            tileColor: rose,
+            leading: const Icon(Icons.badge_outlined, color: red),
+            title: const Text('Document Verification'),
+            subtitle: const Text('Driver’s license and valid ID'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/profile/kyc'),
           ),
           gap,
           TextButton.icon(

@@ -45,7 +45,7 @@ const FEATURES = [
     icon: MapPin,
     title: "Cebu City Geospatial Map Linkage",
     description:
-      "Interactive OpenStreetMap + Nominatim geocoding for Cebu pickup locations with 1-tap Google Maps and Waze navigation deep links.",
+      "Vendors use the Google Maps SDK & Geocoding API to search Cebu addresses and set pickup pins. Renters can open directions in Google Maps or Waze.",
   },
   {
     icon: CreditCard,
@@ -58,6 +58,12 @@ const FEATURES = [
     title: "Supabase Realtime Chat & Live Streams",
     description:
       "Direct Renter-to-Vendor messaging, instant booking status updates, and Android local notifications backed by Supabase Realtime channels.",
+  },
+  {
+    icon: Layers,
+    title: "SWR Caching & Skeleton Loading",
+    description:
+      "Vendor and admin pages show cached records as soon as you return. On the first visit, placeholders follow the layout of the incoming data.",
   },
   {
     icon: Lock,
@@ -186,8 +192,7 @@ export default function ShowcaseHomePage() {
 
                 <p className="text-sm sm:text-base text-red-50/90 leading-relaxed max-w-2xl">
                   <strong>RentaCarPH</strong> connects verified Cebu car rental vendors, mobile renters on Android, and
-                  platform administrators in real time — powered by <strong>Cloud Supabase</strong> with zero mock
-                  operational data.
+                  platform administrators in real time through <strong>Cloud Supabase</strong>.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -289,7 +294,7 @@ export default function ShowcaseHomePage() {
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">Renter Mobile App</h3>
                   <p className="text-sm text-gray-600 mt-1.5 leading-relaxed">
-                    Browse verified Cebu vehicles, inspect pickup pins on OpenStreetMap with Google Maps/Waze launch,
+                    Browse verified Cebu vehicles, view pickup locations and open directions in Google Maps or Waze,
                     upload KYC documents, complete Simulated GCash checkout, and chat live with vendors.
                   </p>
                 </div>
@@ -434,8 +439,8 @@ export default function ShowcaseHomePage() {
                   1-Click Credentials for Instant Testing
                 </h2>
                 <p className="text-sm sm:text-base text-gray-600 mt-2">
-                  The live database contains <strong>zero mock vehicles, bookings, payments, or reports</strong> — only
-                  these three verified accounts so you can test authentic end-to-end workflows from scratch.
+                  The <code>accounts</code> seed creates a clean workspace with test accounts.
+                  The <code>demo</code> seed includes sample rental activity for the walkthrough.
                 </p>
               </div>
               <div className="inline-flex items-center gap-2 text-xs font-semibold bg-white border border-red-200 text-[#990000] px-3.5 py-2 rounded-xl shadow-xs shrink-0">
@@ -501,7 +506,7 @@ export default function ShowcaseHomePage() {
                   Mobile Client (Android)
                 </div>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  Built with <strong>Flutter 3 (Dart)</strong>, GoRouter, Flutter Map (OpenStreetMap + Nominatim),
+                  Built with <strong>Flutter 3 (Dart)</strong>, GoRouter,
                   Supabase Flutter SDK, and Android Local Notifications. Distributed via GitHub Releases as an ARM +
                   ARM64 APK.
                 </p>
@@ -513,7 +518,7 @@ export default function ShowcaseHomePage() {
                   Web Portals (Vercel)
                 </div>
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  <strong>Next.js 15 (App Router)</strong>, React 19, TypeScript, Tailwind CSS v4, MapLibre GL, and a
+                  <strong>Next.js 15 (App Router)</strong>, React 19, TypeScript, Tailwind CSS v4, the Google Maps JavaScript API, and a
                   shared typed workspace package (<code>@rentacarph/shared</code>) auto-deployed on Vercel via GitHub.
                 </p>
               </div>

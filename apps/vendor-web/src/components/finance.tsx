@@ -14,7 +14,7 @@ import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@ren
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { useRows, DataView } from "./live-data";
-import { Empty, Metric, Status } from "./ui";
+import { Empty, Metric, Status, TableSkeleton, SkeletonBar } from "./ui";
 
 type Payment = Awaited<ReturnType<typeof getPayments>>[number];
 const ledgerColumns = [
@@ -89,7 +89,7 @@ export function Transactions() {
             ))}
           </select>
         </div>
-        <DataView resource={payments}>
+        <DataView resource={payments} skeleton={<TableSkeleton cols={ledgerColumns.length} />}>
           {() =>
             rows.length === 0 ? (
               <Empty icon={Receipt} title="No matching payments" />
@@ -162,14 +162,29 @@ function reportData(payments: Payment[]) {
   return { gross, fee, net, rows: Array.from(groups.values()).sort((a, b) => b.gross - a.gross) };
 }
 
+function ReportSkeleton() {
+  return (
+    <div className="page-stack" role="status" aria-label="Loading earnings report">
+      <h2>Earnings report</h2>
+      <div className="metric-grid">
+        {Array.from({ length: 4 }, (_, i) => <div key={i} className="skeleton skeleton-card" />)}
+      </div>
+      <section className="card">
+        <div className="card-heading"><SkeletonBar width="10rem" /></div>
+        <TableSkeleton cols={3} />
+      </section>
+    </div>
+  );
+}
+
 export function Reports() {
   const { vendor } = useAccount();
   const payments = useRows(getPayments, vendor.id, "payments");
   const bookings = useRows(getBookings, vendor.id, "bookings");
   return (
-    <DataView resource={payments}>
+    <DataView resource={payments} skeleton={<ReportSkeleton />}>
       {(all) => (
-        <DataView resource={bookings}>
+        <DataView resource={bookings} skeleton={<ReportSkeleton />}>
           {(reservations) => {
             const report = reportData(all);
             const completed = reservations.filter((b) => b.status === "completed").length;

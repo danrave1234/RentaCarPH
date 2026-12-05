@@ -39,7 +39,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     body: ListView(
       padding: EdgeInsets.zero,
       children: [
-        const CurvedCrimsonHeader('Create Your Account', back: true),
+        const CurvedCrimsonHeader(
+          'Create Your Account',
+          back: true,
+          centerLogo: true,
+        ),
         Padding(
           padding: inset,
           child: Form(

@@ -27,7 +27,6 @@ import {
   Details,
   Hero,
   Initial,
-  Load,
   Metrics,
   Modal,
   Notice,
@@ -402,6 +401,7 @@ export function Vendors() {
         description="Manage and monitor vendor accounts, information, and operational status on RentaCarPH."
       />
       <Metrics
+        loading={!source.data && !source.error}
         items={[
           {
             label: "Total Vendors",
@@ -452,9 +452,10 @@ export function Vendors() {
             ]}
           />
         </div>
-        <Load {...source} />
-        {source.data && (
+        <Notice error={source.error} retry={source.refresh} />
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={[query, status, sort].join("|")}
             heads={[
@@ -585,6 +586,7 @@ export function Customers() {
         description="Review renter identity documents and manage account access."
       />
       <Metrics
+        loading={!source.data && !source.error}
         items={[
           "Total Customers",
           "Verified",
@@ -610,9 +612,10 @@ export function Customers() {
           change={setStatus}
           all="All renters"
         />
-        <Load {...source} />
-        {source.data && (
+        <Notice error={source.error} retry={source.refresh} />
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={query + status}
             heads={[

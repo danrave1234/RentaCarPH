@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/renter_view_models.dart';
@@ -19,6 +20,7 @@ class BrowseScreen extends StatelessWidget {
         children: [
           const CurvedCrimsonHeader(
             'Browse vehicles',
+            centerLogo: true,
             subtitle: 'Cebu City, Philippines',
           ),
           Padding(
@@ -116,14 +118,15 @@ class BrowseScreen extends StatelessWidget {
                   ),
                 ),
                 gap,
+                const SectionTitle('Available Vehicles'),
                 FutureBuilder(
                   future: vm.results,
+                  initialData: vm.cachedResults,
                   builder: (_, s) => AsyncContent(
                     s,
                     (cars) => Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const SectionTitle('Available Vehicles'),
                         Text(
                           '${cars.length} Vehicles Found',
                           style: const TextStyle(color: muted),
@@ -141,6 +144,7 @@ class BrowseScreen extends StatelessWidget {
                           ),
                       ],
                     ),
+                    skeleton: const VehicleCardSkeleton(),
                     retry: vm.reload,
                   ),
                 ),

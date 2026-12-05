@@ -19,7 +19,7 @@ import {
   type Tables,
 } from "@rentacarph/shared";
 import {
-  bookingsSelect,
+  loadOverview,
   checked,
   collect,
   useResource,
@@ -30,7 +30,9 @@ import { client } from "@/lib/supabase";
 import {
   Empty,
   Hero,
+  FeedSkeleton,
   Load,
+  Notice,
   Metrics,
   Modal,
   Pill,
@@ -39,34 +41,6 @@ import {
   ViewAll,
 } from "@/components/ui";
 
-async function loadOverview() {
-  const db = client();
-  const [vendors, customers, vehicles, bookings, payments, recent] =
-    await Promise.all([
-      db.from("vendors").select("id", { head: true, count: "exact" }),
-      db
-        .from("profiles")
-        .select("id", { head: true, count: "exact" })
-        .eq("role", "renter"),
-      db.from("vehicles").select("id", { head: true, count: "exact" }),
-      db.from("bookings").select("id", { head: true, count: "exact" }),
-      collect(() =>
-        db.from("payments").select("amount").eq("status", "paid").order("id"),
-      ),
-      db
-        .from("bookings")
-        .select(bookingsSelect)
-        .order("created_at", { ascending: false })
-        .limit(6),
-    ]);
-  for (const res of [vendors, customers, vehicles, bookings])
-    if (res.error) throw new Error(res.error.message);
-  return {
-    counts: [vendors.count, customers.count, vehicles.count, bookings.count],
-    volume: payments.reduce((s, p) => s + p.amount, 0),
-    recent: checked(recent),
-  };
-}
 const recentLogs = async () =>
   checked(
     await client()
@@ -119,7 +93,7 @@ function ActivityHistory({ close }: { close: () => void }) {
   useLive("activity_logs", logs.refresh);
   return (
     <Modal title="System Activities" close={close}>
-      <Load {...logs} />
+      <Load {...logs} skeleton={<FeedSkeleton rows={4} />} />
       {logs.data && <ActivityList items={logs.data} />}
     </Modal>
   );
@@ -153,6 +127,7 @@ export default function Dashboard() {
       </Hero>
       <h2 className="section-title">Platform overview</h2>
       <Metrics
+        loading={!d && !overview.error}
         items={[
           ...metrics,
           {
@@ -162,13 +137,14 @@ export default function Dashboard() {
           },
         ]}
       />
-      <Load {...overview} />
+      <Notice error={overview.error} retry={overview.refresh} />
       <div className="dashboard-grid">
         <Section
           title="Recent Reservations"
           action={<ViewAll href="/reservations" />}
         >
           <Table
+            loading={!d && !overview.error}
             heads={[
               "Booking Ref. No.",
               "Customer",
@@ -195,7 +171,7 @@ export default function Dashboard() {
           title="System Activities"
           action={<ViewAll onClick={() => setHistory(true)} />}
         >
-          <Load {...logs} />
+          <Load {...logs} skeleton={<FeedSkeleton rows={4} />} />
           {logs.data && <ActivityList items={logs.data} />}
         </Section>
       </div>

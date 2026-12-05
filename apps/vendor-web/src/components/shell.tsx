@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useAccount, useSession } from "./session";
 import { LiveProvider, useLive } from "./live-data";
-import { Alert, Brand, Loading, useAction } from "./ui";
+import { Alert, Brand, WorkspaceSkeleton, useAction } from "./ui";
 import { supabase } from "@/lib/supabase";
 
 const nav = [
@@ -176,7 +176,7 @@ export function ProtectedShell({ children }: { children: React.ReactNode }) {
         <Link href="/login">Return to sign in</Link>
       </main>
     );
-  if (state.status !== "ready") return <Loading />;
+  if (state.status !== "ready") return <WorkspaceSkeleton />;
   return (
     <LiveProvider key={state.account.user.id}>
       <Workspace>{children}</Workspace>

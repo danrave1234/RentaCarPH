@@ -2,17 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/notification_model.dart';
+import '../repositories/chat_notification_repository.dart';
 
 class LocalNotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
-  final SupabaseClient client;
-  LocalNotificationService(this.client);
-  RealtimeChannel? _channel;
+  final ChatNotificationRepository repository;
+  LocalNotificationService(this.repository);
+  StreamSubscription<List<RenterNotification>>? _subscription;
+  late final Future<void> _initialized = _initialize();
   String? _uid;
   final _shown = <String>{};
 
-  Future<void> initialize() async {
+  Future<void> _initialize() async {
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_rental_notification'),
@@ -24,48 +27,46 @@ class LocalNotificationService {
     if (_uid == uid) return;
     _uid = uid;
     _shown.clear();
-    final old = _channel;
-    if (old != null) unawaited(client.removeChannel(old));
-    _channel = null;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
     if (uid == null) return;
-    unawaited(
-      _plugin
+    unawaited(_requestPermission());
+    Set<String>? previous;
+    final boundAt = DateTime.now();
+    _subscription = repository.notifications().listen((rows) {
+      if (_uid != uid) return;
+      final known = previous;
+      previous = rows.map((row) => row.id).toSet();
+      for (final row in rows) {
+        if (known?.contains(row.id) ?? row.time.isBefore(boundAt)) continue;
+        final booking = row.bookingId;
+        final key =
+            booking != null &&
+                row.title.toLowerCase().contains('booking confirmed')
+            ? 'confirmed-$booking'
+            : row.id;
+        unawaited(show(key, row.title, row.body));
+      }
+    }, onError: (Object error) => debugPrint('Notification stream: $error'));
+  }
+
+  Future<void> _requestPermission() async {
+    try {
+      await _initialized;
+      await _plugin
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >()
-          ?.requestNotificationsPermission(),
-    );
-    _channel = client
-        .channel('renter-alerts-$uid')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'notifications',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'user_id',
-            value: uid,
-          ),
-          callback: (payload) {
-            final row = payload.newRecord;
-            if (_uid != uid || row['user_id'] != uid) return;
-            final booking = row['booking_id'];
-            final key =
-                booking != null &&
-                    row['title'].toString().toLowerCase().contains(
-                      'booking confirmed',
-                    )
-                ? 'confirmed-$booking'
-                : row['id'].toString();
-            unawaited(show(key, row['title'], row['body']));
-          },
-        )
-        .subscribe();
+          ?.requestNotificationsPermission();
+    } catch (error) {
+      debugPrint('Native notification permission unavailable: $error');
+    }
   }
 
   Future<void> show(String key, String title, String body) async {
     if (!_shown.add(key)) return;
     try {
+      await _initialized;
       await _plugin.show(
         id: key.hashCode & 0x7fffffff,
         title: title,

@@ -1,3 +1,5 @@
+@import "@rentacarph/shared/skeletons.css";
+
 * {
   box-sizing: border-box;
 }
@@ -247,32 +249,16 @@ form {
   align-items: flex-start;
   user-select: none;
 }
-.brand > svg {
-  width: 128px;
-  height: 24px;
-  margin-left: 1px;
-  margin-bottom: -7px;
+.brand img {
+  display: block;
+  width: 9.5rem;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
 }
-.wordmark {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 31px;
-  font-style: italic;
-  font-weight: 850;
-  line-height: 1.06;
-  letter-spacing: -1.9px;
-}
-.wordmark span {
-  font-style: normal;
-  font-size: 13px;
-  font-weight: 850;
-  letter-spacing: -0.5px;
+.brand.brand-dark,
+.brand-dark :is(.brand-sub, small) {
   color: #990000;
-  background: #fff;
-  padding: 3px 4px;
-  border-radius: 4px;
-  transform: skew(-8deg);
 }
 .brand small {
   color: #ffe1e1;
@@ -801,8 +787,7 @@ tbody tr:hover {
 .star-toggle.enabled {
   color: #945c0d;
 }
-.empty,
-.loading {
+.empty {
   padding: 28px 18px;
   display: flex;
   align-items: center;
@@ -811,14 +796,6 @@ tbody tr:hover {
   font-size: 0.87rem;
   color: var(--muted);
   text-align: center;
-}
-.loading svg {
-  animation: rotate 1.3s linear infinite;
-}
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
 }
 .error-box {
   padding: 12px 14px;
@@ -1583,3 +1560,5 @@ dialog:not([open]) {
     break-inside: avoid;
   }
 }
+
+.document-skeleton { display: grid; gap: 0.8rem; padding: 1rem; }

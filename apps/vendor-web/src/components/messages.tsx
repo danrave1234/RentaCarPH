@@ -7,7 +7,7 @@ import { getConversations, getMessages, vehicleName, type Conversation } from "@
 import { supabase } from "@/lib/supabase";
 import { errorText, useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, useAction } from "./ui";
+import { Alert, Empty, useAction, InboxSkeleton } from "./ui";
 
 function subject(c: Conversation) {
   return c.booking
@@ -79,7 +79,7 @@ function Thread({ conversation: c, back }: { conversation: Conversation; back: (
         </div>
       </header>
       <div ref={visible} className="message-scroll" role="log" aria-label="Message thread">
-        <DataView resource={messages}>
+        <DataView resource={messages} skeleton={<InboxSkeleton threadOnly />}>
           {(rows) =>
             rows.length ? (
               rows.map((m) => (
@@ -145,7 +145,7 @@ export function Messages() {
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   return (
-    <DataView resource={list}>
+    <DataView resource={list} skeleton={<InboxSkeleton />}>
       {(rows) => {
         const filtered = rows.filter((c) =>
           [c.renter?.full_name, subject(c), c.last_message_text]

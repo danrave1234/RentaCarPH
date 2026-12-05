@@ -12,7 +12,7 @@ import { supabase } from "@/lib/supabase";
 import { type Booking, getBookings, getExtensions, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction } from "./ui";
+import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton, FeedSkeleton } from "./ui";
 
 const statuses = ["confirmed", "pending", "ongoing", "completed", "cancelled"];
 
@@ -115,7 +115,7 @@ export function ReservationDetail({
           <strong>{formatPHP(b.total_amount, true)}</strong>
         </div>
       </section>
-      <DataView resource={extensions}>
+      <DataView resource={extensions} skeleton={<FeedSkeleton rows={2} />}>
         {(rows) =>
           rows.length > 0 && (
             <section className="extensions">
@@ -303,7 +303,7 @@ export function Reservations() {
           <p>Review bookings, rental periods, and customer details.</p>
         </div>
       </div>
-      <DataView resource={bookings}>
+      <DataView resource={bookings} skeleton={<TableSkeleton cols={7} />}>
         {(rows) => (
           <>
             <div className="tabs" aria-label="Reservation filters">

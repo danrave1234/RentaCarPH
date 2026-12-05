@@ -19,7 +19,6 @@ import { exportRows } from "@/lib/export";
 import {
   Details,
   Hero,
-  Load,
   Metrics,
   Modal,
   Notice,
@@ -100,6 +99,7 @@ export default function Transactions() {
         description="Track rental payments, platform commission, vendor payouts, and refunds."
       />
       <Metrics
+        loading={!source.data && !source.error}
         items={[
           "Gross Volume",
           "Platform Commission (10%)",
@@ -161,9 +161,10 @@ export default function Transactions() {
             ]}
           />
         </div>
-        <Load {...source} />
-        {source.data && (
+        <Notice error={source.error} retry={source.refresh} />
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={[query, method, status].join("|")}
             heads={[

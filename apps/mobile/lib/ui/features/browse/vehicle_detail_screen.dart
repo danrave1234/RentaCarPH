@@ -4,12 +4,15 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
+import '../../view_models/renter_view_models.dart';
 import '../chat/chat_room_screen.dart';
 import '../map/map_linkage_screen.dart';
 
@@ -25,8 +28,9 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   late Future<List<Json>> reviews;
   int page = 0;
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    context.watch<AccountViewModel>();
     load();
   }
 
@@ -38,10 +42,17 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Vehicle details')),
+  Widget build(BuildContext context) => HeaderScaffold(
+    header: const CurvedCrimsonHeader(
+      'Vehicle Details',
+      back: true,
+      compact: true,
+    ),
     body: FutureBuilder(
       future: car,
+      initialData: context.read<VehicleRepository>().cache.peek<Vehicle>(
+        'vehicle:${widget.id}',
+      ),
       builder: (_, s) => AsyncContent(
         s,
         (v) => ListView(
@@ -122,7 +133,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                     borderRadius: BorderRadius.circular(14),
                     child: SizedBox(
                       height: 150,
-                      child: PickupMap([v], selected: v),
+                      child: PickupMap([v], selected: v, liteMode: true),
                     ),
                   ),
                   OutlinedButton.icon(
@@ -134,6 +145,10 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   SectionTitle('Reviews (${v.reviewCount})'),
                   FutureBuilder(
                     future: reviews,
+                    initialData: context
+                        .read<VehicleRepository>()
+                        .cache
+                        .peek<List<Json>>('reviews:${widget.id}'),
                     builder: (_, snap) => AsyncContent(
                       snap,
                       (rows) => Column(
@@ -166,6 +181,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
             ),
           ],
         ),
+        skeleton: const SkeletonList(VehicleDetailSkeleton(), count: 1),
         retry: () => setState(load),
       ),
     ),

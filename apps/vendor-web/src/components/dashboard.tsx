@@ -6,7 +6,7 @@ import { formatPHP } from "@rentacarph/shared";
 import { getBookings, getPayments, getVehicles } from "@/lib/queries";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Metric } from "./ui";
+import { Metric, SkeletonBar, TableSkeleton, FeedSkeleton } from "./ui";
 import { BookingTable } from "./reservations";
 import { NoticeFeed } from "./notifications";
 
@@ -38,18 +38,18 @@ export function Dashboard() {
         <Metric
           icon={CalendarDays}
           label="Total Reservations"
-          value={<DataView resource={bookings}>{(v) => v.length}</DataView>}
+          value={<DataView resource={bookings} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>{(v) => v.length}</DataView>}
         />
         <Metric
           icon={CarFront}
           label="Listed Vehicles"
-          value={<DataView resource={vehicles}>{(v) => v.length}</DataView>}
+          value={<DataView resource={vehicles} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>{(v) => v.length}</DataView>}
         />
         <Metric
           icon={CalendarCheck2}
           label="Confirmed Bookings"
           value={
-            <DataView resource={bookings}>
+            <DataView resource={bookings} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>
               {(v) => v.filter((b) => b.status === "confirmed").length}
             </DataView>
           }
@@ -58,7 +58,7 @@ export function Dashboard() {
           icon={Wallet}
           label="Total Earnings"
           value={
-            <DataView resource={payments}>
+            <DataView resource={payments} skeleton={<SkeletonBar width="4rem" height="1.75rem" />}>
               {(v) =>
                 formatPHP(
                   v.reduce((sum, p) => sum + (p.status === "paid" ? p.vendor_net : 0), 0),
@@ -80,7 +80,7 @@ export function Dashboard() {
               View All <ArrowRight size={15} />
             </Link>
           </div>
-          <DataView resource={bookings}>
+          <DataView resource={bookings} skeleton={<TableSkeleton rows={4} cols={5} />}>
             {(v) => <BookingTable compact bookings={v.slice(0, 6)} />}
           </DataView>
         </section>
@@ -94,7 +94,7 @@ export function Dashboard() {
               View All <ArrowRight size={15} />
             </Link>
           </div>
-          <DataView resource={notices}>
+          <DataView resource={notices} skeleton={<FeedSkeleton rows={4} />}>
             {(v) => <NoticeFeed compact rows={v.slice(0, 4)} />}
           </DataView>
         </section>

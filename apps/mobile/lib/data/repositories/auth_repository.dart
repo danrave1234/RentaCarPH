@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/query_cache.dart';
 import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
 
@@ -15,8 +16,9 @@ class RenterSessionStorage extends SharedPreferencesLocalStorage {
 
 class AuthRepository {
   final SupabaseService db;
+  final QueryCache cache;
   final RenterSessionStorage storage;
-  AuthRepository(this.db, this.storage);
+  AuthRepository(this.db, this.storage, this.cache);
 
   Future<void> signIn(String email, String password, bool remember) async {
     storage.remember = remember;
@@ -56,10 +58,13 @@ class AuthRepository {
   }
 
   Future<void> signOut() => db.client.auth.signOut();
-  Stream<Profile> profile() => db
-      .watch('profiles', 'id', db.uid)
-      .where((rows) => rows.isNotEmpty)
-      .map((rows) => Profile.fromJson(rows.first));
+  Stream<Profile> profile() => cache.watch(
+    'profile:${db.uid}',
+    () => db
+        .watch('profiles', 'id', db.uid)
+        .where((rows) => rows.isNotEmpty)
+        .map((rows) => Profile.fromJson(rows.first)),
+  );
   Future<void> save(String name, String phone, String address) async {
     await db.client
         .from('profiles')
@@ -69,6 +74,7 @@ class AuthRepository {
           'address': address.trim(),
         })
         .eq('id', db.uid);
+    cache.invalidate('profile:${db.uid}');
   }
 
   Future<void> avatar(Attachment image) =>
@@ -78,11 +84,15 @@ class AuthRepository {
             .from('profiles')
             .update({'avatar_url': url})
             .eq('id', db.uid);
+        cache.invalidate('profile:${db.uid}');
       });
 
-  Stream<List<VerificationDocument>> documents() => db
-      .watch('verification_documents', 'user_id', db.uid)
-      .map((rows) => rows.map(VerificationDocument.fromJson).toList());
+  Stream<List<VerificationDocument>> documents() => cache.watch(
+    'documents:${db.uid}',
+    () => db
+        .watch('verification_documents', 'user_id', db.uid)
+        .map((rows) => rows.map(VerificationDocument.fromJson).toList()),
+  );
   Future<void> submitDocument(String type, Attachment file) =>
       db.uploadAndRecord('kyc-documents', file, (path) async {
         await db.client.rpc(
@@ -96,6 +106,8 @@ class AuthRepository {
             'p_vehicle_id': null,
           },
         );
+        cache.invalidate('documents:${db.uid}');
+        cache.invalidate('profile:${db.uid}');
       });
 
   Future<String> documentUrl(String path) =>

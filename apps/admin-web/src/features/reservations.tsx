@@ -19,7 +19,6 @@ import {
 import {
   Details,
   Hero,
-  Load,
   Modal,
   Notice,
   PagedTable,
@@ -175,9 +174,10 @@ export default function Reservations() {
           change={setStatus}
           items={[...new Set([...states, ...data.map((b) => b.status)])]}
         />
-        <Load {...source} />
-        {source.data && (
+        <Notice error={source.error} retry={source.refresh} />
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={query + status}
             heads={[

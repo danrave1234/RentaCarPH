@@ -15,7 +15,6 @@ import {
 import {
   Details,
   Hero,
-  Load,
   Modal,
   Notice,
   PagedTable,
@@ -105,10 +104,11 @@ export default function Fleet() {
             ]}
           />
         </div>
-        <Load {...source} />
+        <Notice error={source.error} retry={source.refresh} />
         {!toggle && <Notice error={action.error} />}
-        {source.data && (
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={[query, category, status].join("|")}
             heads={[

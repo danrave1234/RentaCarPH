@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cache/query_cache.dart';
 import '../../core/config/cebu_time.dart';
 import '../../data/models/vehicle_model.dart';
 import '../../data/repositories/vehicle_repository.dart';
@@ -14,7 +16,15 @@ class SessionViewModel extends ChangeNotifier {
   late final StreamSubscription<AuthState> _auth;
   bool recovering = false;
   String? userId;
-  SessionViewModel(this.client, this.alerts) {
+  static const onboardingKey = 'rentacarph.onboarded_v1';
+  final QueryCache cache;
+  bool hasSeenOnboarding;
+  SessionViewModel(
+    this.client,
+    this.alerts,
+    this.cache, {
+    required this.hasSeenOnboarding,
+  }) {
     userId = client.auth.currentUser?.id;
     alerts.bind(userId);
     _auth = client.auth.onAuthStateChange.listen(
@@ -22,6 +32,9 @@ class SessionViewModel extends ChangeNotifier {
         final id = state.session?.user.id;
         if (state.event == AuthChangeEvent.passwordRecovery) recovering = true;
         if (id == null) recovering = false;
+        if (userId != id || state.event == AuthChangeEvent.signedOut) {
+          cache.clear();
+        }
         userId = id;
         alerts.bind(id);
         notifyListeners();
@@ -31,6 +44,17 @@ class SessionViewModel extends ChangeNotifier {
       },
     );
   }
+  Future<void> completeOnboarding() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setBool(onboardingKey, true)) {
+      throw const FormatException(
+        'Could not save your introduction preference. Try again.',
+      );
+    }
+    hasSeenOnboarding = true;
+    notifyListeners();
+  }
+
   void recovered() {
     recovering = false;
     notifyListeners();
@@ -53,7 +77,19 @@ class BrowseViewModel extends ChangeNotifier {
   late Future<List<Vehicle>> results;
   Timer? _typing;
 
-  BrowseViewModel(this.repository) {
+  final AccountViewModel? account;
+  String get queryKey => repository.searchKey(
+    pickup,
+    end,
+    category: category,
+    text: text,
+    filters: filters,
+  );
+  List<Vehicle>? get cachedResults =>
+      repository.cache.peek<List<Vehicle>>(queryKey);
+
+  BrowseViewModel(this.repository, [this.account]) {
+    account?.addListener(reload);
     final tomorrow = cebuWallClock(DateTime.now()).add(const Duration(days: 1));
     pickup = cebuInstant(tomorrow.year, tomorrow.month, tomorrow.day, 9);
     end = pickup.add(const Duration(days: 1));
@@ -102,6 +138,7 @@ class BrowseViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    account?.removeListener(reload);
     _typing?.cancel();
     super.dispose();
   }

@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, PostgrestException;
 
-import '../../ui/view_models/renter_view_models.dart';
+import '../cache/query_cache.dart';
 import '../config/cebu_time.dart';
 import '../theme/app_theme.dart';
 import 'php_format.dart';
+import 'skeletons.dart';
 
 const gap = SizedBox(height: 14);
 const inset = EdgeInsets.fromLTRB(18, 14, 18, 26);
@@ -65,74 +65,95 @@ class FeedbackState extends StatelessWidget {
     this.icon = Icons.info_outline,
   });
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: muted),
-        const SizedBox(height: 8),
-        Text(message, textAlign: TextAlign.center),
-        if (retry != null)
-          TextButton(onPressed: retry, child: const Text('Try again')),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final content = Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              radius: 28,
+              backgroundColor: rose,
+              child: Icon(icon, size: 28, color: red),
+            ),
+            const SizedBox(height: 8),
+            Text(message, textAlign: TextAlign.center),
+            if (retry != null)
+              TextButton(onPressed: retry, child: const Text('Try again')),
+          ],
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (_, constraints) {
+        if (!constraints.hasBoundedHeight) return content;
+        return SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: content,
+          ),
+        );
+      },
+    );
+  }
 }
 
 class AsyncContent<T> extends StatelessWidget {
   final AsyncSnapshot<T> snapshot;
   final Widget Function(T) builder;
   final VoidCallback? retry;
-  const AsyncContent(this.snapshot, this.builder, {super.key, this.retry});
+  final Widget? skeleton;
+  const AsyncContent(
+    this.snapshot,
+    this.builder, {
+    super.key,
+    this.retry,
+    this.skeleton,
+  });
   @override
   Widget build(BuildContext context) {
-    if (snapshot.connectionState == ConnectionState.waiting ||
-        (!snapshot.hasData && !snapshot.hasError)) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(22),
-          child: CircularProgressIndicator(),
-        ),
-      );
-    }
+    if (snapshot.hasData) return builder(snapshot.requireData);
     if (snapshot.hasError) {
       return FeedbackState(friendly(snapshot.error!), retry: retry);
     }
-    return builder(snapshot.requireData);
+    return skeleton ?? const PaymentCardSkeleton();
   }
 }
 
 class LiveSection<T> extends StatefulWidget {
   final Stream<T> Function() load;
   final Widget Function(T) builder;
-  const LiveSection({super.key, required this.load, required this.builder});
+  final Widget? skeleton;
+  const LiveSection({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.skeleton,
+  });
   @override
   State<LiveSection<T>> createState() => _LiveSectionState<T>();
 }
 
 class _LiveSectionState<T> extends State<LiveSection<T>> {
-  late Stream<T> stream;
-  int? revision;
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final next = context.watch<AccountViewModel>().revision;
-    if (revision != next) {
-      revision = next;
-      stream = widget.load();
-    }
+  Widget build(BuildContext context) {
+    final stream = widget.load();
+    final replay = stream is ReplayQuery<T> ? stream : null;
+    return StreamBuilder<T>(
+      key: ObjectKey(stream),
+      stream: stream,
+      initialData: replay?.latest,
+      builder: (_, snapshot) => AsyncContent(
+        snapshot,
+        widget.builder,
+        skeleton: widget.skeleton,
+        retry: () => setState(() => replay?.refresh()),
+      ),
+    );
   }
-
-  @override
-  Widget build(BuildContext context) => StreamBuilder(
-    stream: stream,
-    builder: (_, s) => AsyncContent(
-      s,
-      widget.builder,
-      retry: () => setState(() => stream = widget.load()),
-    ),
-  );
 }
 
 class ActionButton extends StatefulWidget {

@@ -5,7 +5,7 @@ import { ExternalLink, FileText } from "lucide-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { checked, useResource } from "@/lib/data";
 import { client } from "@/lib/supabase";
-import { Empty, Load, Pill } from "./ui";
+import { DocumentSkeleton, Empty, Load, Pill } from "./ui";
 
 export function PrivateFile({
   bucket,
@@ -42,11 +42,14 @@ export function PrivateFile({
       return { url: null };
     return { url: checked(result).signedUrl };
   }, [bucket, path]);
-  const file = useResource(load);
+  const file = useResource(load, "signed:" + bucket + ":" + path, { staleTime: 50 * 60_000 });
   useEffect(() => {
-    const timer = setInterval(file.refresh, 55 * 60000);
-    return () => clearInterval(timer);
-  }, [file.refresh]);
+    if (!file.updatedAt || file.error) return;
+    const delay = file.updatedAt + 50 * 60_000 - Date.now();
+    if (delay <= 0) return; // A stale entry revalidates on mount.
+    const timer = setTimeout(file.refresh, delay);
+    return () => clearTimeout(timer);
+  }, [file.refresh, file.updatedAt, file.error]);
   const pdf = /pdf/i.test(mime) || /\.pdf$/i.test(name),
     img = /^image\//.test(mime) || /\.(png|jpe?g|webp|gif)$/i.test(name);
   return (
@@ -56,14 +59,15 @@ export function PrivateFile({
         <strong>{name}</strong>
       </div>
       {children}
-      {file.error ? (
+      {file.error && (
         <div className="file-meta" role="status">
           Preview unavailable.{" "}
           <button className="text-button" onClick={file.refresh}>
             Retry
           </button>
         </div>
-      ) : file.data?.url ? (
+      )}
+      {file.data?.url ? (
         <>
           {pdf ? (
             <iframe src={file.data.url} title={name} />
@@ -79,11 +83,9 @@ export function PrivateFile({
             Open file <ExternalLink size={13} />
           </a>
         </>
-      ) : (
-        <span className="metadata-tag">
-          {file.data ? "Metadata only · File unavailable" : "Loading preview…"}
-        </span>
-      )}
+      ) : file.data ? (
+        <span className="metadata-tag">Metadata only · File unavailable</span>
+      ) : !file.error && <DocumentSkeleton />}
     </article>
   );
 }
@@ -110,13 +112,13 @@ export function Documents({
     else q = q.eq("vehicle_id", id).eq("doc_type", "or_cr");
     return checked(await q.order("created_at", { ascending: false }));
   }, [type, id]);
-  const docs = useResource(load);
+  const docs = useResource(load, "docs:" + type + ":" + id);
   return (
     <section className="documents">
       <h3>
         {type === "vehicle" ? "OR/CR documents" : "Verification documents"}
       </h3>
-      <Load {...docs} />
+      <Load {...docs} skeleton={<DocumentSkeleton />} />
       {docs.data?.map((d) => (
         <PrivateFile
           key={d.id}

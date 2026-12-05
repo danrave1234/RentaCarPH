@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
+import '../../core/cache/query_cache.dart';
 import '../models/booking_model.dart';
 import '../models/payment_model.dart';
 import '../models/profile_model.dart';
@@ -7,7 +8,23 @@ import '../services/supabase_service.dart';
 
 class BookingRepository {
   final SupabaseService db;
-  BookingRepository(this.db);
+  final QueryCache cache;
+  BookingRepository(this.db, this.cache);
+
+  void _rentalChanged(String id) {
+    for (final key in [
+      'booking:$id',
+      'payment:$id',
+      'bookings:${db.uid}',
+      'payments:${db.uid}',
+      'notifications:${db.uid}',
+      'search:',
+      'fleet',
+    ]) {
+      cache.invalidate(key);
+    }
+  }
+
   Future<PaymentDraft> draft(
     String vehicle,
     DateTime pickup,
@@ -28,23 +45,30 @@ class BookingRepository {
     if (issue == 'KYC_REQUIRED' || issue == 'BOOKING_CONFLICT') {
       throw PostgrestException(message: issue.toString());
     }
-    return PaymentDraft.fromJson(data);
+    final draft = PaymentDraft.fromJson(data);
+    _rentalChanged(draft.bookingId);
+    return draft;
   }
 
   Future<Confirmation> complete(String id, String method) async {
     try {
-      return Confirmation.fromJson(
+      final result = Confirmation.fromJson(
         await db.client.rpc(
           'complete_simulated_payment',
           params: {'p_booking_id': id, 'p_method': method},
         ),
       );
+      _rentalChanged(id);
+      cache.invalidate('conversations:${db.uid}');
+      return result;
     } catch (error, stack) {
       // A response can be lost after the transaction commits. Reconcile the
       // existing payment before asking the renter to retry.
       try {
+        cache.invalidate('payment:$id');
         final paid = await payment(id);
         if (paid.status == 'paid') {
+          _rentalChanged(id);
           final reservation = await booking(id);
           return Confirmation.fromJson({
             'booking_id': id,
@@ -72,26 +96,37 @@ class BookingRepository {
     return rows.map(Booking.fromJson).toList();
   }
 
-  Stream<List<Booking>> watchBookings() =>
-      db.watch('bookings', 'renter_id', db.uid).asyncMap((_) => bookings());
-  Future<Booking> booking(String id) async => Booking.fromJson(
-    await db.client
-        .from('bookings')
-        .select(selection)
-        .eq('renter_id', db.uid)
-        .eq('id', id)
-        .single(),
+  Stream<List<Booking>> watchBookings() => cache.watch(
+    'bookings:${db.uid}',
+    () => db.watch('bookings', 'renter_id', db.uid).asyncMap((_) => bookings()),
   );
-  Stream<List<Payment>> payments() => db
-      .watch('payments', 'renter_id', db.uid)
-      .map((rows) => rows.map(Payment.fromJson).toList());
-  Future<Payment> payment(String bookingId) async => Payment.fromJson(
-    await db.client
-        .from('payments')
-        .select()
-        .eq('booking_id', bookingId)
-        .eq('renter_id', db.uid)
-        .single(),
+  Future<Booking> booking(String id) => cache.fetch(
+    'booking:$id',
+    () async => Booking.fromJson(
+      await db.client
+          .from('bookings')
+          .select(selection)
+          .eq('renter_id', db.uid)
+          .eq('id', id)
+          .single(),
+    ),
+  );
+  Stream<List<Payment>> payments() => cache.watch(
+    'payments:${db.uid}',
+    () => db
+        .watch('payments', 'renter_id', db.uid)
+        .map((rows) => rows.map(Payment.fromJson).toList()),
+  );
+  Future<Payment> payment(String bookingId) => cache.fetch(
+    'payment:$bookingId',
+    () async => Payment.fromJson(
+      await db.client
+          .from('payments')
+          .select()
+          .eq('booking_id', bookingId)
+          .eq('renter_id', db.uid)
+          .single(),
+    ),
   );
   Future<void> extend(Booking booking, DateTime end) async {
     final quote = RentalQuote.calculate(booking.rate, 0, booking.end, end);
@@ -103,6 +138,7 @@ class BookingRepository {
       'extra_days': quote.days,
       'additional_amount': quote.subtotal,
     });
+    cache.invalidate('bookings:${db.uid}');
   }
 
   Future<void> incident(
@@ -130,6 +166,7 @@ class BookingRepository {
     } else {
       await db.uploadAndRecord('incident-evidence', evidence, record);
     }
+    cache.invalidate('bookings:${db.uid}');
   }
 
   Future<void> review(Booking booking, int rating, String comment) async {
@@ -141,6 +178,10 @@ class BookingRepository {
       'rating': rating,
       'comment': comment.trim(),
     });
+    cache.invalidate('reviews:${booking.vehicleId}');
+    cache.invalidate('vehicle:${booking.vehicleId}');
+    cache.invalidate('search:');
+    cache.invalidate('fleet');
   }
 
   Future<Json?> existingReview(String id) => db.client

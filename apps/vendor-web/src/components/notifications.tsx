@@ -7,7 +7,7 @@ import { formatRelativeTime, type Tables } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { DataView, useLive } from "./live-data";
-import { Alert, Empty, useAction } from "./ui";
+import { Alert, Empty, useAction, FeedSkeleton } from "./ui";
 
 export function NoticeFeed({
   rows,
@@ -92,7 +92,7 @@ export function Notifications() {
         </button>
       </div>
       {error && <Alert>{error}</Alert>}
-      <DataView resource={notices}>
+      <DataView resource={notices} skeleton={<FeedSkeleton rows={5} />}>
         {(rows) => (
           <>
             <div className="tabs">

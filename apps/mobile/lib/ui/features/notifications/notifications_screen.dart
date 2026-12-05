@@ -4,10 +4,11 @@ import 'package:provider/provider.dart';
 import '../../../core/config/cebu_time.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/notification_model.dart';
 import '../../../data/repositories/chat_notification_repository.dart';
-import '../../view_models/renter_view_models.dart';
 
 class NotificationsScreen extends StatelessWidget {
   const NotificationsScreen({super.key});
@@ -33,10 +34,15 @@ class NotificationsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.read<ChatNotificationRepository>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
+    return HeaderScaffold(
+      header: const CurvedCrimsonHeader(
+        'Notifications',
+        back: true,
+        compact: true,
+      ),
       body: LiveSection<List<RenterNotification>>(
         load: repo.notifications,
+        skeleton: const SkeletonList(NotificationTileSkeleton()),
         builder: (rows) {
           if (rows.isEmpty) {
             return const FeedbackState(
@@ -92,9 +98,6 @@ class NotificationsScreen extends StatelessWidget {
                           if (open && !n.read) {
                             try {
                               await repo.markRead(n.id);
-                              if (context.mounted) {
-                                context.read<AccountViewModel>().refresh();
-                              }
                             } catch (e) {
                               if (context.mounted) notice(context, friendly(e));
                             }

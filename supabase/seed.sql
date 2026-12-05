@@ -1,7 +1,7 @@
 -- RentaCarPH Account-Only Database Seed (Admin, Vendor, Renter)
 -- Creates one verified account per role with ZERO mock vehicles, bookings, payments, or reports.
 -- Default password for all three accounts: RentaCar2026!
--- Safe to re-run (idempotent via ON CONFLICT).
+-- Destructive reset for a development or demo database, including self-registered users.
 
 do $$
 declare
@@ -11,6 +11,22 @@ declare
   pw_hash  text := extensions.crypt('RentaCar2026!', extensions.gen_salt('bf'));
   rec      record;
 begin
+  perform pg_advisory_xact_lock(76412026);
+  delete from public.messages where id is not null;
+  delete from public.conversations where id is not null;
+  delete from public.notifications where id is not null;
+  delete from public.reviews where id is not null;
+  delete from public.booking_extensions where id is not null;
+  delete from public.payments where id is not null;
+  delete from public.incident_reports where id is not null;
+  delete from public.bookings where id is not null;
+  delete from public.verification_documents where id is not null;
+  delete from public.activity_logs where id is not null;
+  delete from public.vehicles where id is not null;
+  delete from public.vendors where owner_user_id <> u_vendor;
+  delete from public.profiles where id not in (u_admin, u_vendor, u_renter);
+  delete from auth.users where id not in (u_admin, u_vendor, u_renter);
+
   for rec in
     select * from (values
       (u_admin,  'admin@rentacarph.com',  'System Administrator', '+63 917 000 0001', 'admin'),
@@ -37,7 +53,8 @@ begin
       ),
       now(), now()
     ) on conflict (id) do update
-      set encrypted_password = excluded.encrypted_password,
+      set email = excluded.email,
+          encrypted_password = excluded.encrypted_password,
           email_confirmed_at = coalesce(auth.users.email_confirmed_at, now()),
           updated_at = now();
 
@@ -61,6 +78,7 @@ begin
         full_name = excluded.full_name,
         email = excluded.email,
         phone = excluded.phone,
+        address = excluded.address,
         kyc_status = 'verified',
         is_active = true;
 
@@ -76,10 +94,8 @@ begin
     set business_name = excluded.business_name,
         verification_status = 'verified',
         account_status = 'active';
+  -- Transactional restarts take effect with the reset.
+  alter sequence public.booking_ref_seq restart with 1;
+  alter sequence public.report_ref_seq restart with 1;
+  alter sequence public.payment_ref_seq restart with 1;
 end $$;
-
--- Reset reference sequences to 1 when starting clean
-select
-  setval('public.booking_ref_seq', 1, false),
-  setval('public.report_ref_seq', 1, false),
-  setval('public.payment_ref_seq', 1, false);

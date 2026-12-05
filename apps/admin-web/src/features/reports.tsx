@@ -31,8 +31,8 @@ import { exportRows } from "@/lib/export";
 import {
   Details,
   Empty,
+  FeedSkeleton,
   Hero,
-  Load,
   Metrics,
   Modal,
   Notice,
@@ -236,9 +236,10 @@ export function Incidents() {
             options={[...new Set([...progress, ...data.map((r) => r.status)])]}
           />
         </div>
-        <Load {...source} />
-        {source.data && (
+        <Notice error={source.error} retry={source.refresh} />
+        {(source.data || !source.error) && (
           <PagedTable
+            loading={!source.data}
             rows={rows}
             filterKey={[query, type, status].join("|")}
             heads={[
@@ -474,6 +475,7 @@ export function Reports() {
         )}
       </div>
       <Metrics
+        loading={!source.data && !source.error}
         items={[...categories, "Total Revenue"].map((label, i) => ({
           label,
           value: source.data
@@ -484,7 +486,7 @@ export function Reports() {
           icon: icons[i],
         }))}
       />
-      <Load {...source} />
+      <Notice error={source.error} retry={source.refresh} />
       <div className="summary-grid">
         {categories.map((c, i) => {
           const Icon = icons[i],
@@ -495,7 +497,7 @@ export function Reports() {
               key={c}
               action={<Icon size={17} className="accent" />}
             >
-              {recent.length ? (
+              {!source.data && !source.error ? <FeedSkeleton rows={3} /> : recent.length ? (
                 <ul className="summary-list">
                   {recent.map((r) => (
                     <li key={r.id}>
@@ -508,11 +510,7 @@ export function Reports() {
                   ))}
                 </ul>
               ) : (
-                <Empty
-                  text={
-                    source.data ? "No matching reports." : "Loading reports…"
-                  }
-                />
+                <Empty text="No matching reports." />
               )}
             </Section>
           );
@@ -521,6 +519,7 @@ export function Reports() {
       <Section title="Recent Reports">
         <div className="no-print">
           <PagedTable
+            loading={!source.data && !source.error}
             rows={rows}
             filterKey={[type, status, range, start, end].join("|")}
             heads={heads}

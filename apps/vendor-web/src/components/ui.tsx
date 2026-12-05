@@ -1,34 +1,74 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { CarFront, Inbox, X, LoaderCircle } from "lucide-react";
+import { CarFront, Inbox, X } from "lucide-react";
 import { getStatusTone, formatStatusLabel } from "@rentacarph/shared";
 import type { LucideIcon } from "lucide-react";
 import { errorText } from "./session";
 
-export function Brand({ showSubtitle = true }: { showSubtitle?: boolean }) {
+import { FeedSkeleton, SkeletonBar } from "@rentacarph/shared/skeletons";
+export { FeedSkeleton, InboxSkeleton, SkeletonBar } from "@rentacarph/shared/skeletons";
+
+export function Brand({ showSubtitle = true, dark = false }: { showSubtitle?: boolean; dark?: boolean }) {
   return (
-    <span className="brand">
-      <svg viewBox="0 0 128 30" aria-hidden="true">
-        <path
-          fill="currentColor"
-          d="M2 24c11-5 21-7 32-9C48 3 68 0 88 5c8 2 14 6 21 11l15 4 2 4-21-3C91 10 81 7 64 8c-11 1-19 4-29 11L2 26z"
-        />
-        <path d="M17 26c32-8 65-9 93-3" fill="none" stroke="currentColor" strokeWidth="2" />
-      </svg>
-      <span className="wordmark">
-        RentaCar<b>PH</b>
-      </span>
+    <span className={dark ? "brand brand-dark" : "brand"}>
+      <img src={dark ? "/logo-crimson.png" : "/logo-white.png"} alt="RentaCarPH" />
       {showSubtitle && <span className="brand-sub">Vendor Portal</span>}
     </span>
   );
 }
 
-export function Loading({ label = "Loading your workspace…" }: { label?: string }) {
+export function TableSkeleton({ rows = 4, cols = 4 }: { rows?: number; cols?: number }) {
   return (
-    <div className="loading" role="status">
-      <LoaderCircle size={20} className="animate-spin" />
-      {label}
+    <div className="skeleton-table" role="status" aria-label="Loading records">
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row} style={{ gridTemplateColumns: "repeat(" + cols + ", minmax(0, 1fr))" }}>
+          {Array.from({ length: cols }, (_, col) => <SkeletonBar key={col} width="80%" />)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function FleetGridSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div className="fleet-grid" role="status" aria-label="Loading vehicles">
+      {Array.from({ length: count }, (_, i) => (
+        <div className="card vehicle-card" key={i}>
+          <div className="vehicle-cover skeleton" />
+          <div className="vehicle-body">
+            <SkeletonBar width="64%" height="1.3rem" />
+            <SkeletonBar width="82%" />
+            <SkeletonBar width="40%" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function WorkspaceSkeleton() {
+  return (
+    <div className="workspace" role="status" aria-label="Loading vendor workspace">
+      <aside className="sidebar" aria-hidden="true">
+        <div className="brand-row"><Brand /></div>
+        <div className="skeleton-nav">
+          {Array.from({ length: 9 }, (_, i) => <SkeletonBar key={i} width="78%" />)}
+        </div>
+      </aside>
+      <div className="workspace-body">
+        <div className="topbar"><SkeletonBar width="9rem" height="1.4rem" /></div>
+        <div className="page-content page-stack">
+          <div className="skeleton skeleton-hero" />
+          <div className="metric-grid">
+            {Array.from({ length: 4 }, (_, i) => <div className="skeleton skeleton-card" key={i} />)}
+          </div>
+          <div className="dashboard-grid">
+            <div className="card"><TableSkeleton cols={5} /></div>
+            <div className="card"><FeedSkeleton rows={3} /></div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

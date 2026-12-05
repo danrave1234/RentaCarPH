@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
 import '../../../data/repositories/booking_repository.dart';
+import '../../view_models/renter_view_models.dart';
 import '../chat/chat_room_screen.dart';
 import '../map/map_linkage_screen.dart';
 
@@ -22,9 +25,17 @@ class BookingConfirmedScreen extends StatefulWidget {
 class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
   late Future<(Booking, Payment)> receipt;
   @override
-  void initState() {
-    super.initState();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    context.watch<AccountViewModel>();
     load();
+  }
+
+  (Booking, Payment)? get cachedReceipt {
+    final cache = context.read<BookingRepository>().cache;
+    final b = cache.peek<Booking>('booking:${widget.id}');
+    final p = cache.peek<Payment>('payment:${widget.id}');
+    return b == null || p == null ? null : (b, p);
   }
 
   void load() {
@@ -33,72 +44,82 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Booking receipt')),
+  Widget build(BuildContext context) => HeaderScaffold(
+    header: const CurvedCrimsonHeader(
+      'Booking receipt',
+      back: true,
+      compact: true,
+    ),
     body: FutureBuilder(
       future: receipt,
-      builder: (_, s) => AsyncContent(s, (data) {
-        final (b, p) = data;
-        final v = b.vehicle;
-        return ListView(
-          padding: inset,
-          children: [
-            Icon(
-              p.status == 'paid' ? Icons.check_circle : Icons.receipt_long,
-              color: p.status == 'paid' ? Colors.green : muted,
-              size: 60,
-            ),
-            gap,
-            Center(
-              child: SectionTitle(
-                p.status == 'paid' ? 'Booking Confirmed!' : pretty(p.status),
+      initialData: cachedReceipt,
+      builder: (_, s) => AsyncContent(
+        s,
+        (data) {
+          final (b, p) = data;
+          final v = b.vehicle;
+          return ListView(
+            padding: inset,
+            children: [
+              Icon(
+                p.status == 'paid' ? Icons.check_circle : Icons.receipt_long,
+                color: p.status == 'paid' ? Colors.green : muted,
+                size: 60,
               ),
-            ),
-            Center(child: Text(b.reference)),
-            gap,
-            Panel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SectionTitle(v?.title ?? 'Rental'),
-                  gap,
-                  Text('Pickup · ${dateLabel(b.pickup)}'),
-                  Text('Return · ${dateLabel(b.end)}'),
-                  gap,
-                  Text(b.address),
-                  const Divider(),
-                  Text('Payment reference · ${p.reference}'),
-                  Text('${methodLabel(p.method)} · ${pretty(p.status)}'),
-                  SectionTitle(php(p.amount)),
-                ],
+              gap,
+              Center(
+                child: SectionTitle(
+                  p.status == 'paid' ? 'Booking Confirmed!' : pretty(p.status),
+                ),
               ),
-            ),
-            gap,
-            if (v != null)
-              FilledButton.icon(
-                onPressed: () => directions(context, v),
-                icon: const Icon(Icons.directions),
-                label: const Text('Get Directions'),
+              Center(child: Text(b.reference)),
+              gap,
+              Panel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SectionTitle(v?.title ?? 'Rental'),
+                    gap,
+                    Text('Pickup · ${dateLabel(b.pickup)}'),
+                    Text('Return · ${dateLabel(b.end)}'),
+                    gap,
+                    Text(b.address),
+                    const Divider(),
+                    Text('Payment reference · ${p.reference}'),
+                    Text('${methodLabel(p.method)} · ${pretty(p.status)}'),
+                    SectionTitle(php(p.amount)),
+                  ],
+                ),
               ),
-            OutlinedButton.icon(
-              onPressed: () {
-                final room = widget.confirmation?.conversationId;
-                if (room != null) {
-                  context.push('/messages/$room');
-                } else {
-                  openChat(context, b.vendorId, bookingId: b.id);
-                }
-              },
-              icon: const Icon(Icons.chat_bubble_outline),
-              label: const Text('Message Vendor'),
-            ),
-            TextButton(
-              onPressed: () => context.go('/bookings'),
-              child: const Text('View bookings'),
-            ),
-          ],
-        );
-      }, retry: () => setState(load)),
+              gap,
+              if (v != null)
+                FilledButton.icon(
+                  onPressed: () => directions(context, v),
+                  icon: const Icon(Icons.directions),
+                  label: const Text('Get Directions'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  final room = widget.confirmation?.conversationId;
+                  if (room != null) {
+                    context.push('/messages/$room');
+                  } else {
+                    openChat(context, b.vendorId, bookingId: b.id);
+                  }
+                },
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message Vendor'),
+              ),
+              TextButton(
+                onPressed: () => context.go('/bookings'),
+                child: const Text('View bookings'),
+              ),
+            ],
+          );
+        },
+        skeleton: const SkeletonList(PaymentCardSkeleton(), count: 1),
+        retry: () => setState(load),
+      ),
     ),
   );
 }

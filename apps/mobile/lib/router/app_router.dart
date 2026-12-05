@@ -1,6 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
 import '../data/models/booking_model.dart';
@@ -16,6 +15,7 @@ import '../ui/features/chat/conversations_screen.dart';
 import '../ui/features/home/home_screen.dart';
 import '../ui/features/map/map_linkage_screen.dart';
 import '../ui/features/notifications/notifications_screen.dart';
+import '../ui/features/onboarding/onboarding_screen.dart';
 import '../ui/features/payments/payments_screen.dart';
 import '../ui/features/profile/kyc_verification_screen.dart';
 import '../ui/features/profile/profile_screen.dart';
@@ -30,12 +30,18 @@ GoRouter renterRouter(SessionViewModel session) {
     redirect: (_, state) {
       final path = state.uri.path;
       final auth = path == '/sign-in' || path == '/sign-up';
-      if (session.userId == null) return auth ? null : '/sign-in';
+      if (session.userId == null) {
+        if (auth || path == '/onboarding') return null;
+        return session.hasSeenOnboarding ? '/sign-in' : '/onboarding';
+      }
       if (session.recovering) return path == '/recovery' ? null : '/recovery';
-      if (auth || path == '/recovery' || path == '/') return '/home';
+      if (auth || path == '/onboarding' || path == '/recovery' || path == '/') {
+        return '/home';
+      }
       return null;
     },
     routes: [
+      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
       GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
       GoRoute(path: '/sign-up', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: '/recovery', builder: (_, _) => const RecoveryScreen()),
@@ -64,6 +70,7 @@ GoRouter renterRouter(SessionViewModel session) {
                     builder: (_, s) => BookingConfirmedScreen(
                       s.pathParameters['id']!,
                       s.extra is Confirmation ? s.extra as Confirmation : null,
+                      key: ValueKey(s.pathParameters['id']),
                     ),
                   ),
                 ],
@@ -98,11 +105,17 @@ GoRouter renterRouter(SessionViewModel session) {
       GoRoute(path: '/map', builder: (_, _) => const MapLinkageScreen()),
       GoRoute(
         path: '/vehicles/:id',
-        builder: (_, s) => VehicleDetailScreen(s.pathParameters['id']!),
+        builder: (_, s) => VehicleDetailScreen(
+          s.pathParameters['id']!,
+          key: ValueKey(s.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: '/checkout/:id',
-        builder: (_, s) => CheckoutScreen(s.pathParameters['id']!),
+        builder: (_, s) => CheckoutScreen(
+          s.pathParameters['id']!,
+          key: ValueKey(s.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: '/notifications',
@@ -117,6 +130,7 @@ GoRouter renterRouter(SessionViewModel session) {
             builder: (_, s) => ChatRoomScreen(
               s.pathParameters['id']!,
               s.extra is String ? s.extra as String : 'Vendor chat',
+              key: ValueKey(s.pathParameters['id']),
             ),
           ),
         ],
@@ -139,10 +153,6 @@ class _Tabs extends StatelessWidget {
       selectedFontSize: 12,
       unselectedFontSize: 12,
       onTap: (i) {
-        if (i != shell.currentIndex) {
-          context.read<AccountViewModel>().refresh();
-          if (i == 1) context.read<BrowseViewModel>().reload();
-        }
         shell.goBranch(i, initialLocation: i == shell.currentIndex);
       },
       items: const [
