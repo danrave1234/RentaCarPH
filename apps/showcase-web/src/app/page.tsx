@@ -20,13 +20,13 @@ import { ApkQrCard } from "@/components/qr-card";
 import { AccountsGrid } from "@/components/accounts-grid";
 import {
   ADMIN_URL,
-  APK_DOWNLOAD_URL,
-  APK_SIZE_LABEL,
+  getLatestAndroidRelease,
   GITHUB_REPO_URL,
-  RELEASES_URL,
   SHOWCASE_URL,
   VENDOR_URL,
 } from "@/lib/links";
+
+export const revalidate = 300;
 
 const FEATURES = [
   {
@@ -106,7 +106,10 @@ const WALKTHROUGH_STEPS = [
   },
 ];
 
-export default function ShowcaseHomePage() {
+export default async function ShowcaseHomePage() {
+  const release = await getLatestAndroidRelease();
+  const { version, sizeLabel, apkUrl, releaseUrl } = release;
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F9FA] text-gray-900">
       {/* Sticky Responsive Navbar */}
@@ -154,13 +157,13 @@ export default function ShowcaseHomePage() {
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
             <a
-              href={APK_DOWNLOAD_URL}
+              href={apkUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl bg-[#990000] hover:bg-[#7f0000] text-white shadow-sm transition"
             >
               <Download className="w-4 h-4" />
-              <span>Download APK</span>
+              <span>Download APK ({version})</span>
             </a>
           </div>
         </div>
@@ -197,13 +200,13 @@ export default function ShowcaseHomePage() {
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <a
-                    href={APK_DOWNLOAD_URL}
+                    href={apkUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center gap-2 rounded-xl bg-white text-[#990000] hover:bg-red-50 font-bold text-sm px-5 py-3 shadow-lg transition"
                   >
                     <Download className="w-4 h-4" />
-                    Download Latest Android APK
+                    Download Latest Android APK ({version})
                   </a>
 
                   <a
@@ -229,16 +232,16 @@ export default function ShowcaseHomePage() {
 
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-red-100/90 pt-1">
                   <a
-                    href={RELEASES_URL}
+                    href={releaseUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 underline underline-offset-4 hover:text-white transition"
                   >
                     <GitBranch className="w-3.5 h-3.5" />
-                    GitHub Releases (v1.0.0)
+                    GitHub Releases ({version})
                   </a>
                   <span>·</span>
-                  <span>{APK_SIZE_LABEL}</span>
+                  <span>{sizeLabel} · Android (ARM + ARM64)</span>
                   <span>·</span>
                   <span>Live Cloud Supabase (ap-southeast-1)</span>
                 </div>
@@ -260,7 +263,7 @@ export default function ShowcaseHomePage() {
               </div>
 
               <div className="lg:col-span-5 flex flex-col items-center">
-                <ApkQrCard apkUrl={APK_DOWNLOAD_URL} releasesUrl={RELEASES_URL} sizeLabel={APK_SIZE_LABEL} />
+                <ApkQrCard {...release} />
               </div>
             </div>
           </div>
@@ -301,7 +304,7 @@ export default function ShowcaseHomePage() {
                 <ul className="space-y-1.5 text-xs text-gray-600">
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    Compact release APK ({APK_SIZE_LABEL})
+                    Compact release APK ({sizeLabel} · Android (ARM + ARM64))
                   </li>
                   <li className="flex items-center gap-2">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -311,21 +314,21 @@ export default function ShowcaseHomePage() {
               </div>
               <div className="flex flex-col gap-2">
                 <a
-                  href={APK_DOWNLOAD_URL}
+                  href={apkUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#990000] hover:bg-[#7f0000] text-white font-semibold text-sm px-4 py-2.5 transition"
                 >
                   <Download className="w-4 h-4" />
-                  Download APK (v1.0.0)
+                  Download APK ({version})
                 </a>
                 <a
-                  href={RELEASES_URL}
+                  href={releaseUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 hover:border-red-200 hover:bg-red-50 hover:text-[#990000] text-gray-700 font-semibold text-xs px-4 py-2 transition"
                 >
-                  View GitHub Release
+                  View GitHub Release ({version})
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
@@ -449,7 +452,7 @@ export default function ShowcaseHomePage() {
               </div>
             </div>
 
-            <AccountsGrid vendorUrl={VENDOR_URL} adminUrl={ADMIN_URL} apkUrl={APK_DOWNLOAD_URL} />
+            <AccountsGrid vendorUrl={VENDOR_URL} adminUrl={ADMIN_URL} apkUrl={apkUrl} />
           </div>
         </section>
 
@@ -601,8 +604,8 @@ export default function ShowcaseHomePage() {
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
               GitHub Repo ↗
             </a>
-            <a href={RELEASES_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
-              Releases (APK) ↗
+            <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
+              Releases (APK {version}) ↗
             </a>
           </div>
         </div>

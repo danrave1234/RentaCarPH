@@ -3,16 +3,14 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Download, ExternalLink, Smartphone } from "lucide-react";
+import type { AndroidRelease } from "@/lib/links";
 
 export function ApkQrCard({
   apkUrl,
-  releasesUrl,
+  releaseUrl,
+  version,
   sizeLabel,
-}: {
-  apkUrl: string;
-  releasesUrl: string;
-  sizeLabel: string;
-}) {
+}: AndroidRelease) {
   const [svg, setSvg] = useState<string>("");
 
   useEffect(() => {
@@ -38,7 +36,7 @@ export function ApkQrCard({
         )}
       </div>
       <div className="text-xs text-gray-600 leading-relaxed">
-        Scan with your Android camera to download <strong className="text-gray-900">RentaCarPH v1.0.0</strong> ({sizeLabel}).
+        Scan with your Android camera to download <strong className="text-gray-900">RentaCarPH {version}</strong> ({sizeLabel}).
       </div>
       <a
         href={apkUrl}
@@ -50,12 +48,12 @@ export function ApkQrCard({
         Direct APK Download
       </a>
       <a
-        href={releasesUrl}
+        href={releaseUrl}
         target="_blank"
         rel="noopener noreferrer"
         className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-[#990000] transition"
       >
-        View v1.0.0 Release Notes
+        View {version} Release Notes
         <ExternalLink className="w-3 h-3" />
       </a>
     </div>
