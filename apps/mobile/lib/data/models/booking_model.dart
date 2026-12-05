@@ -48,6 +48,7 @@ class Booking {
       vehicle = row['vehicles'] == null
           ? null
           : Vehicle.fromJson(row['vehicles']);
+  bool get pendingPayment => status == 'pending' || status == 'pending_payment';
   bool get closed =>
       ['completed', 'cancelled', 'canceled'].contains(status.toLowerCase());
   bool get confirmed => [

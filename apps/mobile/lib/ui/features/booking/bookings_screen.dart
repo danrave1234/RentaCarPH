@@ -11,7 +11,6 @@ import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/booking_model.dart';
-import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/booking_repository.dart';
 import '../../../data/services/supabase_service.dart';
 import '../../view_models/renter_view_models.dart';
@@ -142,23 +141,12 @@ class _BookingCard extends StatelessWidget {
           Text('Return · ${dateLabel(b.end)}'),
           Text(b.address),
           const Divider(),
-          if (!b.closed && !b.confirmed)
-            ActionButton('Resume payment', Icons.payment, () async {
-              final repo = context.read<BookingRepository>(),
-                  auth = context.read<AuthRepository>();
-              final (p, profile) = await (
-                repo.payment(b.id),
-                auth.profile().first,
-              ).wait;
-              if (p.status == 'pending' && context.mounted) {
-                await showCheckoutSheet(
-                  context,
-                  PaymentDraft.resume(b, p.reference),
-                  p.method,
-                  profile.phone,
-                );
-              }
-            }),
+          if (b.pendingPayment)
+            ActionButton(
+              'Resume payment',
+              Icons.payment,
+              () => resumePayment(context, b.id),
+            ),
           Wrap(
             spacing: 6,
             children: [

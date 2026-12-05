@@ -26,7 +26,7 @@ export function ApkQrCard({
     <div className="bg-white/95 backdrop-blur rounded-2xl p-5 shadow-xl border border-white/40 text-gray-900 flex flex-col items-center text-center gap-3 w-full max-w-[280px] mx-auto">
       <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#990000] bg-red-50 px-3 py-1 rounded-full border border-red-100">
         <Smartphone className="w-3.5 h-3.5" />
-        Scan to Install APK
+        Scan to download the Android app
       </div>
       <div className="w-44 h-44 rounded-xl border border-gray-200 bg-white p-2 flex items-center justify-center overflow-hidden">
         {svg ? (

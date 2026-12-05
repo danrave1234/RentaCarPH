@@ -526,6 +526,29 @@
   font-size: 1.18rem;
   margin: 0 0 0.8rem;
 }
+.conversation-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.conversation-filters .search {
+  flex: 1;
+  min-width: 0;
+}
+.conversation-filters [aria-pressed="true"],
+.unread-badge {
+  background: var(--rose);
+  color: var(--red);
+  border: 1px solid #dfb8b8;
+}
+.unread-badge {
+  margin-left: auto;
+  align-self: flex-start;
+  border-radius: 1rem;
+  padding: 0.12rem 0.5rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
 .chat-list,
 .message-scroll {
   overflow: auto;
@@ -540,6 +563,9 @@
   align-items: flex-start;
   border-bottom: 1px solid #f1edf0;
   border-left: 3px solid transparent;
+}
+.conversation.has-unread {
+  background: #fff8f8;
 }
 .conversation[aria-pressed="true"] {
   background: var(--rose);

@@ -14,12 +14,14 @@ import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
+import '../../../data/models/profile_model.dart';
 import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/booking_repository.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/checkout_view_model.dart';
 import '../../view_models/renter_view_models.dart';
+import '../profile/kyc_verification_screen.dart';
 import 'simulated_gcash_sheet.dart';
 
 class CheckoutScreen extends StatelessWidget {
@@ -90,7 +92,7 @@ class _CheckoutForm extends StatelessWidget {
       );
       if (jump == true && context.mounted) {
         if (kyc) {
-          context.go('/profile/kyc');
+          await context.push<void>('/profile/kyc');
         } else {
           context.read<BrowseViewModel>().reload();
           context.go('/browse');
@@ -229,10 +231,41 @@ class _CheckoutForm extends StatelessWidget {
                     'Your reservation is confirmed after payment verification.',
                   ),
                 ),
-                ActionButton(
-                  draft == null ? 'Pay and Book Now' : 'Resume payment',
-                  Icons.lock,
-                  () => checkout(context),
+                LiveSection<Profile>(
+                  load: vm.auth.profile,
+                  builder: (profile) {
+                    if (profile.status == 'verified') {
+                      return ActionButton(
+                        draft == null
+                            ? 'Continue to payment'
+                            : 'Resume payment',
+                        Icons.lock,
+                        () => checkout(context),
+                      );
+                    }
+                    return LiveSection<List<VerificationDocument>>(
+                      load: vm.auth.documents,
+                      builder: (docs) {
+                        // The repository returns newest first, including resubmissions.
+                        final submitted =
+                            profile.status != 'rejected' &&
+                            KycVerificationScreen.types.keys.every((type) {
+                              final latest = docs
+                                  .where((d) => d.type == type)
+                                  .firstOrNull;
+                              return latest != null &&
+                                  latest.status != 'rejected';
+                            });
+                        return ActionButton(
+                          submitted
+                              ? 'View verification status'
+                              : 'Verify identity to book',
+                          Icons.badge_outlined,
+                          () => context.push<void>('/profile/kyc'),
+                        );
+                      },
+                    );
+                  },
                 ),
               ],
             );

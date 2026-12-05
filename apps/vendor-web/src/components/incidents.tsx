@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { CircleAlert, FileText, Plus } from "lucide-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getBookings, getIncidents, getVehicles, vehicleName } from "@/lib/queries";
@@ -12,12 +13,16 @@ import { Alert, Empty, Field, Modal, Status, useAction, FeedSkeleton, SkeletonBa
 import { FilePreview } from "./file-preview";
 
 const types = ["damaged_vehicle", "stolen_vehicle", "car_update", "late_return"];
-function ReportForm({ close }: { close: () => void }) {
+function ReportForm({ close, initialVehicle, initialBooking }: {
+  close: () => void;
+  initialVehicle: string;
+  initialBooking: string;
+}) {
   const { vendor, user } = useAccount();
   const vehicles = useRows(getVehicles, vendor.id, "vehicles");
   const bookings = useRows(getBookings, vendor.id, "bookings");
-  const [vehicle, setVehicle] = useState("");
-  const [booking, setBooking] = useState("");
+  const [vehicle, setVehicle] = useState(initialVehicle);
+  const [booking, setBooking] = useState(initialBooking);
   const [evidence, setEvidence] = useState<File | null>(null);
   const { refresh } = useLive();
   const { error, busy, run } = useAction();
@@ -29,8 +34,8 @@ function ReportForm({ close }: { close: () => void }) {
       const { error } = await supabase.from("incident_reports").insert({
         vendor_id: vendor.id,
         reported_by: user.id,
-        vehicle_id: vehicle,
-        booking_id: booking || null,
+        vehicle_id: String(form.get("vehicle")),
+        booking_id: String(form.get("booking") || "") || null,
         title: String(form.get("title")).trim(),
         details: String(form.get("details")).trim(),
         report_type: String(form.get("type")),
@@ -53,6 +58,7 @@ function ReportForm({ close }: { close: () => void }) {
               <form className="form-stack" onSubmit={submit}>
                 <Field label="Vehicle">
                   <select
+                    name="vehicle"
                     required
                     value={vehicle}
                     onChange={(e) => {
@@ -69,7 +75,7 @@ function ReportForm({ close }: { close: () => void }) {
                   </select>
                 </Field>
                 <Field label="Related booking">
-                  <select value={booking} onChange={(e) => setBooking(e.target.value)}>
+                  <select name="booking" value={booking} onChange={(e) => setBooking(e.target.value)}>
                     <option value="">No related booking</option>
                     {rows
                       .filter((b) => b.vehicle_id === vehicle)
@@ -119,9 +125,29 @@ function ReportForm({ close }: { close: () => void }) {
 }
 
 export function Incidents() {
+  return (
+    <Suspense fallback={<FeedSkeleton rows={4} />}>
+      <IncidentList />
+    </Suspense>
+  );
+}
+
+function IncidentList() {
+  const params = useSearchParams();
+  const vehicle = params.get("vehicle") || "";
+  const booking = params.get("booking") || "";
   const { vendor } = useAccount();
   const reports = useRows(getIncidents, vendor.id, "incident_reports");
   const [open, setOpen] = useState(false);
+  function closeForm() {
+    setOpen(false);
+    if (vehicle || booking) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("vehicle");
+      url.searchParams.delete("booking");
+      window.history.replaceState(null, "", url);
+    }
+  }
   const { error, run } = useAction();
   return (
     <div className="page-stack">
@@ -182,7 +208,9 @@ export function Incidents() {
           </section>
         )}
       </DataView>
-      {open && <ReportForm close={() => setOpen(false)} />}
+      {(open || vehicle || booking) && (
+        <ReportForm key={vehicle + "/" + booking} initialVehicle={vehicle} initialBooking={booking} close={closeForm} />
+      )}
     </div>
   );
 }

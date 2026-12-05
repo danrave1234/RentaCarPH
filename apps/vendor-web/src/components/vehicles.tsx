@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CarFront, Fuel, MapPin, Pencil, Plus, Settings2, Trash2, Users } from "lucide-react";
+import { CarFront, Fuel, MapPin, Pencil, Plus, Search, Settings2, Trash2, Users } from "lucide-react";
 import { formatPHP } from "@rentacarph/shared";
 import { getVehicles, vehicleName, type Vehicle } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
@@ -15,12 +15,17 @@ const options = [
   ["on_rental", "On Rental"],
   ["maintenance", "In Maintenance"],
 ];
+const availabilityKey = (status: string) => status === "in_maintenance" ? "maintenance" : status;
+
 export function Vehicles() {
   const { vendor } = useAccount();
   const vehicles = useRows(getVehicles, vendor.id, "vehicles");
   const { refresh } = useLive();
   const [editing, setEditing] = useState<Vehicle | "new" | null>(null);
   const [deleting, setDeleting] = useState<Vehicle | null>(null);
+  const [query, setQuery] = useState("");
+  const [availability, setAvailability] = useState("all");
+  const term = query.trim().toLowerCase();
   const { busy, error, run } = useAction();
   async function setStatus(v: Vehicle, status: string) {
     const update = (value: string) =>
@@ -50,17 +55,34 @@ export function Vehicles() {
         </button>
       </div>
       {error && !deleting && <Alert>{error}</Alert>}
+      <div className="card toolbar">
+        <label className="search">
+          <Search size={18} />
+          <input type="search" aria-label="Search by plate, make, or model" placeholder="Search by plate, make, or model"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <select aria-label="Fleet availability" value={availability} onChange={(e) => setAvailability(e.target.value)}>
+          <option value="all">All availability</option>
+          {options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </div>
       <DataView resource={vehicles} skeleton={<FleetGridSkeleton count={3} />}>
-        {(rows) =>
-          rows.length === 0 ? (
+        {(rows) => {
+          const filtered = rows.filter((v) =>
+            (availability === "all" || availabilityKey(v.status) === availability) &&
+            [v.plate_number, vehicleName(v)].some((s) => s.toLowerCase().includes(term))
+          );
+          return rows.length === 0 ? (
             <section className="card">
               <Empty icon={CarFront} title="Your fleet is empty">
                 Add your first vehicle to start a listing.
               </Empty>
             </section>
+          ) : filtered.length === 0 ? (
+            <section className="card"><Empty icon={CarFront} title="No matching vehicles" /></section>
           ) : (
             <div className="fleet-grid">
-              {rows.map((v) => (
+              {filtered.map((v) => (
                 <article className="card vehicle-card" key={v.id}>
                   <div className="vehicle-cover">
                     <VehiclePhoto url={v.images[0]} name={vehicleName(v)} large />
@@ -109,7 +131,7 @@ export function Vehicles() {
                     <div className="vehicle-controls">
                       <select
                         aria-label={"Availability of " + v.plate_number}
-                        value={v.status === "in_maintenance" ? "maintenance" : v.status}
+                        value={availabilityKey(v.status)}
                         disabled={busy}
                         onChange={(e) => void run(() => setStatus(v, e.target.value))}
                       >
@@ -140,8 +162,8 @@ export function Vehicles() {
                 </article>
               ))}
             </div>
-          )
-        }
+          );
+        }}
       </DataView>
       {editing && (
         <VehicleForm

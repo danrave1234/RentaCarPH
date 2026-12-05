@@ -45,89 +45,98 @@ class VehiclePhoto extends StatelessWidget {
 
 class VehicleCard extends StatelessWidget {
   final Vehicle vehicle;
-  const VehicleCard(this.vehicle, {super.key});
+  final VoidCallback? beforeOpen;
+  const VehicleCard(this.vehicle, {super.key, this.beforeOpen});
   @override
   Widget build(BuildContext context) {
     final v = vehicle;
-    return Container(
+    void open() {
+      beforeOpen?.call();
+      context.push('/vehicles/${v.id}');
+    }
+
+    return Material(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: line),
+        side: const BorderSide(color: line),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Stack(
-            children: [
-              VehiclePhoto(v.images.firstOrNull),
-              const Positioned(
-                right: 12,
-                top: 12,
-                child: Tooltip(
-                  message: 'Available for the selected dates',
-                  child: StatusPill('available'),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: InkWell(
+        onTap: open,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
               children: [
-                Text(
-                  v.title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 20,
+                VehiclePhoto(v.images.firstOrNull),
+                const Positioned(
+                  right: 12,
+                  top: 12,
+                  child: Tooltip(
+                    message: 'Available for the selected dates',
+                    child: StatusPill('available'),
                   ),
-                ),
-                const SizedBox(height: 5),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 4,
-                  children: [
-                    _spec(Icons.event_seat_outlined, '${v.seats} Seats'),
-                    _spec(Icons.tune, v.transmission),
-                    _spec(Icons.local_gas_station_outlined, v.fuel),
-                  ],
-                ),
-                const Divider(height: 22),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: php(v.dailyRate, decimals: false),
-                              style: const TextStyle(
-                                color: red,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 18,
-                              ),
-                            ),
-                            const TextSpan(
-                              text: ' / day',
-                              style: TextStyle(color: muted, fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    FilledButton(
-                      onPressed: () => context.push('/vehicles/${v.id}'),
-                      child: const Text('Select'),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    v.title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 20,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      _spec(Icons.event_seat_outlined, '${v.seats} Seats'),
+                      _spec(Icons.tune, v.transmission),
+                      _spec(Icons.local_gas_station_outlined, v.fuel),
+                    ],
+                  ),
+                  const Divider(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(
+                                text: php(v.dailyRate, decimals: false),
+                                style: const TextStyle(
+                                  color: red,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 18,
+                                ),
+                              ),
+                              const TextSpan(
+                                text: ' / day',
+                                style: TextStyle(color: muted, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: open,
+                        child: const Text('View car'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

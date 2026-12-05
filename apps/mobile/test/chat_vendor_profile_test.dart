@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ class _Chat extends EmptyInbox {
         'verification_status': 'verified',
         'owner': {'full_name': 'Alex Cruz'},
         'business_email': 'office@example.com',
-        'business_phone': '555-0123',
+        'business_phone': linked ? '+63 (917) 555-0123' : null,
         'business_address': 'Lahug, Cebu',
         'registered_at': '2025-03-10T18:00:00Z',
         'description': 'Family-run car rentals',
@@ -187,7 +188,7 @@ void main() {
         'Verified Vendor',
         'Owner · Alex Cruz',
         'office@example.com',
-        '555-0123',
+        linked ? '+63 (917) 555-0123' : 'Not provided',
         'Lahug, Cebu',
         'Family-run car rentals',
         'Mar 11, 2025',
@@ -203,9 +204,26 @@ void main() {
       ]) {
         expect(find.text(value), linked ? findsOneWidget : findsNothing);
       }
+      final phone = find.widgetWithText(ListTile, 'Business phone');
       if (linked) {
+        const channel = MethodChannel('plugins.flutter.io/url_launcher');
+        String? dialed;
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async {
+            dialed = call.arguments['url'] as String;
+            return true;
+          },
+        );
+        await tester.ensureVisible(phone);
+        await tester.pumpAndSettle();
+        await tester.tap(phone);
+        await tester.pumpAndSettle();
+        expect(dialed, 'tel:+639175550123');
         await tester.ensureVisible(find.text('Confirmed'));
         expect(find.text('Confirmed').hitTestable(), findsOneWidget);
+      } else {
+        expect(tester.widget<ListTile>(phone).onTap, isNull);
       }
     });
   }

@@ -208,6 +208,12 @@ export default async function ShowcaseHomePage() {
                     <Download className="w-4 h-4" />
                     Download Latest Android APK ({version})
                   </a>
+                  <a
+                    href="#how-to-install"
+                    className="text-sm font-semibold text-white underline underline-offset-4 hover:text-red-100"
+                  >
+                    How to install
+                  </a>
 
                   <a
                     href={VENDOR_URL}
@@ -571,7 +577,7 @@ export default async function ShowcaseHomePage() {
             ))}
           </div>
 
-          <div className="mt-8 rounded-2xl bg-amber-50 border border-amber-200 p-5 text-xs sm:text-sm text-amber-950 leading-relaxed">
+          <div id="how-to-install" className="scroll-mt-20 mt-8 rounded-2xl bg-amber-50 border border-amber-200 p-5 text-xs sm:text-sm text-amber-950 leading-relaxed">
             <strong>Android APK Installation Note:</strong> Because <code>RentaCarPH-android.apk</code> is distributed
             directly via GitHub Releases (outside Google Play), Android will prompt you to allow{" "}
             <strong>&ldquo;Install unknown apps&rdquo;</strong> for your browser or file manager the first time you open

@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/config/cebu_time.dart';
 import '../../../core/theme/app_theme.dart';
@@ -241,8 +242,25 @@ class _VendorProfileSheetState extends State<_VendorProfileSheet> {
     ),
   );
 
+  Future<void> _callVendor(String number) async {
+    try {
+      if (await launchUrl(
+        Uri(scheme: 'tel', path: number),
+        mode: LaunchMode.externalApplication,
+      )) {
+        return;
+      }
+    } catch (_) {
+      // Devices without a dialer may throw instead of returning false.
+    }
+    if (mounted) notice(context, 'Could not open the phone dialer.');
+  }
+
   Widget _details(ChatVendorProfile p) {
     final registered = p.registeredAt;
+    final phone = p.businessPhone?.trim() ?? '';
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    final number = phone.startsWith('+') ? '+$digits' : digits;
     final fields = {
       'Business email': p.businessEmail,
       'Business phone': p.businessPhone,
@@ -279,6 +297,12 @@ class _VendorProfileSheetState extends State<_VendorProfileSheet> {
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(field.key),
+            onTap: field.key == 'Business phone' && digits.isNotEmpty
+                ? () => _callVendor(number)
+                : null,
+            trailing: field.key == 'Business phone' && digits.isNotEmpty
+                ? const Icon(Icons.phone_outlined, semanticLabel: 'Call vendor')
+                : null,
             subtitle: Text(
               field.value?.trim().isNotEmpty == true
                   ? field.value!

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send, User } from "lucide-react";
 import { formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
@@ -128,7 +128,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
           .eq("conversation_id", c.id).neq("sender_id", user.id)
           .eq("is_read", false).lte("created_at", cutoff);
         if (error) throw error;
-        refresh("messages");
+        refresh("messages", "conversations");
       } catch (error) {
         marking = false;
         if (active) setReadError(errorText(error));
@@ -259,13 +259,15 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
 }
 
 export function Messages() {
-  const { vendor } = useAccount();
-  const list = useRows(getConversations, vendor.id, "conversations");
+  const { vendor, user } = useAccount();
+  const readConversations = useCallback((id: string) => getConversations(id, user.id), [user.id]);
+  const list = useRows(readConversations, vendor.id, "conversations");
   const [selected, setSelected] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobile = useSyncExternalStore(watchLayout, isMobile, () => true);
   const [outgoing, setOutgoing] = useState<Message[]>([]);
   const [query, setQuery] = useState("");
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const stored = list.data;
   useEffect(() => {
     if (stored && !stored.some((c) => c.id === selected)) {
@@ -283,7 +285,7 @@ export function Messages() {
             ? { ...c, last_message_text: message.body, last_message_at: message.created_at }
             : c;
         }).sort((a, b) => Date.parse(b.last_message_at) - Date.parse(a.last_message_at)) : storedRows;
-        const filtered = rows.filter((c) =>
+        const filtered = rows.filter((c) => (!unreadOnly || c.unread.length > 0) &&
           [c.renter?.full_name, subject(c), c.last_message_text]
             .join(" ")
             .toLowerCase()
@@ -295,22 +297,27 @@ export function Messages() {
             <aside className="conversations">
               <div className="inbox-heading">
                 <h2>Conversations</h2>
-                <label className="search">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search conversations"
-                    placeholder="Search conversations…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
+                <div className="conversation-filters">
+                  <label className="search">
+                    <Search size={16} />
+                    <input
+                      aria-label="Search conversations"
+                      placeholder="Search conversations…"
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                  </label>
+                  <button className="btn" aria-pressed={unreadOnly} onClick={() => setUnreadOnly(!unreadOnly)}>
+                    Unread
+                  </button>
+                </div>
               </div>
               <div className="chat-list">
                 {filtered.length ? (
                   filtered.map((c) => (
                     <button
                       key={c.id}
-                      className="conversation"
+                      className={c.unread.length ? "conversation has-unread" : "conversation"}
                       aria-pressed={current?.id === c.id && (!mobile || mobileOpen)}
                       onClick={() => { setSelected(c.id); setMobileOpen(true); }}
                     >
@@ -321,10 +328,11 @@ export function Messages() {
                         <span>{c.last_message_text || "No messages yet"}</span>
                         <time>{formatRelativeTime(c.last_message_at)}</time>
                       </span>
+                      {c.unread.length > 0 && <span className="unread-badge">Unread</span>}
                     </button>
                   ))
                 ) : (
-                  <Empty title="No conversations found" />
+                  <Empty title={unreadOnly ? "No matching unread conversations" : "No conversations found"} />
                 )}
               </div>
             </aside>

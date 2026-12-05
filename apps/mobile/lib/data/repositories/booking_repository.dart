@@ -100,7 +100,7 @@ class BookingRepository {
     'bookings:${db.uid}',
     () => db.watch('bookings', 'renter_id', db.uid).asyncMap((_) => bookings()),
   );
-  Future<Booking> booking(String id) => cache.fetch(
+  Future<Booking> booking(String id, {bool force = false}) => cache.fetch(
     'booking:$id',
     () async => Booking.fromJson(
       await db.client
@@ -110,6 +110,7 @@ class BookingRepository {
           .eq('id', id)
           .single(),
     ),
+    force: force,
   );
   Stream<List<Payment>> payments() => cache.watch(
     'payments:${db.uid}',
@@ -117,17 +118,19 @@ class BookingRepository {
         .watch('payments', 'renter_id', db.uid)
         .map((rows) => rows.map(Payment.fromJson).toList()),
   );
-  Future<Payment> payment(String bookingId) => cache.fetch(
-    'payment:$bookingId',
-    () async => Payment.fromJson(
-      await db.client
-          .from('payments')
-          .select()
-          .eq('booking_id', bookingId)
-          .eq('renter_id', db.uid)
-          .single(),
-    ),
-  );
+  Future<Payment> payment(String bookingId, {bool force = false}) =>
+      cache.fetch(
+        'payment:$bookingId',
+        () async => Payment.fromJson(
+          await db.client
+              .from('payments')
+              .select()
+              .eq('booking_id', bookingId)
+              .eq('renter_id', db.uid)
+              .single(),
+        ),
+        force: force,
+      );
   Future<void> extend(Booking booking, DateTime end) async {
     final quote = RentalQuote.calculate(booking.rate, 0, booking.end, end);
     await db.client.from('booking_extensions').insert({

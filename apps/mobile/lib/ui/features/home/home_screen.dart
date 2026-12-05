@@ -48,6 +48,11 @@ class _HomeScreenState extends State<HomeScreen> {
     featured = context.read<VehicleRepository>().search(pickup, end);
   }
 
+  void syncDates() {
+    final browse = context.read<BrowseViewModel>();
+    if (browse.pickup != pickup || browse.end != end) browse.dates(pickup, end);
+  }
+
   @override
   Widget build(BuildContext context) {
     final uid = context.read<SessionViewModel>().userId;
@@ -103,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
           (a, b) => setState(() {
             pickup = a;
             end = b;
+            syncDates();
             load();
           }),
         ),
@@ -194,7 +200,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     for (final car in cars)
                       Padding(
                         padding: const EdgeInsets.only(right: 12),
-                        child: SizedBox(width: 265, child: VehicleCard(car)),
+                        child: SizedBox(
+                          width: 265,
+                          child: VehicleCard(car, beforeOpen: syncDates),
+                        ),
                       ),
                   ],
                 ),

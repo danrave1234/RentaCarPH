@@ -9,9 +9,30 @@ import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
+import '../../../data/repositories/auth_repository.dart';
 import '../../../data/repositories/booking_repository.dart';
 import '../../../data/services/local_notification_service.dart';
 import '../../view_models/renter_view_models.dart';
+
+Future<void> resumePayment(BuildContext context, String bookingId) async {
+  final repo = context.read<BookingRepository>();
+  final (booking, payment, profile) = await (
+    repo.booking(bookingId, force: true),
+    repo.payment(bookingId, force: true),
+    context.read<AuthRepository>().profile().first,
+  ).wait;
+  if (!context.mounted) return;
+  if (!booking.pendingPayment || payment.status != 'pending') {
+    notice(context, 'This payment is no longer pending.');
+    return;
+  }
+  await showCheckoutSheet(
+    context,
+    PaymentDraft.resume(booking, payment.reference),
+    payment.method,
+    profile.phone,
+  );
+}
 
 Future<void> showCheckoutSheet(
   BuildContext context,
@@ -121,12 +142,12 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
                     ),
                   ),
                   const Text(
-                    'Secure Checkout',
+                    'Simulated checkout',
                     style: TextStyle(color: Colors.white),
                   ),
                   const Divider(color: Colors.white38),
                   const Text(
-                    'Pay to RentaCarPH',
+                    'Demo payment amount',
                     style: TextStyle(color: Colors.white),
                   ),
                   Text(
@@ -147,14 +168,12 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
             gap,
             if (stage < 0) ...[
               Center(
-                child: Semantics(
-                  label: 'Payment QR code',
-                  child: CustomPaint(
-                    size: const Size.square(98),
-                    painter: _PaymentQr(widget.draft.reference),
-                  ),
+                child: CustomPaint(
+                  size: const Size.square(98),
+                  painter: _PaymentQr(widget.draft.reference),
                 ),
               ),
+              const Text('Demo QR', textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Text(
                 widget.phone.isEmpty
@@ -163,7 +182,7 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
                 textAlign: TextAlign.center,
               ),
               const Text(
-                'Complete transfer, then tap Payment Sent to confirm.',
+                'No money will be transferred',
                 textAlign: TextAlign.center,
               ),
               gap,
@@ -171,7 +190,7 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: brand),
                 onPressed: pay,
-                child: const Text('Payment Sent'),
+                child: const Text('Confirm simulated payment'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),

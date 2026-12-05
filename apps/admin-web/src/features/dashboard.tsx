@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   CalendarDays,
@@ -105,10 +106,10 @@ export default function Dashboard() {
   const [history, setHistory] = useState(false),
     d = overview.data;
   const metrics = [
-    { label: "Total Vendors", icon: Store },
-    { label: "Total Customers", icon: Users },
-    { label: "Total Vehicles", icon: CarFront },
-    { label: "Total Reservations", icon: ClipboardList },
+    { label: "Total Vendors", icon: Store, href: "/vendors" },
+    { label: "Total Customers", icon: Users, href: "/customers" },
+    { label: "Total Vehicles", icon: CarFront, href: "/vehicles" },
+    { label: "Total Reservations", icon: ClipboardList, href: "/reservations" },
   ].map((m, i) => ({ ...m, value: d?.counts[i]?.toLocaleString() ?? "—" }));
   return (
     <>
@@ -131,7 +132,8 @@ export default function Dashboard() {
         items={[
           ...metrics,
           {
-            label: "Total Transactions",
+            label: "Paid transaction volume",
+            href: "/transactions?status=paid",
             value: d ? formatPHP(d.volume, true) : "—",
             icon: Wallet,
           },
@@ -155,7 +157,11 @@ export default function Dashboard() {
           >
             {d?.recent.map((b) => (
               <tr key={b.id}>
-                <td className="ref">{b.booking_ref}</td>
+                <td className="ref">
+                  <Link className="text-button" href={`/reservations?booking=${encodeURIComponent(b.id)}`}>
+                    {b.booking_ref}
+                  </Link>
+                </td>
                 <td>{b.renter?.full_name}</td>
                 <td>{vehicleName(b.vehicle)}</td>
                 <td>{formatDateRange(b.pickup_at, b.return_at)}</td>

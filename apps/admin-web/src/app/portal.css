@@ -190,6 +190,10 @@ form {
 .text-button:hover {
   text-decoration: underline;
 }
+.refund-notice {
+  margin: 12px 20px;
+  color: #166534;
+}
 .text-button {
   white-space: nowrap;
 }
@@ -217,6 +221,14 @@ form {
 .actions,
 .row-actions {
   gap: 8px;
+}
+.row-actions:has(.labeled-action) {
+  flex-wrap: wrap;
+}
+.row-actions .labeled-action {
+  width: auto;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 .actions {
   flex-wrap: wrap;
@@ -593,6 +605,10 @@ form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+a.metric:hover,
+button.metric:hover {
+  border-color: var(--brand);
 }
 .icon-box,
 .fleet-thumb {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CarFront, FileText, Power, Star } from "lucide-react";
+import { CarFront, Star } from "lucide-react";
 import { formatPHP, VEHICLE_CATEGORIES } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
 import {
@@ -51,6 +51,8 @@ export default function Fleet() {
     );
   const off = (v: Vehicle) =>
     ["inactive", "in_maintenance", "maintenance"].includes(v.status);
+  const availabilityAction = (v: Vehicle) =>
+    off(v) ? "Make available" : "Remove from listings";
   async function changeAvailability(v: Vehicle) {
     const update = (status: string) =>
       client()
@@ -177,21 +179,19 @@ export default function Fleet() {
                 <td>
                   <div className="row-actions">
                     <button
-                      title="Inspect OR/CR"
-                      aria-label={"Inspect OR/CR for " + v.plate_number}
+                      className="labeled-action"
+                      aria-label={"View OR/CR for " + v.plate_number}
                       onClick={() => setInspect(v)}
                     >
-                      <FileText size={16} />
+                      View OR/CR
                     </button>
                     <button
-                      title={off(v) ? "Activate" : "Deactivate"}
-                      aria-label={
-                        (off(v) ? "Activate " : "Deactivate ") + v.plate_number
-                      }
+                      className="labeled-action"
+                      aria-label={availabilityAction(v) + " · " + v.plate_number}
                       disabled={action.busy}
                       onClick={() => setToggle(v)}
                     >
-                      <Power size={16} />
+                      {availabilityAction(v)}
                     </button>
                   </div>
                 </td>
@@ -217,8 +217,10 @@ export default function Fleet() {
       )}
       {toggle && (
         <Modal
-          title={(off(toggle) ? "Activate" : "Deactivate") + " vehicle?"}
-          sub={vehicleName(toggle) + " · " + toggle.plate_number}
+          title={off(toggle)
+            ? `Make ${toggle.plate_number} available?`
+            : `Remove ${toggle.plate_number} from listings?`}
+          sub={vehicleName(toggle)}
           close={() => setToggle(null)}
           busy={action.busy}
         >
@@ -242,7 +244,7 @@ export default function Fleet() {
                 )
               }
             >
-              {off(toggle) ? "Activate" : "Deactivate"}
+              {availabilityAction(toggle)}
             </button>
             <button
               className="button secondary"

@@ -1,7 +1,8 @@
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
 
-Vehicle testVehicle(String id) => Vehicle.fromJson({
+Vehicle testVehicle(String id, {bool featured = false}) => Vehicle.fromJson({
   'id': id,
+  'is_featured': featured,
   'vendor_id': 'vendor',
   'brand': 'Toyota',
   'model': 'Vios $id',

@@ -142,9 +142,13 @@ class BrowseScreen extends StatelessWidget {
                       ),
                       gap,
                       if (cars.isEmpty)
-                        const FeedbackState(
+                        FeedbackState(
                           'No vehicles match. Try different dates or filters.',
                           icon: Icons.search_off,
+                          retry: vm.filters == anyFilters
+                              ? null
+                              : () => vm.apply(anyFilters),
+                          retryLabel: 'Clear filters',
                         ),
                       for (var start = 0; start < cars.length; start += columns)
                         Padding(

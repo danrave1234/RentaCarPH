@@ -138,13 +138,14 @@ class PickupMap extends StatelessWidget {
 }
 
 class MapLinkageScreen extends StatefulWidget {
-  const MapLinkageScreen({super.key});
+  final GoogleMapsService? geocoder;
+  const MapLinkageScreen({super.key, this.geocoder});
   @override
   State<MapLinkageScreen> createState() => _MapLinkageScreenState();
 }
 
 class _MapLinkageScreenState extends State<MapLinkageScreen> {
-  final geocoder = GoogleMapsService();
+  late final geocoder = widget.geocoder ?? GoogleMapsService();
   GoogleMapController? controller;
   CameraUpdate? pendingCamera;
   String query = '';
@@ -170,10 +171,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
 
   void select(Vehicle v) {
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() {
-      selectedId = v.id;
-      place = null;
-    });
+    setState(() => selectedId = v.id);
     move(LatLng(v.lat, v.lng), 15);
   }
 
@@ -226,7 +224,10 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
                     .contains(query.trim().toLowerCase()),
               )
               .toList();
-          final selected = matches.where((v) => v.id == selectedId).firstOrNull;
+          final displayed = place == null ? matches : cars;
+          final selected = displayed
+              .where((v) => v.id == selectedId)
+              .firstOrNull;
           return Column(
             children: [
               Padding(
@@ -253,7 +254,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _fleetChips(snapshot, matches, repo),
+                    _fleetChips(snapshot, displayed, repo),
                   ],
                 ),
               ),
@@ -262,7 +263,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
                   children: [
                     Positioned.fill(
                       child: PickupMap(
-                        place == null ? matches : cars,
+                        displayed,
                         selected: selected,
                         place: place,
                         onSelect: select,

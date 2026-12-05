@@ -8,6 +8,7 @@ import {
   formatStatusLabel,
 } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
+import { useQueryParam } from "@/lib/use-query-param";
 import {
   loadPayments,
   matches,
@@ -42,8 +43,9 @@ export default function Transactions() {
     action = useAction();
   const [query, setQuery] = useState(""),
     [method, setMethod] = useState(""),
-    [status, setStatus] = useState(""),
+    [refundNotice, setRefundNotice] = useState(""),
     [target, setTarget] = useState<Payment | null>(null);
+  const [status, setStatus] = useQueryParam("status");
   const rows = data.filter(
     (p) =>
       (!method || p.method === method) &&
@@ -162,6 +164,7 @@ export default function Transactions() {
           />
         </div>
         <Notice error={source.error} retry={source.refresh} />
+        {refundNotice && <p className="refund-notice" role="status">{refundNotice}</p>}
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
@@ -200,7 +203,10 @@ export default function Transactions() {
                   {p.status === "paid" ? (
                     <button
                       className="text-button"
-                      onClick={() => setTarget(p)}
+                      onClick={() => {
+                        setRefundNotice("");
+                        setTarget(p);
+                      }}
                     >
                       Simulate Refund
                     </button>
@@ -223,9 +229,10 @@ export default function Transactions() {
           <Details
             items={[
               ["Customer", target.renter?.full_name],
-              ["Amount to refund", formatPHP(target.amount, true)],
+              ["Simulated refund amount", formatPHP(target.amount, true)],
             ]}
           />
+          <p>This changes the ledger entry from Paid to Refunded. No money moves.</p>
           <Notice error={action.error} />
           <div className="actions">
             <button
@@ -240,13 +247,14 @@ export default function Transactions() {
                     if (r.error) throw r.error;
                   },
                   () => {
+                    setRefundNotice(`Simulated refund recorded. ${target.payment_ref} is now Refunded.`);
                     setTarget(null);
                     source.refresh();
                   },
                 )
               }
             >
-              Simulate Refund
+              Record simulated refund
             </button>
             <button
               className="button secondary"

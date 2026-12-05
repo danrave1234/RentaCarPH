@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BadgeCheck, ChevronRight, Eye, Search } from "lucide-react";
 import {
@@ -10,35 +11,42 @@ import {
   formatStatusLabel,
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
-import { type Booking, getBookings, getExtensions, vehicleName } from "@/lib/queries";
+import { type Booking, getBookings, updateBookingStatus, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton, FeedSkeleton } from "./ui";
+import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton } from "./ui";
 
 const statuses = ["confirmed", "pending", "ongoing", "completed", "cancelled"];
 
+function useBookingStatusUpdate() {
+  const { refresh } = useLive();
+  return async (...args: Parameters<typeof updateBookingStatus>) => {
+    await updateBookingStatus(...args);
+    refresh("bookings", "vehicles", "notifications", "payments");
+  };
+}
+
 export function ReservationDetail({
   booking: b,
+  focusExtensions = false,
   onClose,
 }: {
   booking: Booking;
+  focusExtensions?: boolean;
   onClose: () => void;
 }) {
-  const extensions = useRows(getExtensions, b.id, "booking_extensions");
+  const extensionHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusExtensions) extensionHeading.current?.focus();
+  }, [focusExtensions]);
   const { refresh } = useLive();
+  const updateStatus = useBookingStatusUpdate();
   const { busy, error, run } = useAction();
   const [cancel, setCancel] = useState(false);
   const [reason, setReason] = useState("");
   function change(status: string, dispatch?: boolean) {
     void run(async () => {
-      const { error } = await supabase.rpc("vendor_update_booking_status", {
-        p_booking_id: b.id,
-        p_status: status,
-        p_driver_dispatched: dispatch,
-        p_reason: status === "cancelled" ? reason.trim() : undefined,
-      });
-      if (error) throw error;
-      refresh("bookings", "vehicles", "notifications", "payments");
+      await updateStatus(b.id, status, dispatch, status === "cancelled" ? reason.trim() : undefined);
       onClose();
     });
   }
@@ -116,43 +124,42 @@ export function ReservationDetail({
           <strong>{formatPHP(b.total_amount, true)}</strong>
         </div>
       </section>
-      <DataView resource={extensions} skeleton={<FeedSkeleton rows={2} />}>
-        {(rows) =>
-          rows.length > 0 && (
-            <section className="extensions">
-              <h3>Rental extension requests</h3>
-              {rows.map((row) => (
-                <div key={row.id} className="extension">
-                  <div>
-                    <strong>Return {formatDateTimeShort(row.requested_return_at)}</strong>
-                    <small>
-                      {row.extra_days} extra days · {formatPHP(row.additional_amount, true)}
-                    </small>
-                  </div>
-                  <div className="actions">
-                    <button className="btn" disabled={busy} onClick={() => review(row.id, false)}>
-                      Decline
-                    </button>
-                    <button
-                      className="btn primary"
-                      disabled={busy}
-                      onClick={() => review(row.id, true)}
-                    >
-                      Approve
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )
-        }
-      </DataView>
+      {b.pending_extensions.length > 0 && (
+        <section className="extensions">
+          <h3 tabIndex={-1} ref={extensionHeading}>Rental extension requests</h3>
+          {b.pending_extensions.map((row) => (
+            <div key={row.id} className="extension">
+              <div>
+                <strong>Proposed return {formatDateTimeShort(row.requested_return_at)}</strong>
+                <small>
+                  {row.extra_days} extra days · Extension fee {formatPHP(row.additional_amount, true)}
+                </small>
+              </div>
+              <div className="actions">
+                <button className="btn" disabled={busy} onClick={() => review(row.id, false)}>
+                  Decline extension
+                </button>
+                <button
+                  className="btn primary"
+                  disabled={busy}
+                  onClick={() => review(row.id, true)}
+                >
+                  Approve extension
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
       {b.driver_dispatched && b.status === "confirmed" && (
         <p className="success">Driver on the way</p>
       )}
       {b.cancelled_reason && <p>Cancellation reason · {b.cancelled_reason}</p>}
       {error && <Alert>{error}</Alert>}
       <div className="actions modal-actions">
+        <Link className="btn" href={{ pathname: "/incidents", query: { vehicle: b.vehicle_id, booking: b.id } }}>
+          Report incident
+        </Link>
         {["pending", "confirmed"].includes(b.status) && !cancel && (
           <button className="btn danger" onClick={() => setCancel(true)} disabled={busy}>
             Cancel Booking
@@ -202,14 +209,31 @@ export function ReservationDetail({
 export function BookingTable({
   bookings,
   compact = false,
+  linkedBooking,
+  onCloseLinkedBooking,
 }: {
   bookings: Booking[];
   compact?: boolean;
+  linkedBooking?: Booking;
+  onCloseLinkedBooking?: () => void;
 }) {
-  const [selected, setSelected] = useState<Booking | null>(null);
-  const current = bookings.find((b) => b.id === selected?.id) || selected;
+  const [selected, setSelected] = useState<{ id: string; extensions?: boolean } | null>(null);
+  const current = linkedBooking ?? bookings.find((b) => b.id === selected?.id);
+  const updateStatus = useBookingStatusUpdate();
+  const { busy, error, run } = useAction();
+  const [notice, setNotice] = useState("");
+  function handover(b: Booking) {
+    void run(async () => {
+      setNotice("");
+      const pickup = b.status === "confirmed";
+      await updateStatus(b.id, pickup ? "ongoing" : "completed");
+      setNotice(b.booking_ref + (pickup ? " marked as picked up." : " marked as returned."));
+    });
+  }
   return (
     <>
+      {notice && <p className="success" role="status">{notice}</p>}
+      {error && <Alert>{error}</Alert>}
       {bookings.length === 0 ? (
         <Empty title="No reservations found" />
       ) : (
@@ -262,23 +286,37 @@ export function BookingTable({
                   </td>
                   {!compact && <td data-label="Total Amount">{formatPHP(b.total_amount, true)}</td>}
                   <td data-label="Status">
-                    <Status value={b.status} />
+                    <div className="actions">
+                      <Status value={b.status} />
+                      {b.pending_extensions.length > 0 && (
+                        <button className="btn" onClick={() => setSelected({ id: b.id, extensions: true })}>
+                          Review extension
+                        </button>
+                      )}
+                    </div>
                   </td>
                   <td data-label="">
-                    <button
-                      className={compact ? "icon-btn" : "text-btn nowrap"}
-                      aria-label={"View details for " + b.booking_ref}
-                      onClick={() => setSelected(b)}
-                    >
-                      {compact ? (
-                        <Eye size={16} />
-                      ) : (
-                        <>
-                          View Details
-                          <ChevronRight size={14} />
-                        </>
+                    <div className="actions">
+                      {!compact && (b.status === "confirmed" || b.status === "ongoing") && (
+                        <button className="btn" disabled={busy} onClick={() => handover(b)}>
+                          {b.status === "confirmed" ? "Mark picked up" : "Mark returned"}
+                        </button>
                       )}
-                    </button>
+                      <button
+                        className={compact ? "icon-btn" : "text-btn nowrap"}
+                        aria-label={"View details for " + b.booking_ref}
+                        onClick={() => setSelected({ id: b.id })}
+                      >
+                        {compact ? (
+                          <Eye size={16} />
+                        ) : (
+                          <>
+                            View Details
+                            <ChevronRight size={14} />
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -286,7 +324,14 @@ export function BookingTable({
           </table>
         </div>
       )}
-      {current && <ReservationDetail booking={current} onClose={() => setSelected(null)} />}
+      {current && (
+        <ReservationDetail key={current.id} booking={current} focusExtensions={!linkedBooking && selected?.extensions}
+          onClose={() => {
+            setSelected(null);
+            if (linkedBooking) onCloseLinkedBooking?.();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -303,6 +348,7 @@ function ReservationList() {
   const { vendor } = useAccount();
   const bookings = useRows(getBookings, vendor.id, "bookings");
   const params = useSearchParams();
+  const bookingId = params.get("booking");
   const requested = params.get("status") ?? "";
   const status = statuses.includes(requested) ? requested : "all";
   function setStatus(value: string) {
@@ -356,6 +402,12 @@ function ReservationList() {
                 </select>
               </div>
               <BookingTable
+                linkedBooking={rows.find((b) => b.id === bookingId)}
+                onCloseLinkedBooking={() => {
+                  const url = new URL(window.location.href);
+                  url.searchParams.delete("booking");
+                  window.history.replaceState(null, "", url);
+                }}
                 bookings={rows.filter(
                   (b) =>
                     (status === "all" || b.status === status) &&

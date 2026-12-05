@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/core/widgets/common.dart';
 import 'package:rentacarph_mobile/core/widgets/curved_crimson_header.dart';
 import 'package:rentacarph_mobile/core/widgets/header_actions.dart';
 import 'package:rentacarph_mobile/core/widgets/vehicle_card.dart';
@@ -78,13 +79,18 @@ class _Session extends Fake with ChangeNotifier implements SessionViewModel {
 }
 
 class _Auth extends Fake implements AuthRepository {
+  _Auth({this.status = 'verified', this.docs = const []});
+  final String status;
+  final List<VerificationDocument> docs;
+  @override
+  Stream<List<VerificationDocument>> documents() => Stream.value(docs);
   @override
   Stream<Profile> profile() => Stream.value(
     Profile.fromJson({
       'id': 'renter',
       'full_name': 'Alex Cruz',
       'email': 'alex@example.com',
-      'kyc_status': 'approved',
+      'kyc_status': status,
     }),
   );
 }
@@ -104,17 +110,20 @@ class _Vehicles extends VehicleRepository {
     String? category,
     String text = '',
     SearchFilters filters = anyFilters,
-  }) async => [for (var i = 0; i < 3; i++) testVehicle('$i')];
+  }) async => [
+    if (filters == anyFilters)
+      for (var i = 0; i < 3; i++) testVehicle('$i', featured: i == 0),
+  ];
 }
 
 class _Bookings extends Fake implements BookingRepository {
   @override
   final cache = QueryCache();
   @override
-  Future<Booking> booking(String id) async =>
+  Future<Booking> booking(String id, {bool force = false}) async =>
       (await watchBookings().first).singleWhere((b) => b.id == id);
   @override
-  Future<Payment> payment(String id) async =>
+  Future<Payment> payment(String id, {bool force = false}) async =>
       (await payments().first).singleWhere((p) => p.bookingId == id);
   @override
   Stream<List<Booking>> watchBookings() => Stream.value(
@@ -123,7 +132,7 @@ class _Bookings extends Fake implements BookingRepository {
       (i) => Booking.fromJson({
         'id': '$i',
         'booking_ref': 'B$i',
-        'status': 'confirmed',
+        'status': i == 1 ? 'pending_payment' : 'confirmed',
         'pickup_at': '2026-12-01',
         'return_at': '2026-12-02',
         'pickup_address': 'Cebu',
@@ -143,7 +152,7 @@ class _Bookings extends Fake implements BookingRepository {
         'booking_id': '$i',
         'payment_ref': 'P$i',
         'method': 'gcash',
-        'status': 'paid',
+        'status': i == 1 || i == 2 ? 'pending' : 'paid',
         'amount': 1000,
         'created_at': '2026-12-01',
       }),
@@ -163,7 +172,7 @@ void main() {
     await chat.events.close();
   });
 
-  Future<GoRouter> pumpTabs(WidgetTester tester) async {
+  Future<GoRouter> pumpTabs(WidgetTester tester, {_Auth? auth}) async {
     final session = _Session(),
         cache = QueryCache(),
         vehicles = _Vehicles(cache);
@@ -181,7 +190,7 @@ void main() {
           Provider<VehicleRepository>.value(value: vehicles),
           ChangeNotifierProvider(create: (_) => AccountViewModel()),
           ChangeNotifierProvider(create: (_) => BrowseViewModel(vehicles)),
-          Provider<AuthRepository>.value(value: _Auth()),
+          Provider<AuthRepository>.value(value: auth ?? _Auth()),
           Provider<BookingRepository>.value(value: _Bookings()),
           Provider<ChatNotificationRepository>.value(value: chat),
           Provider<AppUpdateService>.value(value: updates),
@@ -361,6 +370,140 @@ void main() {
       expect(router.state.uri.path, '/payments');
       expect(tester.widget<NavigationRail>(rail).selectedIndex, 3);
     }
+  });
+
+  for (final tapButton in [true, false]) {
+    testWidgets(
+      'Home dates reach Checkout through the featured ${tapButton ? "button" : "card"}',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(600, 1600));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final router = await pumpTabs(tester);
+        final homeDates = tester.widget<RentalDates>(find.byType(RentalDates));
+        final pickup = homeDates.pickup.add(
+          const Duration(days: 4, minutes: 37),
+        );
+        final end = pickup.add(const Duration(days: 3, hours: 5));
+        homeDates.changed(pickup, end);
+        await tester.pumpAndSettle();
+        final target = find.text(tapButton ? 'View car' : 'Toyota Vios 0');
+        final browse = tester.element(target).read<BrowseViewModel>();
+        expect((browse.pickup, browse.end), (pickup, end));
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/vehicles/0');
+        await tester.tap(find.text('Continue to Booking Details'));
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/checkout/0');
+        final dates = tester.widget<RentalDates>(find.byType(RentalDates));
+        expect((dates.pickup, dates.end), (pickup, end));
+        expect(find.text('Continue to payment'), findsOneWidget);
+      },
+    );
+  }
+
+  for (final (idStatus, label) in [
+    (null, 'Verify identity to book'),
+    ('rejected', 'Verify identity to book'),
+    ('pending', 'View verification status'),
+  ]) {
+    testWidgets(
+      'Checkout opens KYC and retains dates for ID status $idStatus',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(600, 1800);
+        addTearDown(tester.view.reset);
+        VerificationDocument doc(String type, String status) =>
+            VerificationDocument.fromJson({
+              'file_name': '$type.jpg',
+              'file_path': type,
+              'doc_type': type,
+              'status': status,
+            });
+        final router = await pumpTabs(
+          tester,
+          auth: _Auth(
+            status: 'pending',
+            docs: [
+              doc('drivers_license', 'pending'),
+              if (idStatus != null) doc('valid_id', idStatus),
+            ],
+          ),
+        );
+        unawaited(router.push<void>('/checkout/0'));
+        await tester.pumpAndSettle();
+        final before = tester.widget<RentalDates>(find.byType(RentalDates));
+        final end = before.end.add(const Duration(hours: 6));
+        before.changed(before.pickup, end);
+        await tester.pumpAndSettle();
+        expect(find.text('Continue to payment'), findsNothing);
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/profile/kyc');
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(router.state.uri.path, '/checkout/0');
+        final after = tester.widget<RentalDates>(find.byType(RentalDates));
+        expect((after.pickup, after.end), (before.pickup, end));
+      },
+    );
+  }
+
+  testWidgets('empty Browse clears only the advanced filters', (tester) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    final browse = tester
+        .element(find.byType(RentalDates))
+        .read<BrowseViewModel>();
+    final pickup = browse.pickup.add(const Duration(days: 5));
+    final end = pickup.add(const Duration(days: 2));
+    browse.dates(pickup, end);
+    browse.select('Sedan');
+    await tester.enterText(find.byType(TextFormField), 'Toyota');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    browse.apply((
+      min: null,
+      max: 500,
+      seats: null,
+      transmission: null,
+      fuel: null,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('0 Vehicles Found'), findsOneWidget);
+    final clear = find.text('Clear filters');
+    await tester.ensureVisible(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect((browse.pickup, browse.end), (pickup, end));
+    expect(
+      (browse.text, browse.category, browse.filters),
+      ('Toyota', 'Sedan', anyFilters),
+    );
+    expect(find.text('3 Vehicles Found'), findsOneWidget);
+    expect(clear, findsNothing);
+  });
+
+  testWidgets('pending payments resume only for an eligible booking', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester);
+    router.go('/payments');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('P1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment pending'), findsOneWidget);
+    await tester.tap(find.text('Resume payment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirm simulated payment'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('P2'));
+    await tester.tap(find.text('P2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Digital receipt'), findsOneWidget);
+    expect(find.text('Resume payment'), findsNothing);
   });
 
   testWidgets('Browse offers the expanded vehicle categories', (tester) async {

@@ -9,6 +9,7 @@ import 'package:rentacarph_mobile/core/cache/query_cache.dart';
 import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
 import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
+import 'package:rentacarph_mobile/data/services/google_maps_service.dart';
 import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
 import 'package:rentacarph_mobile/ui/features/browse/vehicle_detail_screen.dart';
 import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
@@ -29,9 +30,22 @@ class _TestMaps extends GoogleMapsFlutterPlatform {
 
 class _Controller extends Fake implements GoogleMapController {}
 
+class _Geocoder extends Fake implements GoogleMapsService {
+  @override
+  Future<LatLng?> locate(String query) async {
+    expect(query, 'Ayala Center');
+    return const LatLng(10.32, 123.9);
+  }
+}
+
 class _VehicleDetails extends Fake implements VehicleRepository {
   @override
   final cache = QueryCache();
+  @override
+  Stream<List<Vehicle>> watchFleet() => cache.watch(
+    'fleet:live',
+    () => Stream.value([testVehicle('one'), testVehicle('two')]),
+  );
   @override
   Future<Vehicle> detail(String id) async => testVehicle(id);
   @override
@@ -56,6 +70,43 @@ void main() {
     GoogleMapsFlutterPlatform.instance = _TestMaps();
     addTearDown(() => GoogleMapsFlutterPlatform.instance = original);
   });
+
+  testWidgets(
+    'vehicle pin selection preserves the searched address and directions',
+    (tester) async {
+      final repo = _VehicleDetails();
+      addTearDown(repo.cache.clear);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<VehicleRepository>.value(value: repo),
+            ...headerActionProviders(),
+          ],
+          child: MaterialApp(home: MapLinkageScreen(geocoder: _Geocoder())),
+        ),
+      );
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'Ayala Center');
+      await tester.pump();
+      await tester.tap(find.byTooltip('Find location'));
+      await tester.pump();
+      await tester.pump();
+      Set<Marker> markers() =>
+          tester.widget<GoogleMap>(find.byType(GoogleMap)).markers;
+      markers().singleWhere((m) => m.markerId.value == 'two').onTap!();
+      await tester.pump();
+      expect(
+        markers().map((m) => m.markerId.value),
+        unorderedEquals(['one', 'two', 'address-search']),
+      );
+      expect(
+        tester.widget<PickupMap>(find.byType(PickupMap)).selected?.id,
+        'two',
+      );
+      expect(find.text('Ayala Center'), findsOneWidget);
+      expect(find.text('Get Directions'), findsOneWidget);
+    },
+  );
 
   testWidgets('retry reloads both fleet caches and keeps the created map', (
     tester,

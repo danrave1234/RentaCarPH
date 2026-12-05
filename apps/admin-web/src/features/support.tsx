@@ -52,12 +52,16 @@ const alertRoutes = [
   [/vehicle|fleet/i, "/vehicles"],
 ] as const;
 
-function alertDestination(alert: Tables<"notifications">) {
+function alertDestination(alert: Tables<"notifications"> & { related_id?: string | null }) {
+  const bookingId = alert.related_id || alert.booking_id;
+  const reservation = bookingId
+    ? `/reservations?booking=${encodeURIComponent(bookingId)}`
+    : "/reservations";
   for (const text of [alert.category, alert.title]) {
     const match = alertRoutes.find(([pattern]) => pattern.test(text));
-    if (match) return match[1];
+    if (match) return match[1] === "/reservations" ? reservation : match[1];
   }
-  return alert.booking_id ? "/reservations" : "/dashboard";
+  return alert.booking_id ? reservation : "/dashboard";
 }
 
 export function Notifications() {
@@ -179,10 +183,18 @@ const loadConversations = () =>
 type Conversation = Awaited<ReturnType<typeof loadConversations>>[number];
 function Thread({
   conversation: c,
+  body,
+  setBody,
+  sending,
+  sendError,
   onReply,
 }: {
   conversation: Conversation;
-  onReply: () => void;
+  body: string;
+  setBody: (body: string) => void;
+  sending: boolean;
+  sendError: string;
+  onReply: (refreshThread: () => void) => void;
 }) {
   const { profile } = useAdmin();
   const load = useCallback(
@@ -197,9 +209,7 @@ function Thread({
       ),
     [c.id],
   );
-  const source = useResource(load, "messages:" + c.id),
-    action = useAction(),
-    [body, setBody] = useState("");
+  const source = useResource(load, "messages:" + c.id);
   useLive("messages", source.refresh, "conversation_id=eq." + c.id);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -250,42 +260,21 @@ function Thread({
         className="reply"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!body.trim()) return;
-          void action.run(
-            async () => {
-              checked(
-                await client()
-                  .from("messages")
-                  .insert({
-                    conversation_id: c.id,
-                    sender_id: profile.id,
-                    body: body.trim(),
-                  })
-                  .select("id")
-                  .single(),
-              );
-            },
-            () => {
-              setBody("");
-              source.refresh();
-              onReply();
-            },
-          );
+          if (body.trim() && !sending) onReply(source.refresh);
         }}
       >
-        <Notice error={action.error} />
+        <Notice error={sendError} />
         <label htmlFor="support-reply">Reply as support</label>
         <div>
           <input
             id="support-reply"
-            disabled={action.busy}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             placeholder="Write a reply…"
           />
           <button
             className="button primary"
-            disabled={action.busy || !body.trim()}
+            disabled={sending || !body.trim()}
           >
             <Send size={15} />
             Send
@@ -296,10 +285,14 @@ function Thread({
   );
 }
 export function Messages() {
+  const { profile } = useAdmin();
+  const send = useAction();
   const source = useResource(loadConversations);
   useLive("conversations", source.refresh);
   const [query, setQuery] = useState(""),
-    [id, setId] = useState("");
+    [id, setId] = useState(""),
+    [drafts, setDrafts] = useState<Record<string, string>>({}),
+    [lastSendId, setLastSendId] = useState("");
   const rows = (source.data ?? []).filter((c) =>
     matches(
       query,
@@ -310,6 +303,28 @@ export function Messages() {
     ),
   );
   const c = rows.find((row) => row.id === id) ?? rows[0];
+  function sendReply(conversationId: string, refreshThread: () => void) {
+    const body = drafts[conversationId];
+    setLastSendId(conversationId);
+    void send.run(async () => {
+      checked(
+        await client()
+          .from("messages")
+          .insert({ conversation_id: conversationId, sender_id: profile.id, body: body.trim() })
+          .select("id")
+          .single(),
+      );
+    }, () => {
+      setDrafts((current) => {
+        if (current[conversationId] !== body) return current;
+        const updated = { ...current };
+        delete updated[conversationId];
+        return updated;
+      });
+      refreshThread();
+      source.refresh();
+    });
+  }
   return (
     <>
       <Hero
@@ -351,7 +366,15 @@ export function Messages() {
               {!rows.length && <Empty text="No conversations found." />}
             </aside>
             {c ? (
-              <Thread key={c.id} conversation={c} onReply={source.refresh} />
+              <Thread
+                key={c.id}
+                conversation={c}
+                body={drafts[c.id] ?? ""}
+                setBody={(body) => setDrafts((current) => ({ ...current, [c.id]: body }))}
+                sending={send.busy}
+                sendError={lastSendId === c.id ? send.error : ""}
+                onReply={(refreshThread) => sendReply(c.id, refreshThread)}
+              />
             ) : (
               <Empty text="Select a conversation to view messages." />
             )}

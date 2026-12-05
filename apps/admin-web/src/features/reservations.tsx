@@ -7,6 +7,7 @@ import {
   formatPHP,
 } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
+import { useQueryParam } from "@/lib/use-query-param";
 import {
   checked,
   loadBookings,
@@ -141,8 +142,9 @@ export default function Reservations() {
   const source = useResource(loadBookings),
     data = source.data ?? [];
   const [query, setQuery] = useState(""),
-    [status, setStatus] = useState(""),
-    [target, setTarget] = useState<Booking | null>(null);
+    [status, setStatus] = useState("");
+  const [bookingId, setBookingId] = useQueryParam("booking");
+  const target = data.find((b) => b.id === bookingId);
   const rows = data.filter(
     (b) =>
       (!status || b.status === status) &&
@@ -175,6 +177,7 @@ export default function Reservations() {
           items={[...new Set([...states, ...data.map((b) => b.status)])]}
         />
         <Notice error={source.error} retry={source.refresh} />
+        {source.data && bookingId && !target && <Notice error="Reservation unavailable." />}
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
@@ -203,7 +206,7 @@ export default function Reservations() {
                   <Pill value={b.status} />
                 </td>
                 <td>
-                  <button className="text-button" onClick={() => setTarget(b)}>
+                  <button className="text-button" onClick={() => setBookingId(b.id)}>
                     View details
                   </button>
                 </td>
@@ -214,10 +217,11 @@ export default function Reservations() {
       </Section>
       {target && (
         <BookingDetail
+          key={target.id}
           booking={target}
-          close={() => setTarget(null)}
+          close={() => setBookingId("")}
           done={() => {
-            setTarget(null);
+            setBookingId("");
             source.refresh();
           }}
         />

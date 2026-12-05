@@ -106,6 +106,11 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                     ),
                   ),
                   gap,
+                  FilledButton(
+                    onPressed: () => context.push('/checkout/${v.id}'),
+                    child: const Text('Continue to Booking Details'),
+                  ),
+                  gap,
                   Panel(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,11 +179,6 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                       ),
                       retry: () => setState(load),
                     ),
-                  ),
-                  gap,
-                  FilledButton(
-                    onPressed: () => context.push('/checkout/${v.id}'),
-                    child: const Text('Continue to Booking Details'),
                   ),
                 ],
               ),

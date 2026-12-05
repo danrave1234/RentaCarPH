@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useQueryParam } from "@/lib/use-query-param";
 import {
   CarFront,
   ChartNoAxesCombined,
@@ -174,13 +176,20 @@ function ReportDetail({
         <>
           <h3>Administrator notes</h3>
           <p className="preserve">{r.admin_notes ?? "No notes recorded."}</p>
-          <button
-            className="button secondary"
-            onClick={() => exportRows(r.report_ref, csvHeads, [csvRow(r)])}
-          >
-            <Download size={16} />
-            Download report
-          </button>
+          <div className="actions">
+            <button
+              className="button secondary"
+              onClick={() => exportRows(r.report_ref, csvHeads, [csvRow(r)])}
+            >
+              <Download size={16} />
+              Download report
+            </button>
+            {incidentTypes.includes(r.report_type) && (
+              <Link className="button primary" href={`/incidents?incident=${encodeURIComponent(r.id)}`}>
+                Manage incident
+              </Link>
+            )}
+          </div>
         </>
       )}
     </Modal>
@@ -193,8 +202,9 @@ export function Incidents() {
     );
   const [query, setQuery] = useState(""),
     [type, setType] = useState(""),
-    [status, setStatus] = useState(""),
-    [target, setTarget] = useState<Incident | null>(null);
+    [status, setStatus] = useState("");
+  const [incidentId, setIncidentId] = useQueryParam("incident");
+  const target = data.find((r) => r.id === incidentId);
   const rows = data.filter(
     (r) =>
       (!type || r.report_type === type) &&
@@ -237,6 +247,7 @@ export function Incidents() {
           />
         </div>
         <Notice error={source.error} retry={source.refresh} />
+        {source.data && incidentId && !target && <Notice error="Incident unavailable." />}
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
@@ -266,7 +277,7 @@ export function Incidents() {
                   <Pill value={r.status} />
                 </td>
                 <td>
-                  <button className="text-button" onClick={() => setTarget(r)}>
+                  <button className="text-button" onClick={() => setIncidentId(r.id)}>
                     Review incident
                   </button>
                 </td>
@@ -277,10 +288,11 @@ export function Incidents() {
       </Section>
       {target && (
         <ReportDetail
+          key={target.id}
           report={target}
-          close={() => setTarget(null)}
+          close={() => setIncidentId("")}
           save={() => {
-            setTarget(null);
+            setIncidentId("");
             source.refresh();
           }}
         />

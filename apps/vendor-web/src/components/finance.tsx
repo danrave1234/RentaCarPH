@@ -10,6 +10,7 @@ import {
   Download,
   Printer,
   Receipt,
+  Search,
   Wallet,
 } from "lucide-react";
 import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@rentacarph/shared";
@@ -44,7 +45,12 @@ export function Transactions() {
   const { vendor } = useAccount();
   const payments = useRows(getPayments, vendor.id, "payments");
   const [filter, setFilter] = useState("all");
-  const rows = payments.data?.filter((p) => filter === "all" || p.status === filter) ?? [];
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const rows = payments.data?.filter((p) =>
+    (filter === "all" || p.status === filter) &&
+    [p.payment_ref, p.booking?.booking_ref].some((ref) => ref?.toLowerCase().includes(term))
+  ) ?? [];
   function exportLedger() {
     downloadCsv(
       "vendor-transactions.csv",
@@ -79,17 +85,24 @@ export function Transactions() {
             <Receipt />
             Transactions
           </h2>
-          <select
-            aria-label="Payment status"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            {["all", "paid", "pending", "refunded"].map((v) => (
-              <option value={v} key={v}>
-                {v === "all" ? "All statuses" : formatStatusLabel(v)}
-              </option>
-            ))}
-          </select>
+          <div className="actions">
+            <label className="search">
+              <Search size={18} />
+              <input type="search" aria-label="Search payment or booking ref" placeholder="Search payment or booking ref"
+                value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            <select
+              aria-label="Payment status"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            >
+              {["all", "paid", "pending", "refunded"].map((v) => (
+                <option value={v} key={v}>
+                  {v === "all" ? "All statuses" : formatStatusLabel(v)}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <DataView resource={payments} skeleton={<TableSkeleton cols={ledgerColumns.length} />}>
           {() =>

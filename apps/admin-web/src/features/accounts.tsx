@@ -7,7 +7,6 @@ import {
   Check,
   CirclePause,
   Clock3,
-  Eye,
   Pencil,
   Plus,
   ShieldCheck,
@@ -375,6 +374,7 @@ export function Vendors() {
     data = source.data ?? [];
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState(""),
+    [permitFilter, setPermitFilter] = useState(""),
     [sort, setSort] = useState("new");
   const [dialog, setDialog] = useState<
     | { mode: "review" | "edit" | "deactivate"; row: Vendor }
@@ -387,7 +387,8 @@ export function Vendors() {
       close();
       source.refresh();
     };
-  const rows = data.filter(
+  const pendingPermits = data.filter((v) => v.verification_status === "pending");
+  const rows = (permitFilter === "pending" ? pendingPermits : data).filter(
     (v) =>
       (!status || v.account_status === status) &&
       matches(query, v.business_name, v.business_email, v.owner?.email),
@@ -452,12 +453,18 @@ export function Vendors() {
             ]}
           />
         </div>
+        <Tabs
+          all="All vendors"
+          items={[["pending", `Pending permits (${source.data ? pendingPermits.length : "…"})`]]}
+          value={permitFilter}
+          change={setPermitFilter}
+        />
         <Notice error={source.error} retry={source.refresh} />
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
             rows={rows}
-            filterKey={[query, status, sort].join("|")}
+            filterKey={[query, status, permitFilter, sort].join("|")}
             heads={[
               "#",
               "Vendor Name",
@@ -485,11 +492,11 @@ export function Vendors() {
                 <td>
                   <div className="row-actions">
                     <button
-                      aria-label={"Review documents for " + v.business_name}
-                      title="Review documents"
+                      className="labeled-action"
+                      aria-label={"Review permit for " + v.business_name}
                       onClick={() => setDialog({ mode: "review", row: v })}
                     >
-                      <Eye size={16} />
+                      Review permit
                     </button>
                     <button
                       aria-label={"Edit " + v.business_name}
@@ -596,6 +603,7 @@ export function Customers() {
           label,
           value: source.data ? counts[i] : "—",
           icon: [Users, UserCheck, Clock3, ShieldCheck][i],
+          onClick: label === "Pending KYC" ? () => setStatus("pending") : undefined,
         }))}
       />
       <Section title="Renter directory">

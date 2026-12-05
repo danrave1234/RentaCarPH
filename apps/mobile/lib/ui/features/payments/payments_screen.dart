@@ -11,15 +11,21 @@ import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/payment_model.dart';
 import '../../../data/repositories/booking_repository.dart';
+import '../booking/simulated_gcash_sheet.dart';
 
 class PaymentsScreen extends StatelessWidget {
   const PaymentsScreen({super.key});
   Future<void> receipt(BuildContext context, Payment p) async {
-    final b = await context.read<BookingRepository>().booking(p.bookingId);
+    final b = await context.read<BookingRepository>().booking(
+      p.bookingId,
+      force: p.status == 'pending',
+    );
+    final canResume = p.status == 'pending' && b.pendingPayment;
     if (!context.mounted) return;
-    await showModalBottomSheet<void>(
+    final resume = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
+      isScrollControlled: canResume,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         top: false,
@@ -28,7 +34,7 @@ class PaymentsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SectionTitle('Digital receipt'),
+              SectionTitle(canResume ? 'Payment pending' : 'Digital receipt'),
               Text(p.reference),
               gap,
               Panel(
@@ -49,6 +55,11 @@ class PaymentsScreen extends StatelessWidget {
               Text('Issued · ${dateLabel(p.created)}'),
               if (p.paid != null) Text('Paid · ${dateLabel(p.paid!)}'),
               gap,
+              if (canResume)
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheet, true),
+                  child: const Text('Resume payment'),
+                ),
               OutlinedButton(
                 onPressed: () => Navigator.pop(sheet),
                 child: const Text('Close'),
@@ -58,6 +69,7 @@ class PaymentsScreen extends StatelessWidget {
         ),
       ),
     );
+    if (resume == true && context.mounted) await resumePayment(context, b.id);
   }
 
   @override

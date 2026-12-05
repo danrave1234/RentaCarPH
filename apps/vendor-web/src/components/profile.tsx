@@ -80,9 +80,12 @@ export function Profile() {
   const { vendor, profile, user } = useAccount();
   const { reload } = useSession();
   const logoInput = useRef<HTMLInputElement>(null);
+  const permitInput = useRef<HTMLInputElement>(null);
   const [logo, setLogo] = useState<File | null>(null);
   const logoUpload = useAction();
   const docs = useRows(getDocuments, vendor.id, "verification_documents");
+  const latestPermit = docs.data?.find((d) => d.doc_type === "business_permit");
+  const replacing = latestPermit?.status === "rejected";
   const { refresh } = useLive();
   const { error, busy, run } = useAction();
   const [editing, setEditing] = useState(false);
@@ -197,6 +200,7 @@ export function Profile() {
           >
             <Field label="Business permit (JPEG, PNG, or PDF)">
               <input
+                ref={permitInput}
                 type="file"
                 accept={documentAccept}
                 required
@@ -207,7 +211,7 @@ export function Profile() {
             {file && <FilePreview file={file} />}
             <button className="btn primary" disabled={busy || !file}>
               <Upload size={16} />
-              Upload permit
+              {replacing ? "Submit replacement for review" : "Upload permit"}
             </button>
           </form>
           {error && <Alert>{error}</Alert>}
@@ -232,6 +236,14 @@ export function Profile() {
                     <small>{formatDateShort(d.created_at)}</small>
                     <Status value={d.status} />
                     {d.rejection_reason && <p>{d.rejection_reason}</p>}
+                    {replacing && d.id === latestPermit.id && (
+                      <button className="btn" disabled={busy} onClick={() => {
+                        permitInput.current?.focus();
+                        permitInput.current?.click();
+                      }}>
+                        Replace permit
+                      </button>
+                    )}
                   </div>
                 ))
             }

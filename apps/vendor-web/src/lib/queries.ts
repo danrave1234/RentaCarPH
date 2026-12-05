@@ -28,9 +28,11 @@ export const getBookings = (id: string) =>
     supabase
       .from("bookings")
       .select(
-        "*, vehicle:vehicles(brand,model,category,images,plate_number), renter:profiles!bookings_renter_id_fkey(full_name,phone,email,kyc_status)",
+        "*, vehicle:vehicles(brand,model,category,images,plate_number), renter:profiles!bookings_renter_id_fkey(full_name,phone,email,kyc_status), pending_extensions:booking_extensions(id,requested_return_at,extra_days,additional_amount)",
       )
       .eq("vendor_id", id)
+      .eq("pending_extensions.status", "pending")
+      .order("created_at", { referencedTable: "pending_extensions" })
       .order("created_at", { ascending: false })
       .order("id")
       .range(a, b),
@@ -67,14 +69,17 @@ export const getNotifications = (id: string) =>
       .order("id")
       .range(a, b),
   );
-export const getConversations = (id: string) =>
+export const getConversations = (id: string, userId: string) =>
   allRows((a, b) =>
     supabase
       .from("conversations")
       .select(
-        "*, renter:profiles!conversations_renter_id_fkey(id,full_name,email,phone,address,avatar_url,kyc_status,created_at), booking:bookings(booking_ref,status,pickup_at,return_at,vehicle:vehicles(brand,model,plate_number))",
+        "*, renter:profiles!conversations_renter_id_fkey(id,full_name,email,phone,address,avatar_url,kyc_status,created_at), booking:bookings(booking_ref,status,pickup_at,return_at,vehicle:vehicles(brand,model,plate_number)), unread:messages(id)",
       )
       .eq("vendor_id", id)
+      .eq("unread.is_read", false)
+      .neq("unread.sender_id", userId)
+      .limit(1, { referencedTable: "unread" })
       .order("last_message_at", { ascending: false })
       .order("id")
       .range(a, b),
@@ -89,17 +94,15 @@ export const getMessages = (id: string) =>
       .order("id")
       .range(a, b),
   );
-export const getExtensions = (id: string) =>
-  allRows((a, b) =>
-    supabase
-      .from("booking_extensions")
-      .select("*")
-      .eq("booking_id", id)
-      .eq("status", "pending")
-      .order("created_at")
-      .order("id")
-      .range(a, b),
-  );
+export async function updateBookingStatus(id: string, status: string, dispatch?: boolean, reason?: string) {
+  const { error } = await supabase.rpc("vendor_update_booking_status", {
+    p_booking_id: id,
+    p_status: status,
+    p_driver_dispatched: dispatch,
+    p_reason: reason,
+  });
+  if (error) throw error;
+}
 export const getDocuments = (id: string) =>
   allRows((a, b) =>
     supabase

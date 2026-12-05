@@ -15,16 +15,25 @@ export function noticeGroup(category: string) {
   return category;
 }
 
-export function noticeDestination(notice: { category: string; title: string; booking_id: string | null }) {
+export function noticeDestination(notice: {
+  category: string;
+  title: string;
+  booking_id?: string | null;
+  related_id?: string | null;
+}) {
+  const bookingId = notice.booking_id || notice.related_id;
+  const reservation = bookingId ? "/reservations?booking=" + encodeURIComponent(bookingId) : "/reservations";
+  // Extension requests also arrive under the vehicle schedule category.
+  if (bookingId && /extension/i.test(notice.category + " " + notice.title)) return reservation;
   for (const text of [notice.category, notice.title]) {
     if (/verif|permit/i.test(text)) return "/profile";
     if (/incident/i.test(text)) return "/incidents";
     switch (noticeGroup(text)) {
-      case "reservations": return "/reservations";
+      case "reservations": return reservation;
       case "payments": return "/transactions";
       case "vehicle_schedule": return "/vehicles";
       case "messages": return "/messages";
     }
   }
-  return notice.booking_id ? "/reservations" : "/notifications";
+  return notice.booking_id ? reservation : "/notifications";
 }

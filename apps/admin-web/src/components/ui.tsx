@@ -90,24 +90,43 @@ export function ViewAll({
     </button>
   );
 }
-export type Metric = { label: string; value: ReactNode; icon: LucideIcon };
+export type Metric = {
+  label: string;
+  value: ReactNode;
+  icon: LucideIcon;
+  href?: string;
+  onClick?: () => void;
+};
 export function Metrics({ items, loading = false }: { items: Metric[]; loading?: boolean }) {
   return (
     <div
       className="metrics"
       style={{ "--count": items.length } as React.CSSProperties}
     >
-      {items.map(({ label, value, icon: Icon }) => (
-        <div className="metric" key={label}>
-          <span className="icon-box">
-            <Icon size={20} strokeWidth={1.7} />
-          </span>
-          <span className="metric-value">
-            {loading ? <SkeletonBar width="4.5rem" height="1.6rem" /> : value}
-          </span>
-          <span className="metric-label">{label}</span>
-        </div>
-      ))}
+      {items.map(({ label, value, icon: Icon, href, onClick }) => {
+        const content = (
+          <>
+            <span className="icon-box">
+              <Icon size={20} strokeWidth={1.7} />
+            </span>
+            <span className="metric-value">
+              {loading ? <SkeletonBar width="4.5rem" height="1.6rem" /> : value}
+            </span>
+            <span className="metric-label">{label}</span>
+          </>
+        );
+        if (href) {
+          return <Link key={label} className="metric" href={href}>{content}</Link>;
+        }
+        if (onClick) {
+          return (
+            <button key={label} className="metric" type="button" onClick={onClick}>
+              {content}
+            </button>
+          );
+        }
+        return <div key={label} className="metric">{content}</div>;
+      })}
     </div>
   );
 }
@@ -177,23 +196,28 @@ export function Tabs({
   change,
   all = "All",
 }: {
-  items: readonly string[];
+  items: readonly (string | readonly [string, string])[];
   value: string;
   change: (s: string) => void;
   all?: string;
 }) {
   return (
     <div className="tabs">
-      {["", ...items].map((s) => (
-        <button
-          className={value === s ? "selected" : ""}
-          aria-pressed={value === s}
-          key={s}
-          onClick={() => change(s)}
-        >
-          {s ? formatStatusLabel(s) : all}
-        </button>
-      ))}
+      {["", ...items].map((item) => {
+        const [s, label] = typeof item === "string"
+          ? [item, item ? formatStatusLabel(item) : all]
+          : item;
+        return (
+          <button
+            className={value === s ? "selected" : ""}
+            aria-pressed={value === s}
+            key={s}
+            onClick={() => change(s)}
+          >
+            {label}
+          </button>
+        );
+      })}
     </div>
   );
 }

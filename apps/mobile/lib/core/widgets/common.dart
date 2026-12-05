@@ -59,11 +59,13 @@ class SectionTitle extends StatelessWidget {
 class FeedbackState extends StatelessWidget {
   final String message;
   final VoidCallback? retry;
+  final String retryLabel;
   final IconData icon;
   const FeedbackState(
     this.message, {
     super.key,
     this.retry,
+    this.retryLabel = 'Try again',
     this.icon = Icons.info_outline,
   });
   @override
@@ -83,7 +85,7 @@ class FeedbackState extends StatelessWidget {
             const SizedBox(height: 8),
             Text(message, textAlign: TextAlign.center),
             if (retry != null)
-              TextButton(onPressed: retry, child: const Text('Try again')),
+              TextButton(onPressed: retry, child: Text(retryLabel)),
           ],
         ),
       ),
