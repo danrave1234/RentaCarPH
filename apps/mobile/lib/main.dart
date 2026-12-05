@@ -11,6 +11,7 @@ import 'data/repositories/auth_repository.dart';
 import 'data/repositories/booking_repository.dart';
 import 'data/repositories/chat_notification_repository.dart';
 import 'data/repositories/vehicle_repository.dart';
+import 'data/services/app_update_service.dart';
 import 'data/services/local_notification_service.dart';
 import 'data/services/supabase_service.dart';
 import 'router/app_router.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
           dispose: (_, cache) => cache.clear(),
         ),
         Provider.value(value: db),
+        Provider(create: (_) => AppUpdateService()),
         Provider(
           create: (c) => AuthRepository(db, storage, c.read<QueryCache>()),
         ),

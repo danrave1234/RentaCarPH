@@ -1,8 +1,11 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/widgets/update_dialog.dart';
 import '../data/models/booking_model.dart';
+import '../data/services/app_update_service.dart';
 import '../ui/features/auth/sign_in_screen.dart';
 import '../ui/features/auth/sign_up_screen.dart';
 import '../ui/features/booking/booking_confirmed_screen.dart';
@@ -139,21 +142,55 @@ GoRouter renterRouter(SessionViewModel session) {
   );
 }
 
-class _Tabs extends StatelessWidget {
+class _Tabs extends StatefulWidget {
   final StatefulNavigationShell shell;
   const _Tabs(this.shell);
   @override
+  State<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends State<_Tabs> {
+  static bool _checkedThisSession = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AppUpdateService.supported && !_checkedThisSession) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+    }
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (!mounted || _checkedThisSession) return;
+    _checkedThisSession = true;
+    try {
+      final result = await context.read<AppUpdateService>().checkForUpdate();
+      if (!mounted ||
+          !result.hasUpdate ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      await showAppUpdateSheet(context, result.latest!, result.currentVersion);
+    } catch (_) {
+      // Startup checks are best effort. Profile always offers a fresh check.
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
-    body: shell,
+    body: widget.shell,
     bottomNavigationBar: BottomNavigationBar(
       type: BottomNavigationBarType.fixed,
-      currentIndex: shell.currentIndex,
+      currentIndex: widget.shell.currentIndex,
       selectedItemColor: red,
       unselectedItemColor: muted,
       selectedFontSize: 12,
       unselectedFontSize: 12,
       onTap: (i) {
-        shell.goBranch(i, initialLocation: i == shell.currentIndex);
+        widget.shell.goBranch(
+          i,
+          initialLocation: i == widget.shell.currentIndex,
+        );
       },
       items: const [
         BottomNavigationBarItem(

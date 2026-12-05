@@ -9,8 +9,10 @@ import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
+import '../../../core/widgets/update_dialog.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/repositories/auth_repository.dart';
+import '../../../data/services/app_update_service.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -166,6 +168,7 @@ class ProfileScreen extends StatelessWidget {
             onTap: () => context.push('/profile/kyc'),
           ),
           gap,
+          if (AppUpdateService.supported) ...[const _AppUpdatesPanel(), gap],
           TextButton.icon(
             onPressed: () async {
               try {
@@ -181,4 +184,48 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _AppUpdatesPanel extends StatefulWidget {
+  const _AppUpdatesPanel();
+  @override
+  State<_AppUpdatesPanel> createState() => _AppUpdatesPanelState();
+}
+
+class _AppUpdatesPanelState extends State<_AppUpdatesPanel> {
+  late final service = context.read<AppUpdateService>();
+  late final version = service.currentVersion();
+
+  Future<void> check() async {
+    final result = await service.checkForUpdate(force: true);
+    if (!mounted) return;
+    if (result.hasUpdate) {
+      await showAppUpdateSheet(context, result.latest!, result.currentVersion);
+    } else {
+      notice(
+        context,
+        "You're on the latest version (v${result.currentVersion}).",
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionTitle('App Updates'),
+        FutureBuilder<String>(
+          future: version,
+          builder: (_, snapshot) => Text(
+            snapshot.hasData
+                ? 'RentaCarPH v${snapshot.requireData}'
+                : 'RentaCarPH',
+          ),
+        ),
+        gap,
+        ActionButton('Check for Updates', Icons.system_update, check),
+      ],
+    ),
+  );
 }
