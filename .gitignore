@@ -1,6 +1,9 @@
 node_modules/
 .next/
+apps/*/.next/
 .turbo/
+.vercel/
+**/.vercel/
 .env.local
 .env*.local
 dist/
@@ -11,5 +14,7 @@ build/
 apps/mobile/build/
 apps/mobile/.dart_tool/
 *.apk
-!RentaCarPH-release.apk
+*.aab
+*.keystore
+*.jks
 docs/logs/

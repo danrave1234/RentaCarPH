@@ -1,0 +1,262 @@
+"use client";
+
+import { useState } from "react";
+import { Banknote, Download, Landmark, RotateCcw, Wallet } from "lucide-react";
+import {
+  formatDateShort,
+  formatPHP,
+  formatStatusLabel,
+} from "@rentacarph/shared";
+import { client } from "@/lib/supabase";
+import {
+  loadPayments,
+  matches,
+  useAction,
+  useResource,
+  type Payment,
+} from "@/lib/data";
+import { exportRows } from "@/lib/export";
+import {
+  Details,
+  Hero,
+  Load,
+  Metrics,
+  Modal,
+  Notice,
+  PagedTable,
+  Pill,
+  SearchBox,
+  Section,
+  Select,
+} from "@/components/ui";
+
+const methods: Record<string, string> = {
+  gcash: "GCash",
+  maya: "Maya",
+  card: "Card",
+  qrph: "QR Ph",
+  qr_ph: "QR Ph",
+};
+export default function Transactions() {
+  const source = useResource(loadPayments),
+    data = source.data ?? [],
+    action = useAction();
+  const [query, setQuery] = useState(""),
+    [method, setMethod] = useState(""),
+    [status, setStatus] = useState(""),
+    [target, setTarget] = useState<Payment | null>(null);
+  const rows = data.filter(
+    (p) =>
+      (!method || p.method === method) &&
+      (!status || p.status === status) &&
+      matches(
+        query,
+        p.payment_ref,
+        p.booking?.booking_ref,
+        p.vendor?.business_name,
+        p.renter?.full_name,
+      ),
+  );
+  const paid = data.filter((p) => p.status === "paid"),
+    refunded = data.filter((p) => p.status === "refunded");
+  const totals = [
+    paid.reduce((s, p) => s + p.amount, 0),
+    paid.reduce((s, p) => s + p.platform_commission, 0),
+    paid.reduce((s, p) => s + p.vendor_net, 0),
+    refunded.reduce((s, p) => s + p.amount, 0),
+  ];
+  const csv = () =>
+    exportRows(
+      "RentaCarPH-transactions",
+      [
+        "Payment Ref",
+        "Booking Ref",
+        "Vendor",
+        "Renter",
+        "Method",
+        "Gross amount (PHP)",
+        "Commission (PHP)",
+        "Vendor payout (PHP)",
+        "Status",
+        "Date",
+      ],
+      rows.map((p) => [
+        p.payment_ref,
+        p.booking?.booking_ref,
+        p.vendor?.business_name,
+        p.renter?.full_name,
+        methods[p.method] ?? p.method,
+        p.amount,
+        p.platform_commission,
+        p.vendor_net,
+        p.status,
+        p.paid_at ?? p.created_at,
+      ]),
+    );
+  return (
+    <>
+      <Hero
+        title="Transaction Monitoring"
+        description="Track rental payments, platform commission, vendor payouts, and refunds."
+      />
+      <Metrics
+        items={[
+          "Gross Volume",
+          "Platform Commission (10%)",
+          "Vendor Payouts",
+          "Refunded",
+        ].map((label, i) => ({
+          label,
+          value: source.data ? formatPHP(totals[i], true) : "—",
+          icon: [Wallet, Landmark, Banknote, RotateCcw][i],
+        }))}
+      />
+      <Section
+        title="Payment ledger"
+        action={
+          <button
+            className="button secondary"
+            disabled={!rows.length}
+            onClick={csv}
+          >
+            <Download size={15} />
+            Export CSV
+          </button>
+        }
+      >
+        <div className="filters">
+          <SearchBox
+            value={query}
+            change={setQuery}
+            placeholder="Search transaction, booking, or account"
+          />
+          <Select
+            label="Method"
+            all="All methods"
+            value={method}
+            change={setMethod}
+            options={[
+              ...new Set([
+                "gcash",
+                "maya",
+                "card",
+                "qrph",
+                ...data.map((p) => p.method),
+              ]),
+            ].map((m) => [m, methods[m] ?? formatStatusLabel(m)])}
+          />
+          <Select
+            label="Status"
+            all="All statuses"
+            value={status}
+            change={setStatus}
+            options={[
+              ...new Set([
+                "paid",
+                "pending",
+                "refunded",
+                "failed",
+                ...data.map((p) => p.status),
+              ]),
+            ]}
+          />
+        </div>
+        <Load {...source} />
+        {source.data && (
+          <PagedTable
+            rows={rows}
+            filterKey={[query, method, status].join("|")}
+            heads={[
+              "Payment / Booking",
+              "Renter / Vendor",
+              "Date",
+              "Method",
+              "Gross Amount",
+              "Commission",
+              "Vendor Payout",
+              "Status",
+              "Action",
+            ]}
+            render={(p) => (
+              <>
+                <td>
+                  <strong className="ref">{p.payment_ref}</strong>
+                  <small>{p.booking?.booking_ref}</small>
+                </td>
+                <td>
+                  <strong>{p.renter?.full_name}</strong>
+                  <small>{p.vendor?.business_name}</small>
+                </td>
+                <td>{formatDateShort(p.paid_at ?? p.created_at)}</td>
+                <td>{methods[p.method] ?? p.method}</td>
+                <td>{formatPHP(p.amount, true)}</td>
+                <td>{formatPHP(p.platform_commission, true)}</td>
+                <td>{formatPHP(p.vendor_net, true)}</td>
+                <td>
+                  <Pill value={p.status} />
+                </td>
+                <td>
+                  {p.status === "paid" ? (
+                    <button
+                      className="text-button"
+                      onClick={() => setTarget(p)}
+                    >
+                      Simulate Refund
+                    </button>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+              </>
+            )}
+          />
+        )}
+      </Section>
+      {target && (
+        <Modal
+          title="Simulate refund?"
+          sub={target.payment_ref}
+          close={() => setTarget(null)}
+          busy={action.busy}
+        >
+          <Details
+            items={[
+              ["Customer", target.renter?.full_name],
+              ["Amount to refund", formatPHP(target.amount, true)],
+            ]}
+          />
+          <Notice error={action.error} />
+          <div className="actions">
+            <button
+              className="button danger"
+              disabled={action.busy}
+              onClick={() =>
+                action.run(
+                  async () => {
+                    const r = await client().rpc("admin_refund_payment", {
+                      p_payment_id: target.id,
+                    });
+                    if (r.error) throw r.error;
+                  },
+                  () => {
+                    setTarget(null);
+                    source.refresh();
+                  },
+                )
+              }
+            >
+              Simulate Refund
+            </button>
+            <button
+              className="button secondary"
+              disabled={action.busy}
+              onClick={() => setTarget(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}

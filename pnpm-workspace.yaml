@@ -2,3 +2,4 @@ packages:
   - "packages/*"
   - "apps/vendor-web"
   - "apps/admin-web"
+  - "apps/showcase-web"

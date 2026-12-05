@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./portal.css";
+@import "./workflows.css";
 
 :root {
   --brand-crimson-dark: #8b0000;

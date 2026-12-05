@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "ph.rentacar.rentacarph_mobile"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -17,7 +17,7 @@ android {
 
     defaultConfig {
         applicationId = "ph.rentacar.rentacarph_mobile"
-        minSdk = 23
+        minSdk = flutter.minSdkVersion
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName

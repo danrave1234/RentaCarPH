@@ -1,0 +1,103 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/common.dart';
+import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/status_pill.dart';
+import '../../../data/models/payment_model.dart';
+import '../../../data/repositories/booking_repository.dart';
+
+class PaymentsScreen extends StatelessWidget {
+  const PaymentsScreen({super.key});
+  Future<void> receipt(BuildContext context, Payment p) async {
+    final b = await context.read<BookingRepository>().booking(p.bookingId);
+    if (!context.mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheet) => SingleChildScrollView(
+        padding: inset,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle('Digital receipt'),
+            Text(p.reference),
+            gap,
+            Panel(
+              color: rose,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionTitle(php(p.amount)),
+                  Text(methodLabel(p.method)),
+                  StatusPill(p.status),
+                ],
+              ),
+            ),
+            gap,
+            Text('Reservation · ${b.reference}'),
+            Text(b.vehicle?.title ?? 'Rental'),
+            Text('Pickup · ${b.address}'),
+            Text('Issued · ${dateLabel(p.created)}'),
+            if (p.paid != null) Text('Paid · ${dateLabel(p.paid!)}'),
+            gap,
+            OutlinedButton(
+              onPressed: () => Navigator.pop(sheet),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Payments')),
+    body: LiveSection<List<Payment>>(
+      load: context.read<BookingRepository>().payments,
+      builder: (rows) => rows.isEmpty
+          ? const FeedbackState(
+              'Your rental payments will appear here.',
+              icon: Icons.account_balance_wallet_outlined,
+            )
+          : ListView.separated(
+              padding: inset,
+              itemCount: rows.length,
+              separatorBuilder: (_, _) => gap,
+              itemBuilder: (_, i) {
+                final p = rows[i];
+                return InkWell(
+                  onTap: () async {
+                    try {
+                      await receipt(context, p);
+                    } catch (e) {
+                      if (context.mounted) notice(context, friendly(e));
+                    }
+                  },
+                  child: Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(child: SectionTitle(php(p.amount))),
+                            StatusPill(p.status),
+                          ],
+                        ),
+                        Text(p.reference),
+                        Text(
+                          '${methodLabel(p.method)} · ${dateLabel(p.created)}',
+                          style: const TextStyle(color: muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    ),
+  );
+}

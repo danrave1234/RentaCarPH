@@ -1,0 +1,357 @@
+"use client";
+
+import { useState } from "react";
+import { BadgeCheck, ChevronRight, Eye, Search } from "lucide-react";
+import {
+  formatDateRange,
+  formatDateTimeShort,
+  formatPHP,
+  formatStatusLabel,
+} from "@rentacarph/shared";
+import { supabase } from "@/lib/supabase";
+import { type Booking, getBookings, getExtensions, vehicleName } from "@/lib/queries";
+import { useAccount } from "./session";
+import { DataView, useLive, useRows } from "./live-data";
+import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction } from "./ui";
+
+const statuses = ["confirmed", "pending", "ongoing", "completed", "cancelled"];
+
+export function ReservationDetail({
+  booking: b,
+  onClose,
+}: {
+  booking: Booking;
+  onClose: () => void;
+}) {
+  const extensions = useRows(getExtensions, b.id, "booking_extensions");
+  const { refresh } = useLive();
+  const { busy, error, run } = useAction();
+  const [cancel, setCancel] = useState(false);
+  const [reason, setReason] = useState("");
+  function change(status: string, dispatch?: boolean) {
+    void run(async () => {
+      const { error } = await supabase.rpc("vendor_update_booking_status", {
+        p_booking_id: b.id,
+        p_status: status,
+        p_driver_dispatched: dispatch,
+        p_reason: status === "cancelled" ? reason.trim() : undefined,
+      });
+      if (error) throw error;
+      refresh("bookings", "vehicles", "notifications", "payments");
+      onClose();
+    });
+  }
+  function review(id: string, approve: boolean) {
+    void run(async () => {
+      const { error } = await supabase.rpc("approve_booking_extension", {
+        p_extension_id: id,
+        p_approve: approve,
+      });
+      if (error) throw error;
+      refresh("booking_extensions", "bookings", "payments", "notifications");
+    });
+  }
+  return (
+    <Modal title="Reservation details" onClose={onClose} busy={busy}>
+      <div className="detail-banner">
+        <div>
+          <span className="overline">Booking reference</span>
+          <h3>{b.booking_ref}</h3>
+        </div>
+        <Status value={b.status} />
+      </div>
+      <div className="detail-grid">
+        <section>
+          <h3>Rental information</h3>
+          <dl className="details">
+            <dt>Vehicle</dt>
+            <dd>{vehicleName(b.vehicle)}</dd>
+            <dt>Pickup</dt>
+            <dd>
+              {formatDateTimeShort(b.pickup_at)}
+              <small>{b.pickup_address}</small>
+            </dd>
+            <dt>Return</dt>
+            <dd>
+              {formatDateTimeShort(b.return_at)}
+              <small>{b.return_address || b.pickup_address}</small>
+            </dd>
+            <dt>Duration</dt>
+            <dd>{b.days_count} days</dd>
+          </dl>
+        </section>
+        <section>
+          <h3>Renter contact</h3>
+          <dl className="details">
+            <dt>Name</dt>
+            <dd>{b.renter?.full_name || "Unavailable"}</dd>
+            <dt>Phone</dt>
+            <dd>{b.renter?.phone || "—"}</dd>
+            <dt>Email</dt>
+            <dd>{b.renter?.email || "—"}</dd>
+            <dt>KYC status</dt>
+            <dd>{b.renter ? <Status value={b.renter.kyc_status} /> : "Unavailable"}</dd>
+          </dl>
+        </section>
+      </div>
+      <section className="breakdown">
+        <h3>Payment breakdown</h3>
+        <div>
+          <span>Rental Subtotal</span>
+          <b>{formatPHP(b.rental_subtotal, true)}</b>
+        </div>
+        <div>
+          <span>CDW</span>
+          <b>{formatPHP(b.cdw_amount, true)}</b>
+        </div>
+        {b.service_fee !== 0 && (
+          <div>
+            <span>Service fee</span>
+            <b>{formatPHP(b.service_fee, true)}</b>
+          </div>
+        )}
+        <div className="total">
+          <span>Total</span>
+          <strong>{formatPHP(b.total_amount, true)}</strong>
+        </div>
+      </section>
+      <DataView resource={extensions}>
+        {(rows) =>
+          rows.length > 0 && (
+            <section className="extensions">
+              <h3>Rental extension requests</h3>
+              {rows.map((row) => (
+                <div key={row.id} className="extension">
+                  <div>
+                    <strong>Return {formatDateTimeShort(row.requested_return_at)}</strong>
+                    <small>
+                      {row.extra_days} extra days · {formatPHP(row.additional_amount, true)}
+                    </small>
+                  </div>
+                  <div className="actions">
+                    <button className="btn" disabled={busy} onClick={() => review(row.id, false)}>
+                      Decline
+                    </button>
+                    <button
+                      className="btn primary"
+                      disabled={busy}
+                      onClick={() => review(row.id, true)}
+                    >
+                      Approve
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )
+        }
+      </DataView>
+      {b.driver_dispatched && b.status === "confirmed" && (
+        <p className="success">Driver on the way</p>
+      )}
+      {b.cancelled_reason && <p>Cancellation reason · {b.cancelled_reason}</p>}
+      {error && <Alert>{error}</Alert>}
+      <div className="actions modal-actions">
+        {["pending", "confirmed"].includes(b.status) && !cancel && (
+          <button className="btn danger" onClick={() => setCancel(true)} disabled={busy}>
+            Cancel Booking
+          </button>
+        )}
+        {b.status === "confirmed" && !b.driver_dispatched && (
+          <button className="btn" onClick={() => change("confirmed", true)} disabled={busy}>
+            Dispatch Driver (Driver on the Way)
+          </button>
+        )}
+        {b.status === "confirmed" && (
+          <button className="btn primary" onClick={() => change("ongoing")} disabled={busy}>
+            Mark Ongoing (Picked Up)
+          </button>
+        )}
+        {b.status === "ongoing" && (
+          <button className="btn primary" onClick={() => change("completed")} disabled={busy}>
+            Mark Completed (Returned)
+          </button>
+        )}
+      </div>
+      {cancel && (
+        <form
+          className="form-stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            change("cancelled");
+          }}
+        >
+          <Field label="Reason for cancellation">
+            <input required value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Field>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => setCancel(false)}>
+              Keep booking
+            </button>
+            <button className="btn primary" disabled={busy || !reason.trim()}>
+              Confirm cancellation
+            </button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
+export function BookingTable({
+  bookings,
+  compact = false,
+}: {
+  bookings: Booking[];
+  compact?: boolean;
+}) {
+  const [selected, setSelected] = useState<Booking | null>(null);
+  const current = bookings.find((b) => b.id === selected?.id) || selected;
+  return (
+    <>
+      {bookings.length === 0 ? (
+        <Empty title="No reservations found" />
+      ) : (
+        <div className="table-wrap">
+          <table className={compact ? "compact-table" : "responsive-table"}>
+            <thead>
+              <tr>
+                <th>{compact ? "Booking Ref. No." : "Booking ID"}</th>
+                <th>Vehicle</th>
+                {!compact && <th>Customer</th>}
+                <th>Rental Period</th>
+                {!compact && <th>Total Amount</th>}
+                <th>Status</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {bookings.map((b) => (
+                <tr key={b.id}>
+                  <td className="ref" data-label={compact ? "Booking Ref. No." : "Booking ID"}>{b.booking_ref}</td>
+                  <td data-label="Vehicle">
+                    {compact ? (
+                      vehicleName(b.vehicle)
+                    ) : (
+                      <div className="inline">
+                        <VehiclePhoto url={b.vehicle?.images[0]} name={vehicleName(b.vehicle)} />
+                        <div>
+                          <b>{vehicleName(b.vehicle)}</b>
+                          <small>{b.vehicle?.category}</small>
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                  {!compact && (
+                    <td data-label="Customer">
+                      <b>{b.renter?.full_name || "Unavailable"}</b>
+                      <small>{b.renter?.phone}</small>
+                      {b.renter?.kyc_status === "verified" && (
+                        <span className="verified-mini">
+                          <BadgeCheck size={13} /> KYC Verified
+                        </span>
+                      )}
+                    </td>
+                  )}
+                  <td data-label="Rental Period">
+                    {formatDateRange(b.pickup_at, b.return_at)}
+                    {!compact && <small>{b.days_count} days</small>}
+                  </td>
+                  {!compact && <td data-label="Total Amount">{formatPHP(b.total_amount, true)}</td>}
+                  <td data-label="Status">
+                    <Status value={b.status} />
+                  </td>
+                  <td data-label="">
+                    <button
+                      className={compact ? "icon-btn" : "text-btn nowrap"}
+                      aria-label={"View details for " + b.booking_ref}
+                      onClick={() => setSelected(b)}
+                    >
+                      {compact ? (
+                        <Eye size={16} />
+                      ) : (
+                        <>
+                          View Details
+                          <ChevronRight size={14} />
+                        </>
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {current && <ReservationDetail booking={current} onClose={() => setSelected(null)} />}
+    </>
+  );
+}
+
+export function Reservations() {
+  const { vendor } = useAccount();
+  const bookings = useRows(getBookings, vendor.id, "bookings");
+  const [status, setStatus] = useState("all");
+  const [query, setQuery] = useState("");
+  return (
+    <div className="page-stack">
+      <div className="page-heading">
+        <div>
+          <h2>Vendor Confirmed Reservations</h2>
+          <p>Review bookings, rental periods, and customer details.</p>
+        </div>
+      </div>
+      <DataView resource={bookings}>
+        {(rows) => (
+          <>
+            <div className="tabs" aria-label="Reservation filters">
+              {["all", ...statuses].map((s) => (
+                <button key={s} aria-pressed={status === s} onClick={() => setStatus(s)}>
+                  {s === "all" ? "All Reservations" : formatStatusLabel(s)}
+                  <b>{s === "all" ? rows.length : rows.filter((b) => b.status === s).length}</b>
+                </button>
+              ))}
+            </div>
+            <section className="card">
+              <div className="toolbar">
+                <label className="search">
+                  <Search size={18} />
+                  <input
+                    aria-label="Search reservations"
+                    placeholder="Search by booking ID, customer name, or vehicle..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="Reservation status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="all">All statuses</option>
+                  {statuses.map((s) => (
+                    <option key={s} value={s}>
+                      {formatStatusLabel(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <BookingTable
+                bookings={rows.filter(
+                  (b) =>
+                    (status === "all" || b.status === status) &&
+                    [b.booking_ref, b.id, b.renter?.full_name, vehicleName(b.vehicle)]
+                      .join(" ")
+                      .toLowerCase()
+                      .includes(query.trim().toLowerCase()),
+                )}
+              />
+            </section>
+          </>
+        )}
+      </DataView>
+    </div>
+  );
+}

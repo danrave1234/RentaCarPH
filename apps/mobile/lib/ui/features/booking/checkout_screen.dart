@@ -1,0 +1,260 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/common.dart';
+import '../../../core/widgets/curved_crimson_header.dart';
+import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/status_pill.dart';
+import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/booking_model.dart';
+import '../../../data/models/payment_model.dart';
+import '../../../data/repositories/auth_repository.dart';
+import '../../../data/repositories/booking_repository.dart';
+import '../../../data/repositories/vehicle_repository.dart';
+import '../../view_models/renter_view_models.dart';
+import '../../view_models/checkout_view_model.dart';
+import 'simulated_gcash_sheet.dart';
+
+class CheckoutScreen extends StatelessWidget {
+  final String vehicleId;
+  const CheckoutScreen(this.vehicleId, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final search = context.read<BrowseViewModel>();
+    return ChangeNotifierProvider(
+      create: (_) => CheckoutViewModel(
+        vehicleId,
+        context.read<VehicleRepository>(),
+        context.read<BookingRepository>(),
+        context.read<AuthRepository>(),
+        search.pickup,
+        search.end,
+      ),
+      child: const _CheckoutForm(),
+    );
+  }
+}
+
+class _CheckoutForm extends StatelessWidget {
+  const _CheckoutForm();
+  Future<void> checkout(BuildContext context) async {
+    try {
+      final payment = await context.read<CheckoutViewModel>().prepare();
+      if (!context.mounted || payment == null) return;
+      await showCheckoutSheet(
+        context,
+        payment.draft,
+        payment.method,
+        payment.phone,
+      );
+    } on PostgrestException catch (e) {
+      if (!context.mounted) return;
+      final kyc = e.message.contains('KYC_REQUIRED');
+      if (!kyc &&
+          !e.message.contains('BOOKING_CONFLICT') &&
+          e.code != '23P01') {
+        rethrow;
+      }
+      final jump = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(
+            kyc
+                ? 'Document verification required'
+                : 'These dates are already booked',
+          ),
+          content: Text(
+            kyc
+                ? 'Upload your driver’s license and valid ID. You can book once your documents are verified.'
+                : 'Another rental overlaps your dates. Choose new dates or browse other vehicles.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Close'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(kyc ? 'Upload documents' : 'Browse vehicles'),
+            ),
+          ],
+        ),
+      );
+      if (jump == true && context.mounted) {
+        if (kyc) {
+          context.go('/profile/kyc');
+        } else {
+          context.read<BrowseViewModel>().reload();
+          context.go('/browse');
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<CheckoutViewModel>();
+    final pickup = vm.pickup,
+        end = vm.end,
+        draft = vm.draft,
+        method = vm.method;
+    return Scaffold(
+      body: FutureBuilder(
+        future: vm.vehicle,
+        builder: (_, s) => AsyncContent(s, (v) {
+          final q = RentalQuote.calculate(v.dailyRate, v.cdwRate, pickup, end);
+          return ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              const CurvedCrimsonHeader(
+                'Secure Payment and Booking',
+                back: true,
+                actions: Icon(
+                  Icons.verified_user_outlined,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+              Padding(
+                padding: inset,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SectionTitle('Booking Summary'),
+                          gap,
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: VehiclePhoto(
+                              v.images.firstOrNull,
+                              height: 130,
+                            ),
+                          ),
+                          gap,
+                          Text(
+                            v.title,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text('${v.seats} Seats   ·   ${v.transmission}'),
+                          Text(v.address),
+                        ],
+                      ),
+                    ),
+                    gap,
+                    if (draft == null)
+                      IgnorePointer(
+                        ignoring: vm.preparing,
+                        child: RentalDates(pickup, end, vm.changeDates),
+                      )
+                    else
+                      Panel(
+                        child: Text(
+                          '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
+                        ),
+                      ),
+                    gap,
+                    Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SectionTitle('Rental Fees Breakdown'),
+                          gap,
+                          _fee(
+                            'Rental Rate (${q.days} ${q.days == 1 ? 'day' : 'days'})',
+                            q.subtotal,
+                          ),
+                          _fee(
+                            'Additional Charges: Collision Damage Waiver (CDW)',
+                            q.cdw,
+                          ),
+                          gap,
+                          Panel(
+                            color: rose,
+                            child: _fee(
+                              'Total Amount Payable',
+                              draft?.amount ?? q.total,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    gap,
+                    const SectionTitle('Select Payment Method'),
+                    gap,
+                    for (final item in paymentMethods.entries)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Material(
+                          color: method == item.key ? rose : Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                              color: method == item.key ? red : line,
+                            ),
+                          ),
+                          child: ListTile(
+                            onTap: vm.preparing
+                                ? null
+                                : () => vm.selectMethod(item.key),
+                            leading: Icon(
+                              method == item.key
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              color: red,
+                            ),
+                            title: Text(item.value),
+                            trailing: item.key == 'gcash'
+                                ? const StatusPill(
+                                    'rejected',
+                                    label: 'Recommended',
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                    const ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.lock_outline, color: red),
+                      title: Text('Secure simulated payment'),
+                      subtitle: Text(
+                        'Your reservation is confirmed after payment verification.',
+                      ),
+                    ),
+                    ActionButton(
+                      draft == null ? 'Pay and Book Now' : 'Resume payment',
+                      Icons.lock,
+                      () => checkout(context),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        }, retry: vm.reload),
+      ),
+    );
+  }
+
+  Widget _fee(String title, num amount) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(
+      children: [
+        Expanded(child: Text(title)),
+        const SizedBox(width: 10),
+        Text(
+          php(amount),
+          style: const TextStyle(fontWeight: FontWeight.w800, color: crimson),
+        ),
+      ],
+    ),
+  );
+}

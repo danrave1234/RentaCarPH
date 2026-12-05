@@ -1,0 +1,185 @@
+"use client";
+
+import { useState } from "react";
+import { CircleAlert, FileText, Plus } from "lucide-react";
+import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
+import { getBookings, getIncidents, getVehicles, vehicleName } from "@/lib/queries";
+import { documentAccept, uploadFile, viewPrivateFile } from "@/lib/storage";
+import { supabase } from "@/lib/supabase";
+import { useAccount } from "./session";
+import { useRows, useLive, DataView } from "./live-data";
+import { Alert, Empty, Field, Modal, Status, useAction } from "./ui";
+
+const types = ["damaged_vehicle", "stolen_vehicle", "car_update", "late_return"];
+function ReportForm({ close }: { close: () => void }) {
+  const { vendor, user } = useAccount();
+  const vehicles = useRows(getVehicles, vendor.id, "vehicles");
+  const bookings = useRows(getBookings, vendor.id, "bookings");
+  const [vehicle, setVehicle] = useState("");
+  const [booking, setBooking] = useState("");
+  const { refresh } = useLive();
+  const { error, busy, run } = useAction();
+  function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    void run(async () => {
+      const evidence = form.get("evidence") as File;
+      const path = evidence?.size ? await uploadFile("incident-evidence", user.id, evidence) : null;
+      const { error } = await supabase.from("incident_reports").insert({
+        vendor_id: vendor.id,
+        reported_by: user.id,
+        vehicle_id: vehicle,
+        booking_id: booking || null,
+        title: String(form.get("title")).trim(),
+        details: String(form.get("details")).trim(),
+        report_type: String(form.get("type")),
+        evidence_urls: path ? [path] : [],
+      });
+      if (error) {
+        if (path) await supabase.storage.from("incident-evidence").remove([path]);
+        throw error;
+      }
+      refresh("incident_reports");
+      close();
+    });
+  }
+  return (
+    <Modal title="Report incident / maintenance" onClose={close} busy={busy}>
+      <DataView resource={vehicles}>
+        {(fleet) => (
+          <DataView resource={bookings}>
+            {(rows) => (
+              <form className="form-stack" onSubmit={submit}>
+                <Field label="Vehicle">
+                  <select
+                    required
+                    value={vehicle}
+                    onChange={(e) => {
+                      setVehicle(e.target.value);
+                      setBooking("");
+                    }}
+                  >
+                    <option value="">Select vehicle</option>
+                    {fleet.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {vehicleName(v)} · {v.plate_number}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Related booking">
+                  <select value={booking} onChange={(e) => setBooking(e.target.value)}>
+                    <option value="">No related booking</option>
+                    {rows
+                      .filter((b) => b.vehicle_id === vehicle)
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.booking_ref} · {b.renter?.full_name}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+                <Field label="Report type">
+                  <select name="type">
+                    {types.map((t) => (
+                      <option key={t} value={t}>
+                        {formatStatusLabel(t)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label="Title">
+                  <input name="title" required maxLength={180} />
+                </Field>
+                <Field label="Details">
+                  <textarea name="details" rows={4} required />
+                </Field>
+                <Field label="Evidence (JPEG, PNG, or PDF)">
+                  <input type="file" name="evidence" accept={documentAccept} />
+                </Field>
+                {error && <Alert>{error}</Alert>}
+                <div className="actions modal-actions">
+                  <button className="btn" type="button" onClick={close} disabled={busy}>
+                    Cancel
+                  </button>
+                  <button className="btn primary" disabled={busy}>
+                    {busy ? "Submitting…" : "Submit report"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </DataView>
+        )}
+      </DataView>
+    </Modal>
+  );
+}
+
+export function Incidents() {
+  const { vendor } = useAccount();
+  const reports = useRows(getIncidents, vendor.id, "incident_reports");
+  const [open, setOpen] = useState(false);
+  const { error, run } = useAction();
+  return (
+    <div className="page-stack">
+      <div className="page-heading">
+        <div>
+          <h2>Incident reports</h2>
+          <p>Report vehicle issues and follow their review status.</p>
+        </div>
+        <button className="btn primary" onClick={() => setOpen(true)}>
+          <Plus size={17} />
+          Report Incident / Maintenance
+        </button>
+      </div>
+      {error && <Alert>{error}</Alert>}
+      <DataView resource={reports}>
+        {(rows) => (
+          <section className="card">
+            {!rows.length ? (
+              <Empty title="No incidents reported" icon={CircleAlert} />
+            ) : (
+              rows.map((r) => (
+                <article className="incident" key={r.id}>
+                  <span className="icon-box">
+                    <CircleAlert size={20} />
+                  </span>
+                  <div className="grow">
+                    <div className="spread">
+                      <span className="overline">
+                        {r.report_ref} · {formatStatusLabel(r.report_type)}
+                      </span>
+                      <Status value={r.status} />
+                    </div>
+                    <h3>{r.title}</h3>
+                    <p className="pre-line">{r.details}</p>
+                    <small>
+                      {vehicleName(r.vehicle)} · {r.vehicle?.plate_number}{" "}
+                      {r.booking && " · " + r.booking.booking_ref} · {formatDateShort(r.created_at)}
+                    </small>
+                    {r.admin_notes && (
+                      <p>
+                        <b>Review notes</b> {r.admin_notes}
+                      </p>
+                    )}
+                    {r.evidence_urls.map((path, i) => (
+                      <button
+                        className="text-btn"
+                        key={path}
+                        onClick={() => void run(() => viewPrivateFile("incident-evidence", path))}
+                      >
+                        <FileText size={15} />
+                        View evidence {i + 1}
+                      </button>
+                    ))}
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
+        )}
+      </DataView>
+      {open && <ReportForm close={() => setOpen(false)} />}
+    </div>
+  );
+}

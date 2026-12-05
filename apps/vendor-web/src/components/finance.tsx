@@ -1,0 +1,281 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Banknote,
+  CalendarCheck2,
+  CircleDollarSign,
+  Download,
+  Printer,
+  Receipt,
+  Wallet,
+} from "lucide-react";
+import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@rentacarph/shared";
+import { getBookings, getPayments, vehicleName } from "@/lib/queries";
+import { useAccount } from "./session";
+import { useRows, DataView } from "./live-data";
+import { Empty, Metric, Status } from "./ui";
+
+type Payment = Awaited<ReturnType<typeof getPayments>>[number];
+const ledgerColumns = [
+  "Payment Ref",
+  "Booking Ref",
+  "Method",
+  "Gross Amount",
+  "Platform Commission (10%)",
+  "Net Vendor Payout (90%)",
+  "Status",
+  "Date",
+];
+const methods: Record<string, string> = {
+  gcash: "GCash",
+  maya: "Maya",
+  card: "Card",
+  qrph: "QR Ph",
+  qr_ph: "QR Ph",
+};
+const method = (value: string) => methods[value.toLowerCase()] || value;
+const paymentDate = (p: Payment) => p.refunded_at ?? p.paid_at ?? p.created_at;
+const safeText = (value: string) => (/^\s*[=+@-]/.test(value) ? "'" + value : value);
+
+export function Transactions() {
+  const { vendor } = useAccount();
+  const payments = useRows(getPayments, vendor.id, "payments");
+  const [filter, setFilter] = useState("all");
+  const rows = payments.data?.filter((p) => filter === "all" || p.status === filter) ?? [];
+  function exportLedger() {
+    downloadCsv(
+      "vendor-transactions.csv",
+      ledgerColumns,
+      rows.map((p) => [
+        safeText(p.payment_ref),
+        safeText(p.booking?.booking_ref ?? ""),
+        method(p.method),
+        p.amount,
+        p.platform_commission,
+        p.vendor_net,
+        p.status,
+        paymentDate(p),
+      ]),
+    );
+  }
+  return (
+    <div className="page-stack">
+      <div className="page-heading">
+        <div>
+          <h2>Payment ledger</h2>
+          <p>Track rental payments, platform commissions, and vendor payouts.</p>
+        </div>
+        <button className="btn" onClick={exportLedger} disabled={!rows.length}>
+          <Download size={17} />
+          Export CSV
+        </button>
+      </div>
+      <section className="card">
+        <div className="card-heading">
+          <h2>
+            <Receipt />
+            Transactions
+          </h2>
+          <select
+            aria-label="Payment status"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            {["all", "paid", "pending", "refunded"].map((v) => (
+              <option value={v} key={v}>
+                {v === "all" ? "All statuses" : formatStatusLabel(v)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <DataView resource={payments}>
+          {() =>
+            rows.length === 0 ? (
+              <Empty icon={Receipt} title="No matching payments" />
+            ) : (
+              <div className="table-wrap">
+                <table className="responsive-table">
+                  <thead>
+                    <tr>
+                      {ledgerColumns.map((c) => (
+                        <th key={c}>{c}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p) => (
+                      <tr key={p.id}>
+                        <td className="ref" data-label="Payment Ref">{p.payment_ref}</td>
+                        <td data-label="Booking Ref">{p.booking?.booking_ref || "—"}</td>
+                        <td data-label="Method">{method(p.method)}</td>
+                        <td data-label="Gross Amount">{formatPHP(p.amount, true)}</td>
+                        <td data-label="Platform Commission (10%)">{formatPHP(p.platform_commission, true)}</td>
+                        <td data-label="Net Vendor Payout (90%)">
+                          <b>{formatPHP(p.vendor_net, true)}</b>
+                        </td>
+                        <td data-label="Status">
+                          <Status value={p.status} />
+                        </td>
+                        <td data-label="Date">{formatDateShort(paymentDate(p))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )
+          }
+        </DataView>
+      </section>
+    </div>
+  );
+}
+
+function reportData(payments: Payment[]) {
+  const groups = new Map<
+    string,
+    { name: string; plate: string; count: number; gross: number; fee: number; net: number }
+  >();
+  let gross = 0,
+    fee = 0,
+    net = 0;
+  for (const p of payments) {
+    if (p.status !== "paid") continue;
+    gross += p.amount;
+    fee += p.platform_commission;
+    net += p.vendor_net;
+    const key = p.booking?.vehicle_id ?? "unknown";
+    const row = groups.get(key) ?? {
+      name: vehicleName(p.booking?.vehicle),
+      plate: p.booking?.vehicle?.plate_number || "",
+      count: 0,
+      gross: 0,
+      fee: 0,
+      net: 0,
+    };
+    row.count++;
+    row.gross += p.amount;
+    row.fee += p.platform_commission;
+    row.net += p.vendor_net;
+    groups.set(key, row);
+  }
+  return { gross, fee, net, rows: Array.from(groups.values()).sort((a, b) => b.gross - a.gross) };
+}
+
+export function Reports() {
+  const { vendor } = useAccount();
+  const payments = useRows(getPayments, vendor.id, "payments");
+  const bookings = useRows(getBookings, vendor.id, "bookings");
+  return (
+    <DataView resource={payments}>
+      {(all) => (
+        <DataView resource={bookings}>
+          {(reservations) => {
+            const report = reportData(all);
+            const completed = reservations.filter((b) => b.status === "completed").length;
+            function exportReport() {
+              downloadCsv(
+                "vendor-earnings.csv",
+                [
+                  "Vehicle",
+                  "Plate",
+                  "Paid transactions",
+                  "Gross (PHP)",
+                  "Platform fees (PHP)",
+                  "Net (PHP)",
+                  "Completed bookings",
+                ],
+                [
+                  ...report.rows.map((r) => [
+                    safeText(r.name),
+                    safeText(r.plate),
+                    r.count,
+                    r.gross,
+                    r.fee,
+                    r.net,
+                    null,
+                  ]),
+                  [
+                    "Total",
+                    "",
+                    report.rows.reduce((sum, r) => sum + r.count, 0),
+                    report.gross,
+                    report.fee,
+                    report.net,
+                    completed,
+                  ],
+                ],
+              );
+            }
+            return (
+              <div className="page-stack report">
+                <div className="page-heading">
+                  <div>
+                    <h2>Earnings report</h2>
+                    <p>{vendor.business_name} · All time · Paid transactions</p>
+                  </div>
+                  <div className="actions no-print">
+                    <button className="btn" onClick={exportReport}>
+                      <Download size={17} />
+                      Export CSV
+                    </button>
+                    <button className="btn primary" onClick={() => window.print()}>
+                      <Printer size={17} />
+                      Print / Save PDF
+                    </button>
+                  </div>
+                </div>
+                <div className="metric-grid">
+                  <Metric
+                    icon={Banknote}
+                    label="Total Gross"
+                    value={formatPHP(report.gross, true)}
+                  />
+                  <Metric
+                    icon={CircleDollarSign}
+                    label="Platform Fees"
+                    value={formatPHP(report.fee, true)}
+                  />
+                  <Metric icon={Wallet} label="Net Earnings" value={formatPHP(report.net, true)} />
+                  <Metric icon={CalendarCheck2} label="Completed Bookings" value={completed} />
+                </div>
+                <section className="card">
+                  <div className="card-heading">
+                    <h2>Revenue by vehicle</h2>
+                    <span className="muted">Gross revenue (PHP)</span>
+                  </div>
+                  {report.rows.length === 0 ? (
+                    <Empty title="No paid rentals yet" />
+                  ) : (
+                    <div className="chart">
+                      {report.rows.map((r) => (
+                        <div className="chart-row" key={r.plate || r.name}>
+                          <div>
+                            <strong>{r.name}</strong>
+                            <small>{r.plate}</small>
+                          </div>
+                          <div className="h-3 rounded-full bg-red-50">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#8b0000] to-[#dc2626]"
+                              style={{
+                                width:
+                                  (report.rows[0].gross
+                                    ? (r.gross / report.rows[0].gross) * 100
+                                    : 0) + "%",
+                              }}
+                            />
+                          </div>
+                          <b>{formatPHP(r.gross, true)}</b>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              </div>
+            );
+          }}
+        </DataView>
+      )}
+    </DataView>
+  );
+}

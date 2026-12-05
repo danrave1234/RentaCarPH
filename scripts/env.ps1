@@ -2,3 +2,5 @@
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 $env:ANDROID_SDK_ROOT = "$env:LOCALAPPDATA\Android\Sdk"
 $env:PATH = "$env:JAVA_HOME\bin;C:\src\flutter\bin;$env:ANDROID_HOME\platform-tools;$env:PATH"
+
+$env:PATH = "C:\Users\Danrave\AppData\AndroidCLI;$env:PATH"

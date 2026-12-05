@@ -1,30 +1,35 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:rentacarph_mobile/main.dart';
+import 'package:rentacarph_mobile/ui/features/auth/sign_in_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'sign in form accepts email/password input and toggles password visibility',
+    (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: SignInScreen()));
+      final email = find.widgetWithText(TextFormField, 'Email Address');
+      final password = find.widgetWithText(TextFormField, 'Password');
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+      await tester.enterText(email, 'renter@example.com');
+      await tester.enterText(password, 'SecretPass123!');
+      await tester.pump();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+      expect(
+        tester.widget<TextFormField>(email).controller!.text,
+        'renter@example.com',
+      );
+      expect(
+        tester.widget<TextFormField>(password).controller!.text,
+        'SecretPass123!',
+      );
+      expect(find.textContaining('Demo'), findsNothing);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
-  });
+      final eye = find.byTooltip('Show password');
+      await tester.ensureVisible(eye);
+      await tester.tap(eye);
+      await tester.pump();
+      expect(find.byTooltip('Hide password'), findsOneWidget);
+      expect(find.byType(SignInScreen), findsOneWidget);
+    },
+  );
 }

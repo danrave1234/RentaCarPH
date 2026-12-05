@@ -17,12 +17,7 @@
 ## Supabase Connection
 - Project URL: `https://pigfgxrnmgaxmdbjiazh.supabase.co`
 - All 3 apps connect directly to this Cloud Supabase project via `@supabase/supabase-js` / `supabase_flutter`.
-- Pre-seeded Demo Accounts (password for all: `RentaCar2026!`):
-  - Admin: `admin@rentacarph.com`
-  - Verified Vendors: `wtg.carrental@rentacarph.com` (WTG Car Rental Services), `cebudrive@rentacarph.com` (Cebu Rent-A-Car), `metrocar@rentacarph.com` (MetroCar Rentals)
-  - Pending Vendor: `southroad@rentacarph.com` (SouthRoad Car Rental)
-  - Verified Renters: `juan.delacruz@rentacarph.com` (Juan Dela Cruz), `mark.reyes@rentacarph.com` (Mark Reyes)
-  - Pending KYC Renter: `maria.santos@rentacarph.com` (Maria Santos)
+- No seeded/mock operational records. Only the bootstrap System Administrator account (`admin@rentacarph.com` / `RentaCar2026!`) is pre-created; all Vendors and Renters register through the live portals and mobile app.
 
 ## Key RPC Contracts
 - `search_available_vehicles(p_pickup_at, p_return_at, p_category, p_search, p_min_price, p_max_price, p_seats, p_transmission, p_fuel_type)`
