@@ -11,27 +11,34 @@ import 'status_pill.dart';
 class VehiclePhoto extends StatelessWidget {
   final String? url;
   final double height;
-  const VehiclePhoto(this.url, {super.key, this.height = 152});
+  final BoxFit fit;
+  const VehiclePhoto(
+    this.url, {
+    super.key,
+    this.height = 180,
+    this.fit = BoxFit.contain,
+  });
   @override
   Widget build(BuildContext context) {
-    final fallback = Container(
-      height: height,
-      color: const Color(0xfff1e9e7),
-      alignment: Alignment.center,
+    final fallback = Center(
       child: Icon(
         Icons.directions_car_filled_rounded,
         size: (height * .44).clamp(22, 76),
         color: const Color(0xff9a7070),
       ),
     );
-    if (url == null || url!.isEmpty) return fallback;
-    return CachedNetworkImage(
-      imageUrl: url!,
+    return Container(
       width: double.infinity,
       height: height,
-      fit: BoxFit.cover,
-      errorWidget: (_, _, _) => fallback,
-      placeholder: (_, _) => ShimmerBox(height: height, radius: 0),
+      color: const Color(0xFFF6F3F2),
+      child: url == null || url!.isEmpty
+          ? fallback
+          : CachedNetworkImage(
+              imageUrl: url!,
+              fit: fit,
+              errorWidget: (_, _, _) => fallback,
+              placeholder: (_, _) => ShimmerBox(height: height, radius: 0),
+            ),
     );
   }
 }

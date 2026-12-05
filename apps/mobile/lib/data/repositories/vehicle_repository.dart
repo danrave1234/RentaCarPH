@@ -83,13 +83,13 @@ class VehicleRepository {
     force: force,
   );
 
-  Stream<List<Vehicle>> watchFleet() => cache.watch(
-    'fleet:live',
-    () => db.client
-        .from('vehicles')
-        .stream(primaryKey: ['id'])
-        .asyncMap((_) => fleet(force: true)),
-  );
+  Stream<List<Vehicle>> watchFleet() => cache.watch('fleet:live', () async* {
+    yield await fleet();
+    final updates = db.watchVehicles().asyncMap((_) => fleet(force: true));
+    yield* updates.handleError((Object _) {
+      // Keep the last fleet visible until a live refresh succeeds.
+    });
+  });
 
   Future<Vehicle> detail(String id) => cache.fetch(
     'vehicle:$id',

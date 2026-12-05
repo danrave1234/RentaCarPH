@@ -60,13 +60,13 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
             Stack(
               children: [
                 SizedBox(
-                  height: 215,
+                  height: 240,
                   child: PageView.builder(
                     itemCount: v.images.isEmpty ? 1 : v.images.length,
                     onPageChanged: (i) => setState(() => page = i),
                     itemBuilder: (_, i) => VehiclePhoto(
                       v.images.isEmpty ? null : v.images[i],
-                      height: 215,
+                      height: 240,
                     ),
                   ),
                 ),

@@ -43,6 +43,9 @@ class SupabaseService {
   final SupabaseClient client;
   SupabaseService(this.client);
   String get uid => client.auth.currentUser!.id;
+  Stream<List<Json>> watchVehicles() =>
+      client.from('vehicles').stream(primaryKey: ['id']);
+
   Stream<List<Json>> watch(
     String table,
     String column,

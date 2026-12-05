@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +22,19 @@ import 'ui/view_models/renter_view_models.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      final mapsImplementation = GoogleMapsFlutterPlatform.instance;
+      if (mapsImplementation is GoogleMapsFlutterAndroid) {
+        mapsImplementation.useAndroidViewSurface = true;
+        await mapsImplementation.initializeWithRenderer(
+          AndroidMapRenderer.latest,
+        );
+      }
+    } catch (error) {
+      debugPrint('Google Maps renderer initialization failed: $error');
+    }
+  }
   final storage = RenterSessionStorage();
   await Supabase.initialize(
     url: SupabaseConfig.url,

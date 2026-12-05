@@ -1,0 +1,95 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
+import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
+import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
+
+class _TestMaps extends GoogleMapsFlutterPlatform {
+  @override
+  Widget buildViewWithConfiguration(
+    int creationId,
+    PlatformViewCreatedCallback onPlatformViewCreated, {
+    required MapWidgetConfiguration widgetConfiguration,
+    MapConfiguration mapConfiguration = const MapConfiguration(),
+    MapObjects mapObjects = const MapObjects(),
+  }) => const SizedBox.expand();
+}
+
+class _Controller extends Fake implements GoogleMapController {}
+
+class _RetryFleet extends Fake implements VehicleRepository {
+  @override
+  final cache = QueryCache();
+  int attempts = 0;
+
+  @override
+  Stream<List<Vehicle>> watchFleet() => cache.watch('fleet:live', () async* {
+    if (++attempts == 1) throw StateError('REST unavailable');
+    yield <Vehicle>[];
+  });
+}
+
+void main() {
+  setUp(() {
+    final original = GoogleMapsFlutterPlatform.instance;
+    GoogleMapsFlutterPlatform.instance = _TestMaps();
+    addTearDown(() => GoogleMapsFlutterPlatform.instance = original);
+  });
+
+  testWidgets('retry reloads both fleet caches and keeps the created map', (
+    tester,
+  ) async {
+    final repo = _RetryFleet();
+    addTearDown(repo.cache.clear);
+    await tester.pumpWidget(
+      Provider<VehicleRepository>.value(
+        value: repo,
+        child: const MaterialApp(home: MapLinkageScreen()),
+      ),
+    );
+    await tester.pump();
+    final map = find.byType(GoogleMap);
+    final state = tester.state(map);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    tester.widget<GoogleMap>(map).onMapCreated!(_Controller());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    repo.cache.seed('fleet', <Vehicle>[]);
+    await tester.tap(find.text('Fleet unavailable. Try again'));
+    await tester.pump();
+    await tester.pump();
+    expect(repo.cache.peek<List<Vehicle>>('fleet'), isNull);
+    expect(repo.attempts, 2);
+    expect(find.text('No vehicles to display.'), findsOneWidget);
+    expect(tester.state(map), same(state));
+  });
+
+  for (final lite in [false, true]) {
+    testWidgets('PickupMap configures touch and zoom for liteMode=$lite', (
+      tester,
+    ) async {
+      await tester.pumpWidget(PickupMap(const [], liteMode: lite));
+      final map = tester.widget<GoogleMap>(find.byType(GoogleMap));
+      expect(map.scrollGesturesEnabled, !lite);
+      expect(map.zoomGesturesEnabled, !lite);
+      expect(map.rotateGesturesEnabled, !lite);
+      expect(map.tiltGesturesEnabled, !lite);
+      expect(map.zoomControlsEnabled, !lite);
+      if (lite) {
+        expect(map.gestureRecognizers, isEmpty);
+      } else {
+        final recognizer = map.gestureRecognizers.single.constructor();
+        expect(recognizer, isA<EagerGestureRecognizer>());
+        recognizer.dispose();
+      }
+    });
+  }
+}

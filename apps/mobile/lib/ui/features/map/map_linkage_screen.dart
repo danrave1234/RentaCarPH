@@ -1,5 +1,5 @@
-import 'dart:math' as math;
-
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -98,11 +98,18 @@ class PickupMap extends StatelessWidget {
     ),
     onMapCreated: onMapCreated,
     liteModeEnabled: liteMode,
-    zoomControlsEnabled: false,
+    gestureRecognizers: liteMode
+        ? const <Factory<OneSequenceGestureRecognizer>>{}
+        : <Factory<OneSequenceGestureRecognizer>>{
+            Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new),
+          },
+    zoomControlsEnabled: !liteMode,
     myLocationButtonEnabled: false,
     mapToolbarEnabled: false,
     scrollGesturesEnabled: !liteMode,
     zoomGesturesEnabled: !liteMode,
+    rotateGesturesEnabled: !liteMode,
+    tiltGesturesEnabled: !liteMode,
     markers: {
       for (final v in vehicles)
         Marker(
@@ -138,6 +145,13 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
   String? selectedId;
   LatLng? place;
   bool searching = false;
+
+  void _onMapCreated(GoogleMapController map) {
+    if (!mounted) return;
+    setState(() => controller = map);
+    if (pendingCamera != null) map.moveCamera(pendingCamera!);
+    pendingCamera = null;
+  }
 
   void move(LatLng point, double zoom) {
     final update = CameraUpdate.newLatLngZoom(point, zoom);
@@ -205,94 +219,72 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
               )
               .toList();
           final selected = matches.where((v) => v.id == selectedId).firstOrNull;
-          return CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Panel(
-                        color: crimson,
-                        child: Text(
-                          'Google Map Linkage: Track and monitor vehicles in real-time',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                          ),
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                child: Column(
+                  children: [
+                    TextField(
+                      textInputAction: TextInputAction.search,
+                      onChanged: (value) => setState(() {
+                        query = value;
+                        selectedId = null;
+                        place = null;
+                      }),
+                      onSubmitted: (_) => searchPlace(matches),
+                      decoration: InputDecoration(
+                        hintText: 'Search by plate, model, or Cebu address',
+                        suffixIcon: IconButton(
+                          tooltip: 'Find location',
+                          onPressed: searching
+                              ? null
+                              : () => searchPlace(matches),
+                          icon: const Icon(Icons.search),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Panel(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const SectionTitle('Fleet Location'),
-                            const SizedBox(height: 6),
-                            TextField(
-                              textInputAction: TextInputAction.search,
-                              onChanged: (value) => setState(() {
-                                query = value;
-                                selectedId = null;
-                                place = null;
-                              }),
-                              onSubmitted: (_) => searchPlace(matches),
-                              decoration: InputDecoration(
-                                hintText: 'Search vehicle (plate no., model, or Cebu address)...',
-                                suffixIcon: IconButton(
-                                  tooltip: 'Find location',
-                                  onPressed: searching
-                                      ? null
-                                      : () => searchPlace(matches),
-                                  icon: const Icon(Icons.search),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            _fleetChips(snapshot, matches, repo),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 6),
+                    _fleetChips(snapshot, matches, repo),
+                  ],
                 ),
               ),
-              SliverLayoutBuilder(
-                builder: (_, constraints) => SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: math.max(
-                      280,
-                      constraints.viewportMainAxisExtent -
-                          constraints.precedingScrollExtent,
+              Expanded(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: PickupMap(
+                        place == null ? matches : cars,
+                        selected: selected,
+                        place: place,
+                        onSelect: select,
+                        onMapCreated: _onMapCreated,
+                      ),
                     ),
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: PickupMap(
-                            place == null ? matches : cars,
-                            selected: selected,
-                            place: place,
-                            onSelect: select,
-                            onMapCreated: (map) {
-                              controller = map;
-                              if (pendingCamera != null) {
-                                map.moveCamera(pendingCamera!);
-                              }
-                              pendingCamera = null;
-                            },
-                          ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 0,
+                      child: IgnorePointer(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          child: controller == null
+                              ? const LinearProgressIndicator(
+                                  minHeight: 2,
+                                  semanticsLabel: 'Loading map',
+                                )
+                              : const SizedBox.shrink(),
                         ),
-                        if (selected != null)
-                          Positioned(
-                            left: 14,
-                            right: 14,
-                            bottom: 32,
-                            child: _pinCard(selected),
-                          ),
-                      ],
+                      ),
                     ),
-                  ),
+                    if (selected != null)
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: 32,
+                        child: _pinCard(selected),
+                      ),
+                  ],
                 ),
               ),
             ],
@@ -352,7 +344,8 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
   ) {
     if (snapshot.hasError && !snapshot.hasData) {
       return TextButton(
-        onPressed: () => repo.cache.invalidate('fleet:live'),
+        // Prefix invalidation also resubscribes the shared fleet:live stream.
+        onPressed: () => setState(() => repo.cache.invalidate('fleet')),
         child: const Text('Fleet unavailable. Try again'),
       );
     }
