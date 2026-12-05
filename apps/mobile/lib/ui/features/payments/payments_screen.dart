@@ -20,37 +20,40 @@ class PaymentsScreen extends StatelessWidget {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheet) => SingleChildScrollView(
-        padding: inset,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SectionTitle('Digital receipt'),
-            Text(p.reference),
-            gap,
-            Panel(
-              color: rose,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SectionTitle(php(p.amount)),
-                  Text(methodLabel(p.method)),
-                  StatusPill(p.status),
-                ],
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: inset,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Digital receipt'),
+              Text(p.reference),
+              gap,
+              Panel(
+                color: rose,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SectionTitle(php(p.amount)),
+                    Text(methodLabel(p.method)),
+                    StatusPill(p.status),
+                  ],
+                ),
               ),
-            ),
-            gap,
-            Text('Reservation · ${b.reference}'),
-            Text(b.vehicle?.title ?? 'Rental'),
-            Text('Pickup · ${b.address}'),
-            Text('Issued · ${dateLabel(p.created)}'),
-            if (p.paid != null) Text('Paid · ${dateLabel(p.paid!)}'),
-            gap,
-            OutlinedButton(
-              onPressed: () => Navigator.pop(sheet),
-              child: const Text('Close'),
-            ),
-          ],
+              gap,
+              Text('Reservation · ${b.reference}'),
+              Text(b.vehicle?.title ?? 'Rental'),
+              Text('Pickup · ${b.address}'),
+              Text('Issued · ${dateLabel(p.created)}'),
+              if (p.paid != null) Text('Paid · ${dateLabel(p.paid!)}'),
+              gap,
+              OutlinedButton(
+                onPressed: () => Navigator.pop(sheet),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
         ),
       ),
     );

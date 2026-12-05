@@ -36,67 +36,68 @@ class _SignUpScreenState extends State<SignUpScreen> {
   );
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        const CurvedCrimsonHeader(
-          'Create Your Account',
-          back: true,
-          centerLogo: true,
-        ),
-        Padding(
-          padding: inset,
-          child: Form(
-            key: form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                field('Full Name', Icons.person_outline, (s) => name = s),
-                field(
-                  'Email Address',
-                  Icons.mail_outline,
-                  (s) => email = s,
-                  keyboard: TextInputType.emailAddress,
-                  check: (s) => s.contains('@') ? null : 'Enter a valid email.',
-                ),
-                field(
-                  'Mobile Number',
-                  Icons.phone_outlined,
-                  (s) => phone = s,
-                  keyboard: TextInputType.phone,
-                  check: (s) => RegExp(r'^\+?[\d\s()-]{7,20}$').hasMatch(s)
-                      ? null
-                      : 'Enter a valid mobile number.',
-                ),
-                field(
-                  'Password',
-                  Icons.lock_outline,
-                  (s) => password = s,
-                  secret: true,
-                  check: (s) =>
-                      s.length >= 8 ? null : 'Use at least eight characters.',
-                ),
-                field(
-                  'Confirm Password',
-                  Icons.lock_outline,
-                  (s) => confirm = s,
-                  secret: true,
-                  check: (s) => s == password ? null : 'Passwords must match.',
-                ),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: agreed,
-                  onChanged: (v) => setState(() => agreed = v ?? false),
-                  title: const Text(
-                    'I agree to the Terms and Conditions and Privacy Policy.',
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const CurvedCrimsonHeader(
+            'Create Your Account',
+            back: true,
+            centerLogo: true,
+          ),
+          Padding(
+            padding: inset,
+            child: Form(
+              key: form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  field('Full Name', Icons.person_outline, (s) => name = s),
+                  field(
+                    'Email Address',
+                    Icons.mail_outline,
+                    (s) => email = s,
+                    keyboard: TextInputType.emailAddress,
+                    check: (s) =>
+                        s.contains('@') ? null : 'Enter a valid email.',
                   ),
-                ),
-                gap,
-                ActionButton(
-                  'Create Account',
-                  Icons.person_add_outlined,
-                  () async {
+                  field(
+                    'Mobile Number',
+                    Icons.phone_outlined,
+                    (s) => phone = s,
+                    keyboard: TextInputType.phone,
+                    check: (s) => RegExp(r'^\+?[\d\s()-]{7,20}$').hasMatch(s)
+                        ? null
+                        : 'Enter a valid mobile number.',
+                  ),
+                  field(
+                    'Password',
+                    Icons.lock_outline,
+                    (s) => password = s,
+                    secret: true,
+                    check: (s) =>
+                        s.length >= 8 ? null : 'Use at least eight characters.',
+                  ),
+                  field(
+                    'Confirm Password',
+                    Icons.lock_outline,
+                    (s) => confirm = s,
+                    secret: true,
+                    check: (s) =>
+                        s == password ? null : 'Passwords must match.',
+                  ),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: agreed,
+                    onChanged: (v) => setState(() => agreed = v ?? false),
+                    title: const Text(
+                      'I agree to the Terms and Conditions and Privacy Policy.',
+                    ),
+                  ),
+                  gap,
+                  ActionButton('Create Account', Icons.person_add_outlined, () async {
                     if (!form.currentState!.validate()) return;
                     if (!agreed) {
                       throw const FormatException(
@@ -112,13 +113,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       'Check your email to confirm your account, then sign in.',
                     );
                     Navigator.of(context).pop();
-                  },
-                ),
-              ],
+                  }),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }

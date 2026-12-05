@@ -1,4 +1,6 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
@@ -24,33 +26,41 @@ class _Client extends Fake implements SupabaseClient {
   final GoTrueClient auth = _Auth();
 }
 
+Future<(GoRouter, SessionViewModel)> pumpEntry(
+  WidgetTester tester, {
+  bool hasSeenOnboarding = false,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final client = _Client();
+  final cache = QueryCache();
+  final session = SessionViewModel(
+    client,
+    LocalNotificationService(
+      ChatNotificationRepository(SupabaseService(client), cache),
+    ),
+    cache,
+    hasSeenOnboarding: hasSeenOnboarding,
+  );
+  final router = renterRouter(session, clock: tester.binding.clock.now);
+  addTearDown(() {
+    router.dispose();
+    session.dispose();
+  });
+  await tester.pumpWidget(
+    ChangeNotifierProvider.value(
+      value: session,
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (router, session);
+}
+
 void main() {
   testWidgets(
     'first launch, slide navigation, completion and introduction replay',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final client = _Client();
-      final cache = QueryCache();
-      final session = SessionViewModel(
-        client,
-        LocalNotificationService(
-          ChatNotificationRepository(SupabaseService(client), cache),
-        ),
-        cache,
-        hasSeenOnboarding: false,
-      );
-      final router = renterRouter(session);
-      addTearDown(() {
-        router.dispose();
-        session.dispose();
-      });
-      await tester.pumpWidget(
-        ChangeNotifierProvider.value(
-          value: session,
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
-      await tester.pumpAndSettle();
+      final (router, session) = await pumpEntry(tester);
       final logo = find.byType(RentaCarLogo);
       expect(tester.widget<RentaCarLogo>(logo).height, 58);
       final image = tester.widget<Image>(
@@ -93,6 +103,37 @@ void main() {
       expect(router.state.uri.path, '/sign-in');
     },
   );
+
+  for (final onboarded in [false, true]) {
+    final path = onboarded ? '/sign-in' : '/onboarding';
+    testWidgets('Android back prompts before exiting from $path', (
+      tester,
+    ) async {
+      var exits = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') exits++;
+          return null;
+        },
+      );
+      final (router, _) = await pumpEntry(tester, hasSeenOnboarding: onboarded);
+      if (onboarded) {
+        router.push<void>('/onboarding');
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(SnackBar), findsNothing);
+      }
+      expect(router.state.uri.path, path);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Press back again to exit RentaCarPH'), findsOneWidget);
+      expect(exits, 0);
+      await tester.binding.handlePopRoute();
+      expect(exits, 1);
+    });
+  }
 
   testWidgets(
     'empty state centers its icon and text in the available viewport',

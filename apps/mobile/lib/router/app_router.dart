@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -25,7 +28,10 @@ import '../ui/features/profile/profile_screen.dart';
 import '../ui/features/settings/settings_screen.dart';
 import '../ui/view_models/renter_view_models.dart';
 
-GoRouter renterRouter(SessionViewModel session) {
+GoRouter renterRouter(
+  SessionViewModel session, {
+  DateTime Function() clock = DateTime.now,
+}) {
   final root = GlobalKey<NavigatorState>();
   return GoRouter(
     navigatorKey: root,
@@ -46,12 +52,24 @@ GoRouter renterRouter(SessionViewModel session) {
       return null;
     },
     routes: [
-      GoRoute(path: '/onboarding', builder: (_, _) => const OnboardingScreen()),
-      GoRoute(path: '/sign-in', builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: '/onboarding',
+        builder: (_, _) =>
+            _DoubleBackToExit(clock: clock, child: const OnboardingScreen()),
+      ),
+      GoRoute(
+        path: '/sign-in',
+        builder: (_, _) =>
+            _DoubleBackToExit(clock: clock, child: const SignInScreen()),
+      ),
       GoRoute(path: '/sign-up', builder: (_, _) => const SignUpScreen()),
       GoRoute(path: '/recovery', builder: (_, _) => const RecoveryScreen()),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => _Tabs(shell),
+        builder: (_, _, shell) => _DoubleBackToExit(
+          clock: clock,
+          onBack: shell.currentIndex == 0 ? null : () => shell.goBranch(0),
+          child: _Tabs(shell),
+        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -182,44 +200,113 @@ class _TabsState extends State<_Tabs> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: widget.shell,
-    bottomNavigationBar: BottomNavigationBar(
-      type: BottomNavigationBarType.fixed,
-      currentIndex: widget.shell.currentIndex,
-      selectedItemColor: red,
-      unselectedItemColor: muted,
-      selectedFontSize: 12,
-      unselectedFontSize: 12,
-      onTap: (i) {
-        widget.shell.goBranch(
-          i,
-          initialLocation: i == widget.shell.currentIndex,
-        );
-      },
-      items: const [
-        BottomNavigationBarItem(
-          icon: Icon(Icons.home_outlined),
-          activeIcon: Icon(Icons.home),
-          label: 'Home',
+    bottomNavigationBar: ColoredBox(
+      color: Colors.white,
+      child: SafeArea(
+        top: false,
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          currentIndex: widget.shell.currentIndex,
+          selectedItemColor: red,
+          unselectedItemColor: muted,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          onTap: (i) {
+            widget.shell.goBranch(
+              i,
+              initialLocation: i == widget.shell.currentIndex,
+            );
+          },
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined),
+              activeIcon: Icon(Icons.home),
+              label: 'Home',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.directions_car_outlined),
+              activeIcon: Icon(Icons.directions_car),
+              label: 'Browse',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.event_note_outlined),
+              label: 'Bookings',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet_outlined),
+              label: 'Payments',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline),
+              activeIcon: Icon(Icons.person),
+              label: 'Profile',
+            ),
+          ],
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.directions_car_outlined),
-          activeIcon: Icon(Icons.directions_car),
-          label: 'Browse',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.event_note_outlined),
-          label: 'Bookings',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.account_balance_wallet_outlined),
-          label: 'Payments',
-        ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.person_outline),
-          activeIcon: Icon(Icons.person),
-          label: 'Profile',
-        ),
-      ],
+      ),
     ),
   );
+}
+
+class _DoubleBackToExit extends StatefulWidget {
+  const _DoubleBackToExit({
+    required this.child,
+    required this.clock,
+    this.onBack,
+  });
+
+  final Widget child;
+  final VoidCallback? onBack;
+  final DateTime Function() clock;
+
+  @override
+  State<_DoubleBackToExit> createState() => _DoubleBackToExitState();
+}
+
+class _DoubleBackToExitState extends State<_DoubleBackToExit> {
+  static const window = Duration(seconds: 2);
+  DateTime? _lastBackPressed;
+
+  @override
+  void didUpdateWidget(_DoubleBackToExit oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.onBack != null) _lastBackPressed = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        ModalRoute.isFirstOf(context) != true) {
+      return widget.child;
+    }
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final onBack = widget.onBack;
+        if (onBack != null) {
+          onBack();
+          return;
+        }
+        final now = widget.clock();
+        final last = _lastBackPressed;
+        if (last != null && now.difference(last) <= window) {
+          _lastBackPressed = null;
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBackPressed = now;
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Press back again to exit RentaCarPH'),
+              duration: window,
+            ),
+          );
+      },
+      child: widget.child,
+    );
+  }
 }

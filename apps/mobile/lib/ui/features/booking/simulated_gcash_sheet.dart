@@ -25,7 +25,8 @@ Future<void> showCheckoutSheet(
     isDismissible: false,
     enableDrag: false,
     useSafeArea: true,
-    builder: (_) => SimulatedGCashSheet(draft, method, phone),
+    builder: (_) =>
+        SafeArea(top: false, child: SimulatedGCashSheet(draft, method, phone)),
   );
   if (!context.mounted) return;
   context.read<AccountViewModel>().refresh();

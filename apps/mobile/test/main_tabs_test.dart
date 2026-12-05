@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -146,39 +148,43 @@ void main() {
     await chat.events.close();
   });
 
+  Future<GoRouter> pumpTabs(WidgetTester tester) async {
+    final session = _Session(),
+        cache = QueryCache(),
+        vehicles = _Vehicles(cache);
+    final router = renterRouter(session, clock: tester.binding.clock.now);
+    addTearDown(() {
+      router.dispose();
+      session.dispose();
+      cache.clear();
+    });
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SessionViewModel>.value(value: session),
+          Provider.value(value: cache),
+          Provider<VehicleRepository>.value(value: vehicles),
+          ChangeNotifierProvider(create: (_) => AccountViewModel()),
+          ChangeNotifierProvider(create: (_) => BrowseViewModel(vehicles)),
+          Provider<AuthRepository>.value(value: _Auth()),
+          Provider<BookingRepository>.value(value: _Bookings()),
+          Provider<ChatNotificationRepository>.value(value: chat),
+          Provider<AppUpdateService>.value(value: updates),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return router;
+  }
+
   testWidgets(
-    'all five tabs keep the same header and actions above scrolling content',
+    'all five tabs minimize their sticky header and keep actions accessible',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 580));
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      final session = _Session(),
-          cache = QueryCache(),
-          vehicles = _Vehicles(cache);
-      final router = renterRouter(session);
-      addTearDown(() {
-        router.dispose();
-        session.dispose();
-        cache.clear();
-      });
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<SessionViewModel>.value(value: session),
-            Provider.value(value: cache),
-            Provider<VehicleRepository>.value(value: vehicles),
-            ChangeNotifierProvider(create: (_) => AccountViewModel()),
-            ChangeNotifierProvider(create: (_) => BrowseViewModel(vehicles)),
-            Provider<AuthRepository>.value(value: _Auth()),
-            Provider<BookingRepository>.value(value: _Bookings()),
-            Provider<ChatNotificationRepository>.value(value: chat),
-            Provider<AppUpdateService>.value(value: updates),
-          ],
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
-      await tester.pumpAndSettle();
+      final router = await pumpTabs(tester);
       final header = find.byType(CurvedCrimsonHeader);
-      final bounds = tester.getRect(header);
       final actions = find.byType(MainHeaderActions);
       final actionsBounds = tester.getRect(actions);
       for (final tab in ['Home', 'Browse', 'Bookings', 'Payments', 'Profile']) {
@@ -190,7 +196,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/${tab.toLowerCase()}');
-        expect(tester.getRect(header), bounds, reason: tab);
+        final expanded = tester.getRect(header);
         expect(tester.getRect(actions), actionsBounds, reason: tab);
         for (final label in ['Notifications', 'Messages', 'Settings']) {
           expect(find.byTooltip(label).hitTestable(), findsOneWidget);
@@ -203,7 +209,15 @@ void main() {
         await tester.drag(list, const Offset(0, -200));
         await tester.pumpAndSettle();
         expect(scroll.position.pixels, greaterThan(before), reason: tab);
-        expect(tester.getRect(header), bounds);
+        final collapsed = tester.getRect(header);
+        expect(collapsed.top, expanded.top);
+        expect(collapsed.height, lessThan(expanded.height), reason: tab);
+        if (tab == 'Bookings') {
+          expect(
+            find.text('Completed & Cancelled').hitTestable(),
+            findsOneWidget,
+          );
+        }
       }
       Badge badge() => tester.widget<Badge>(
         find.descendant(of: actions, matching: find.byType(Badge)),
@@ -239,6 +253,65 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/profile');
       }
+    },
+  );
+
+  testWidgets('tab bar consumes the bottom system inset once', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 32);
+    tester.view.padding = const FakeViewPadding(bottom: 32);
+    addTearDown(tester.view.reset);
+    await pumpTabs(tester);
+    final bar = find.byType(BottomNavigationBar);
+    expect(tester.getRect(bar).bottom, 768);
+    expect(MediaQuery.viewPaddingOf(tester.element(bar)).bottom, 0);
+    final list = find.byType(ListView).hitTestable().first;
+    expect(tester.getRect(list).bottom, tester.getRect(bar).top);
+  });
+
+  testWidgets(
+    'Android back returns to Home, prompts, and exits within two seconds',
+    (tester) async {
+      var exits = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') exits++;
+          return null;
+        },
+      );
+      final router = await pumpTabs(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomNavigationBar),
+          matching: find.text('Browse'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/browse');
+
+      Future<void> back() async {
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+
+      final prompt = find.text('Press back again to exit RentaCarPH');
+      await back();
+      expect(router.state.uri.path, '/home');
+      expect(prompt, findsNothing);
+      expect(exits, 0);
+      await back();
+      expect(prompt, findsOneWidget);
+      expect(exits, 0);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(prompt, findsNothing);
+      await back();
+      expect(prompt, findsOneWidget);
+      expect(exits, 0);
+      await back();
+      expect(exits, 1);
     },
   );
 

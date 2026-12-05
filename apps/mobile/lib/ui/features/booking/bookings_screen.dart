@@ -29,83 +29,72 @@ class BookingsScreen extends StatelessWidget {
         subtitle: 'Track upcoming, active, and past Cebu rentals.',
         maxTextLines: 1,
         actions: MainHeaderActions(),
-      ),
-      body: Column(
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            child: Material(
-              color: Colors.white,
+        footer: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+          child: TabBar(
+            labelColor: crimson,
+            unselectedLabelColor: muted,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: roseTint,
               borderRadius: BorderRadius.all(Radius.circular(24)),
-              child: TabBar(
-                labelColor: crimson,
-                unselectedLabelColor: muted,
-                dividerColor: Colors.transparent,
-                indicatorSize: TabBarIndicatorSize.tab,
-                indicator: BoxDecoration(
-                  color: roseTint,
-                  borderRadius: BorderRadius.all(Radius.circular(24)),
+            ),
+            tabs: [
+              Tab(
+                child: Text('Upcoming & Active', textAlign: TextAlign.center),
+              ),
+              Tab(
+                child: Text(
+                  'Completed & Cancelled',
+                  textAlign: TextAlign.center,
                 ),
-                tabs: [
-                  Tab(
-                    child: Text(
-                      'Upcoming & Active',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                  Tab(
-                    child: Text(
-                      'Completed & Cancelled',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
               ),
-            ),
+            ],
           ),
-          Expanded(
-            child: LiveSection<List<Booking>>(
-              load: context.read<BookingRepository>().watchBookings,
-              skeleton: const SkeletonList(BookingCardSkeleton()),
-              builder: (rows) => TabBarView(
-                children: [
-                  for (final closed in [false, true])
-                    Builder(
-                      builder: (_) {
-                        final items = rows
-                            .where((b) => b.closed == closed)
-                            .toList();
-                        if (closed) {
-                          items.sort((a, b) => b.end.compareTo(a.end));
-                        }
-                        return RefreshIndicator(
-                          onRefresh: () async {
-                            final repo = context.read<BookingRepository>();
-                            repo.cache.invalidate('bookings:${repo.db.uid}');
-                          },
-                          child: items.isEmpty
-                              ? FeedbackState(
-                                  closed ? 'No past bookings yet.' : 'Your upcoming rentals will appear here.',
-                                  icon: Icons.event_available_outlined,
-                                )
-                              : ListView.builder(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(),
-                                  padding: inset,
-                                  itemCount: items.length,
-                                  itemBuilder: (_, i) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 12),
-                                    child: _BookingCard(items[i]),
-                                  ),
-                                ),
-                        );
+        ),
+      ),
+      body: LiveSection<List<Booking>>(
+        load: context.read<BookingRepository>().watchBookings,
+        skeleton: const SkeletonList(BookingCardSkeleton()),
+        builder: (rows) => TabBarView(
+          children: [
+            for (final closed in [false, true])
+              Builder(
+                builder: (_) {
+                  final items = rows.where((b) => b.closed == closed).toList();
+                  if (closed) {
+                    items.sort((a, b) => b.end.compareTo(a.end));
+                  }
+                  return HeaderScrollPage(
+                    child: RefreshIndicator(
+                      onRefresh: () async {
+                        final repo = context.read<BookingRepository>();
+                        repo.cache.invalidate('bookings:${repo.db.uid}');
                       },
+                      child: items.isEmpty
+                          ? FeedbackState(
+                              closed
+                                  ? 'No past bookings yet.'
+                                  : 'Your upcoming rentals will appear here.',
+                              icon: Icons.event_available_outlined,
+                            )
+                          : ListView.builder(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: inset,
+                              itemCount: items.length,
+                              itemBuilder: (_, i) => Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: _BookingCard(items[i]),
+                              ),
+                            ),
                     ),
-                ],
+                  );
+                },
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );
@@ -120,7 +109,7 @@ class _BookingCard extends StatelessWidget {
       useSafeArea: true,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => _BookingAction(b, type),
+      builder: (_) => SafeArea(top: false, child: _BookingAction(b, type)),
     );
     if (saved == true && context.mounted) {
       context.read<AccountViewModel>().refresh();

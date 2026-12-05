@@ -21,26 +21,31 @@ Future<void> directions(BuildContext context, Vehicle v) async {
     context: context,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (sheet) => Padding(
-      padding: inset,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const SectionTitle('Get Directions'),
-          Text(v.address),
-          gap,
-          for (final name in ['Google Maps', 'Waze'])
-            ListTile(
-              leading: Icon(
-                name == 'Waze' ? Icons.navigation_outlined : Icons.map_outlined,
-                color: red,
+    builder: (sheet) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: inset,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SectionTitle('Get Directions'),
+            Text(v.address),
+            gap,
+            for (final name in ['Google Maps', 'Waze'])
+              ListTile(
+                leading: Icon(
+                  name == 'Waze'
+                      ? Icons.navigation_outlined
+                      : Icons.map_outlined,
+                  color: red,
+                ),
+                title: Text(name),
+                trailing: const Icon(Icons.open_in_new),
+                onTap: () => Navigator.pop(sheet, name),
               ),
-              title: Text(name),
-              trailing: const Icon(Icons.open_in_new),
-              onTap: () => Navigator.pop(sheet, name),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );

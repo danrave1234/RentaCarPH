@@ -30,45 +30,48 @@ class ProfileScreen extends StatelessWidget {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheet) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          18,
-          0,
-          18,
-          24 + MediaQuery.viewInsetsOf(sheet).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SectionTitle('Edit profile'),
-            gap,
-            TextFormField(
-              initialValue: name,
-              onChanged: (s) => name = s,
-              decoration: const InputDecoration(labelText: 'Full Name'),
-            ),
-            gap,
-            TextFormField(
-              initialValue: phone,
-              onChanged: (s) => phone = s,
-              keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(labelText: 'Mobile Number'),
-            ),
-            gap,
-            TextFormField(
-              initialValue: address,
-              onChanged: (s) => address = s,
-              decoration: const InputDecoration(labelText: 'Address'),
-            ),
-            gap,
-            ActionButton('Save changes', Icons.check, () async {
-              if (name.trim().isEmpty) {
-                throw const FormatException('Enter your full name.');
-              }
-              await sheet.read<AuthRepository>().save(name, phone, address);
-              if (sheet.mounted) Navigator.pop(sheet, true);
-            }),
-          ],
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            0,
+            18,
+            24 + MediaQuery.viewInsetsOf(sheet).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SectionTitle('Edit profile'),
+              gap,
+              TextFormField(
+                initialValue: name,
+                onChanged: (s) => name = s,
+                decoration: const InputDecoration(labelText: 'Full Name'),
+              ),
+              gap,
+              TextFormField(
+                initialValue: phone,
+                onChanged: (s) => phone = s,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Mobile Number'),
+              ),
+              gap,
+              TextFormField(
+                initialValue: address,
+                onChanged: (s) => address = s,
+                decoration: const InputDecoration(labelText: 'Address'),
+              ),
+              gap,
+              ActionButton('Save changes', Icons.check, () async {
+                if (name.trim().isEmpty) {
+                  throw const FormatException('Enter your full name.');
+                }
+                await sheet.read<AuthRepository>().save(name, phone, address);
+                if (sheet.mounted) Navigator.pop(sheet, true);
+              }),
+            ],
+          ),
         ),
       ),
     );

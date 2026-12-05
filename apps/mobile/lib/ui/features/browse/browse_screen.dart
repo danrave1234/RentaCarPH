@@ -77,7 +77,8 @@ class BrowseScreen extends StatelessWidget {
                     isScrollControlled: true,
                     useSafeArea: true,
                     showDragHandle: true,
-                    builder: (_) => _Filters(vm.filters),
+                    builder: (_) =>
+                        SafeArea(top: false, child: _Filters(vm.filters)),
                   );
                   if (result != null && context.mounted) vm.apply(result);
                 },

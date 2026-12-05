@@ -59,129 +59,136 @@ class _SignInScreenState extends State<SignInScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        const CurvedCrimsonHeader(
-          'Sign In',
-          subtitle: 'Access your RentaCarPH account.',
-          centerLogo: true,
-        ),
-        Padding(
-          padding: inset,
-          child: Form(
-            key: form,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  controller: email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.username],
-                  decoration: const InputDecoration(
-                    labelText: 'Email Address',
-                    prefixIcon: Icon(Icons.mail_outline),
-                  ),
-                  validator: (s) => s != null && s.trim().contains('@')
-                      ? null
-                      : 'Enter your email address.',
-                ),
-                gap,
-                TextFormField(
-                  controller: password,
-                  obscureText: hidden,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      tooltip: hidden ? 'Show password' : 'Hide password',
-                      onPressed: () => setState(() => hidden = !hidden),
-                      icon: Icon(
-                        hidden
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
+    body: SafeArea(
+      top: false,
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const CurvedCrimsonHeader(
+            'Sign In',
+            subtitle: 'Access your RentaCarPH account.',
+            centerLogo: true,
+          ),
+          Padding(
+            padding: inset,
+            child: Form(
+              key: form,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextFormField(
+                    controller: email,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.username],
+                    decoration: const InputDecoration(
+                      labelText: 'Email Address',
+                      prefixIcon: Icon(Icons.mail_outline),
                     ),
+                    validator: (s) => s != null && s.trim().contains('@')
+                        ? null
+                        : 'Enter your email address.',
                   ),
-                  validator: (s) =>
-                      s == null || s.isEmpty ? 'Enter your password.' : null,
-                ),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Checkbox(
-                          value: remember,
-                          onChanged: (v) =>
-                              setState(() => remember = v ?? false),
-                        ),
-                        const Text('Remember me'),
-                      ],
-                    ),
-                    TextButton(
-                      onPressed: reset,
-                      child: const Text('Forgot Password?'),
-                    ),
-                  ],
-                ),
-                ActionButton('Sign In', Icons.login, () async {
-                  if (form.currentState!.validate()) {
-                    await context.read<AuthRepository>().signIn(
-                      email.text,
-                      password.text,
-                      remember,
-                    );
-                  }
-                }),
-                const SizedBox(height: 38),
-                const Row(
-                  children: [
-                    Expanded(child: Divider(indent: 12, endIndent: 16)),
-                    Icon(Icons.directions_car_outlined, color: muted, size: 34),
-                    Icon(Icons.groups_outlined, color: crimson, size: 34),
-                    Expanded(child: Divider(indent: 16, endIndent: 12)),
-                  ],
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
-                  child: Text(
-                    'Customers and car owners can create and manage their profiles on RentaCarPH.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text("Don't have an account?"),
-                    TextButton(
-                      onPressed: () => context.push('/sign-up'),
-                      child: const Text(
-                        'Sign Up',
-                        style: TextStyle(
-                          color: crimson,
-                          fontWeight: FontWeight.bold,
+                  gap,
+                  TextFormField(
+                    controller: password,
+                    obscureText: hidden,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip: hidden ? 'Show password' : 'Hide password',
+                        onPressed: () => setState(() => hidden = !hidden),
+                        icon: Icon(
+                          hidden
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                TextButton(
-                  onPressed: () => context.push('/onboarding'),
-                  child: const Text(
-                    'View App Introduction',
-                    style: TextStyle(color: muted),
+                    validator: (s) =>
+                        s == null || s.isEmpty ? 'Enter your password.' : null,
                   ),
-                ),
-              ],
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Checkbox(
+                            value: remember,
+                            onChanged: (v) =>
+                                setState(() => remember = v ?? false),
+                          ),
+                          const Text('Remember me'),
+                        ],
+                      ),
+                      TextButton(
+                        onPressed: reset,
+                        child: const Text('Forgot Password?'),
+                      ),
+                    ],
+                  ),
+                  ActionButton('Sign In', Icons.login, () async {
+                    if (form.currentState!.validate()) {
+                      await context.read<AuthRepository>().signIn(
+                        email.text,
+                        password.text,
+                        remember,
+                      );
+                    }
+                  }),
+                  const SizedBox(height: 38),
+                  const Row(
+                    children: [
+                      Expanded(child: Divider(indent: 12, endIndent: 16)),
+                      Icon(
+                        Icons.directions_car_outlined,
+                        color: muted,
+                        size: 34,
+                      ),
+                      Icon(Icons.groups_outlined, color: crimson, size: 34),
+                      Expanded(child: Divider(indent: 16, endIndent: 12)),
+                    ],
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(20, 12, 20, 22),
+                    child: Text(
+                      'Customers and car owners can create and manage their profiles on RentaCarPH.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text("Don't have an account?"),
+                      TextButton(
+                        onPressed: () => context.push('/sign-up'),
+                        child: const Text(
+                          'Sign Up',
+                          style: TextStyle(
+                            color: crimson,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/onboarding'),
+                    child: const Text(
+                      'View App Introduction',
+                      style: TextStyle(color: muted),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 }
