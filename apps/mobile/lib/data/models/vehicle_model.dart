@@ -1,3 +1,4 @@
+import 'chat_model.dart';
 import 'profile_model.dart';
 
 const vehicleCategories = [
@@ -31,9 +32,12 @@ class Vehicle {
   final int seats, year, reviewCount;
   final List<String> images;
   final bool verified, featured;
+  late final ChatVendorProfile vendorProfile;
   String get title => '$brand $model';
 
-  Vehicle.fromJson(Json row)
+  Vehicle.fromJson(Json row) : this._(row, row['vendors'] as Json? ?? const {});
+
+  Vehicle._(Json row, Json vendorRow)
     : id = row['id'],
       vendorId = row['vendor_id'],
       brand = row['brand'],
@@ -56,10 +60,17 @@ class Vehicle {
       reviewCount = row['review_count'] ?? 0,
       featured = row['is_featured'] ?? false,
       vendor =
-          row['vendor_name'] ??
-          row['vendors']?['business_name'] ??
-          'Rental partner',
+          row['vendor_name'] ?? vendorRow['business_name'] ?? 'Rental partner',
       verified =
           row['vendor_verified'] ??
-          (row['vendors']?['verification_status'] == 'verified');
+          (vendorRow['verification_status'] == 'verified') {
+    vendorProfile = ChatVendorProfile.fromVendorJson({
+      ...vendorRow,
+      'id': vendorRow['id'] ?? vendorId,
+      'business_name': vendor,
+      'verification_status':
+          vendorRow['verification_status'] ??
+          (verified ? 'verified' : 'unverified'),
+    });
+  }
 }

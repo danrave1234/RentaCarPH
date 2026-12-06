@@ -2,14 +2,13 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Bell,
   CalendarDays,
@@ -28,11 +27,12 @@ import {
   WalletCards,
   X,
 } from "lucide-react";
-import type { Tables } from "@rentacarph/shared";
+import { formatRelativeTime, type Tables } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
-import { clearAdminCache, useLive, useResource, useAction } from "@/lib/data";
+import { clearAdminCache, useAction } from "@/lib/data";
+import { alertDestination, useAdminNotifications } from "@/lib/notifications";
 import { Brand } from "./brand";
-import { Notice } from "./ui";
+import { Avatar, Notice } from "./ui";
 
 const links = [
   ["/dashboard", "Dashboard", LayoutDashboard],
@@ -49,7 +49,7 @@ const links = [
 ] as const;
 const AdminContext = createContext<{
   profile: Tables<"profiles">;
-  refreshUnread: (remaining: number) => void;
+  notifications: ReturnType<typeof useAdminNotifications>;
 } | null>(null);
 export function useAdmin() {
   const admin = useContext(AdminContext);
@@ -65,12 +65,26 @@ export function Shell({
   children: React.ReactNode;
 }) {
   const path = usePathname();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [drawer, setDrawer] = useState(false);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [panel, setPanel] = useState<"notifications" | "account" | null>(null);
+  const notificationsRef = useRef<HTMLDivElement>(null);
+  const bellTrigger = useRef<HTMLButtonElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
   const accountTrigger = useRef<HTMLButtonElement>(null);
+  const notifications = useAdminNotifications(admin.id);
+  const { source, action, markRead } = notifications;
+  const count = source.data?.filter((alert) => !alert.is_read).length ?? 0;
+  const unreadBadge = count > 99 ? "99+" : count;
+  const notificationsOpen = panel === "notifications";
+  const accountOpen = panel === "account";
+  const adminName = admin.full_name || admin.email;
+  const avatar = admin.avatar_url?.trim()
+    ? <Avatar name={adminName} src={admin.avatar_url} />
+    : <ShieldCheck size={20} />;
   const logout = useAction();
   function signOut() {
     void logout.run(async () => {
@@ -80,23 +94,16 @@ export function Shell({
       window.location.replace("/login");
     });
   }
-  const getCount = useCallback(async () => {
-    const r = await client()
-      .from("notifications")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", admin.id)
-      .eq("is_read", false);
-    if (r.error) throw new Error(r.error.message);
-    return r.count ?? 0;
-  }, [admin.id]);
-  const unread = useResource(getCount, "unread:" + admin.id);
-  const [readUpdate, setReadUpdate] = useState<{ count: number; updatedAt: number } | null>(null);
-  const count = readUpdate?.updatedAt === unread.updatedAt ? readUpdate.count : unread.data;
-  function refreshUnread(remaining: number) {
-    setReadUpdate({ count: remaining, updatedAt: unread.updatedAt });
-    unread.refresh();
+  function openAlert(alert: Tables<"notifications">) {
+    const origin = window.location.href;
+    const navigate = () => {
+      if (window.location.href !== origin) return;
+      setPanel(null);
+      router.push(alertDestination(alert));
+    };
+    if (alert.is_read) navigate();
+    else markRead(alert.id, navigate);
   }
-  useLive("notifications", unread.refresh, "user_id=eq." + admin.id);
   useEffect(() => {
     const db = client();
     const { data } = db.auth.onAuthStateChange((event, session) => {
@@ -113,27 +120,31 @@ export function Shell({
   }, [drawer]);
   useEffect(() => {
     setDrawer(false);
-    setAccountOpen(false);
-  }, [path]);
+    setPanel(null);
+  }, [path, searchParams]);
   useEffect(() => {
-    if (!accountOpen) return;
-    function dismissOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !accountRef.current?.contains(event.target))
-        setAccountOpen(false);
+    if (!panel) return;
+    const container = panel === "account" ? accountRef : notificationsRef;
+    const trigger = panel === "account" ? accountTrigger : bellTrigger;
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !container.current?.contains(event.target))
+        setPanel(null);
     }
     function dismissOnEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setAccountOpen(false);
-        accountTrigger.current?.focus();
+        setPanel(null);
+        trigger.current?.focus();
       }
     }
     document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("focusin", dismissOutside);
     document.addEventListener("keydown", dismissOnEscape);
     return () => {
       document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("focusin", dismissOutside);
       document.removeEventListener("keydown", dismissOnEscape);
     };
-  }, [accountOpen]);
+  }, [panel]);
   const nav = (
     <>
       <div className="sidebar-brand">
@@ -169,7 +180,7 @@ export function Shell({
   );
   return (
     <AdminContext.Provider
-      value={{ profile: admin, refreshUnread }}
+      value={{ profile: admin, notifications }}
     >
       <aside className="sidebar desktop-sidebar no-print">{nav}</aside>
       <dialog
@@ -210,52 +221,109 @@ export function Shell({
             {links.find((l) => l[0] === path)?.[1] ?? "Dashboard"}
           </div>
           <div className="header-account">
-            <Link
-              className="bell"
-              href="/notifications"
-              aria-label={
-                "Notifications" +
-                (count !== null ? ", " + count + " unread" : "")
-              }
-            >
-              <Bell size={20} />
-              {!!count && <b>{count > 99 ? "99+" : count}</b>}
-            </Link>
-            <div className="account-menu" ref={accountRef} onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
-            }}>
+            <div className="notification-menu" ref={notificationsRef}>
+              <button
+                type="button"
+                ref={bellTrigger}
+                className="bell"
+                aria-label={source.data ? `Notifications, ${count} unread` : "Notifications"}
+                aria-current={path === "/notifications" ? "page" : undefined}
+                aria-expanded={notificationsOpen}
+                aria-controls="notification-panel"
+                onClick={() => setPanel((current) => current === "notifications" ? null : "notifications")}
+              >
+                <Bell size={21} aria-hidden />
+                {count > 0 && <b aria-hidden>{unreadBadge}</b>}
+              </button>
+              <section
+                id="notification-panel"
+                className="topbar-panel notification-panel"
+                aria-labelledby="notification-panel-title"
+                hidden={!notificationsOpen}
+              >
+                <div className="notification-header">
+                  <h2 id="notification-panel-title">Notifications</h2>
+                  {count > 0 && (
+                    <button
+                      type="button"
+                      className="notification-mark-read"
+                      disabled={action.busy}
+                      onClick={() => {
+                        bellTrigger.current?.focus();
+                        markRead();
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  )}
+                </div>
+                <Notice error={source.error} retry={source.refresh} />
+                <Notice error={action.error} />
+                {source.data?.length ? (
+                  <ul className="notification-list">
+                    {source.data.slice(0, 5).map((alert) => (
+                      <li key={alert.id}>
+                        <button
+                          className={alert.is_read ? "notification-row" : "notification-row unread"}
+                          type="button"
+                          disabled={action.busy}
+                          onClick={() => openAlert(alert)}
+                        >
+                          <strong>{alert.title}</strong>
+                          <small>
+                            {!alert.is_read && <span className="sr-only">Unread. </span>}
+                            <time dateTime={alert.created_at}>{formatRelativeTime(alert.created_at)}</time>
+                          </small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : source.data ? (
+                  <p className="notification-empty">No alerts to show.</p>
+                ) : !source.error && (
+                  <p className="notification-empty" role="status">Loading alerts…</p>
+                )}
+                <Link className="notification-footer" href="/notifications" onClick={() => setPanel(null)}>
+                  View all notifications
+                </Link>
+              </section>
+            </div>
+            <div className="account-menu" ref={accountRef}>
               <button
                 type="button"
                 ref={accountTrigger}
                 className="account"
-                aria-label={`System Administrator account for ${admin.full_name || admin.email}`}
+                aria-label={`System Administrator account for ${adminName}`}
                 aria-expanded={accountOpen}
                 aria-controls="account-panel"
-                onClick={() => setAccountOpen(!accountOpen)}
+                onClick={() => setPanel((current) => current === "account" ? null : "account")}
               >
-                <span className="account-icon"><ShieldCheck size={20} /></span>
+                <span className="account-icon" aria-hidden>{avatar}</span>
                 <span className="account-label">
                   <strong>System Administrator</strong>
-                  <small>{admin.full_name || admin.email}</small>
+                  <small>{adminName}</small>
                 </span>
-                <ChevronDown className="account-chevron" size={14} />
+                <ChevronDown className="account-chevron" size={14} aria-hidden />
               </button>
-              <div id="account-panel" className="account-panel" hidden={!accountOpen}>
+              <div id="account-panel" className="topbar-panel account-panel" hidden={!accountOpen}>
                 <div className="account-details">
-                  <strong>{admin.full_name || admin.email}</strong>
-                  <small>{admin.email}</small>
-                  <span>Administrator</span>
+                  <span className="account-icon" aria-hidden>{avatar}</span>
+                  <div className="account-identity">
+                    <strong>{adminName}</strong>
+                    <small>{admin.email}</small>
+                    <span className="account-role">Administrator</span>
+                  </div>
                 </div>
-                <Link href="/settings" onClick={() => setAccountOpen(false)}>
-                  <Settings size={17} /> Account Settings
+                <Link href="/settings" onClick={() => setPanel(null)}>
+                  <Settings size={17} aria-hidden /> Account Settings
                 </Link>
-                <Link href="/notifications" onClick={() => setAccountOpen(false)}>
-                  <Bell size={17} /> Notifications
-                  {count !== null && <span className="menu-count" aria-label={`${count} unread`}>{count}</span>}
+                <Link href="/notifications" onClick={() => setPanel(null)}>
+                  <Bell size={17} aria-hidden /> Notifications
+                  {count > 0 && <span className="menu-count" aria-label={`${count} unread`}>{unreadBadge}</span>}
                 </Link>
                 <hr />
                 <button className="account-logout" type="button" disabled={logout.busy} onClick={signOut}>
-                  <LogOut size={17} /> Log Out
+                  <LogOut size={17} aria-hidden /> Log Out
                 </button>
                 <Notice error={logout.error} />
               </div>

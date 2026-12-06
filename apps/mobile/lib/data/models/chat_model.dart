@@ -26,6 +26,8 @@ class ChatVendorProfile {
     return ChatVendorProfile._(vendor, row['bookings'] as Json?);
   }
 
+  ChatVendorProfile.fromVendorJson(Json vendor) : this._(vendor, null);
+
   ChatVendorProfile._(Json vendor, Json? booking)
     : vendorId = vendor['id'],
       businessName = vendor['business_name'],

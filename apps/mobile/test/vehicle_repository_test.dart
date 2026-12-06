@@ -11,6 +11,8 @@ import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'fixtures/vehicle.dart';
+
 class _FleetService extends SupabaseService {
   final changes = StreamController<List<Json>>.broadcast();
   _FleetService(super.client);
@@ -20,6 +22,61 @@ class _FleetService extends SupabaseService {
 }
 
 void main() {
+  test(
+    'vehicle detail loads the full vendor despite a cached preview',
+    () async {
+      final preview = Vehicle.fromJson({
+        ...testVehicleRow('car'),
+        'vendors': {
+          'business_name': 'Cebu Rentals',
+          'verification_status': 'verified',
+        },
+      });
+      expect(preview.vendor, 'Cebu Rentals');
+      expect(preview.verified, isTrue);
+      expect(preview.vendorProfile.vendorId, preview.vendorId);
+      expect(preview.vendorProfile.logoUrl, isNull);
+
+      final client = SupabaseClient(
+        'https://example.test',
+        'test-key',
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/rest/v1/vehicles');
+          expect(
+            request.url.queryParameters['select'],
+            '*,vendors(id,business_name,business_email,business_phone,'
+            'business_address,description,logo_url,verification_status,registered_at,'
+            'owner:profiles!vendors_owner_user_id_fkey(full_name,avatar_url))',
+          );
+          return http.Response(
+            jsonEncode({
+              ...testVehicleRow('car'),
+              'vendors': {
+                'id': 'vendor',
+                'business_name': 'Cebu Rentals',
+                'verification_status': 'verified',
+                'logo_url': 'https://example.test/logo.png',
+                'owner': {'avatar_url': 'https://example.test/owner.png'},
+              },
+            }),
+            200,
+            request: request,
+          );
+        }),
+      );
+      addTearDown(client.dispose);
+      final cache = QueryCache()..seed('vehicle:car', preview);
+      final repo = VehicleRepository(SupabaseService(client), cache);
+      final detail = await repo.detail('car');
+      expect(detail.vendorProfile.logoUrl, 'https://example.test/logo.png');
+      expect(
+        detail.vendorProfile.ownerAvatarUrl,
+        'https://example.test/owner.png',
+      );
+      expect(await repo.detail('car'), same(detail));
+    },
+  );
+
   test(
     'REST supplies the fleet before Realtime and survives live errors',
     () async {

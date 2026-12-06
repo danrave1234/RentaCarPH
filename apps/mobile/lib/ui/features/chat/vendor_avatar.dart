@@ -22,6 +22,7 @@ class VendorAvatar extends StatelessWidget {
     Widget photo(String url, Widget onError) => CachedNetworkImage(
       imageUrl: url,
       fit: BoxFit.cover,
+      filterQuality: FilterQuality.medium,
       placeholder: (_, _) => fallback,
       errorWidget: (_, _, _) => onError,
     );

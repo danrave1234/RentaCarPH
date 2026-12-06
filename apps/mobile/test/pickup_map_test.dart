@@ -12,6 +12,7 @@ import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
 import 'package:rentacarph_mobile/data/services/google_maps_service.dart';
 import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
 import 'package:rentacarph_mobile/ui/features/browse/vehicle_detail_screen.dart';
+import 'package:rentacarph_mobile/ui/features/chat/vendor_avatar.dart';
 import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
 
 import 'fixtures/header_actions.dart';
@@ -39,6 +40,10 @@ class _Geocoder extends Fake implements GoogleMapsService {
 }
 
 class _VehicleDetails extends Fake implements VehicleRepository {
+  _VehicleDetails({this.vendor});
+
+  final Json? vendor;
+
   @override
   final cache = QueryCache();
   @override
@@ -47,7 +52,8 @@ class _VehicleDetails extends Fake implements VehicleRepository {
     () => Stream.value([testVehicle('one'), testVehicle('two')]),
   );
   @override
-  Future<Vehicle> detail(String id) async => testVehicle(id);
+  Future<Vehicle> detail(String id) async =>
+      Vehicle.fromJson({...testVehicleRow(id), 'vendors': vendor});
   @override
   Future<List<Json>> reviews(String id) async => [];
 }
@@ -168,6 +174,68 @@ void main() {
       find.textContaining(RegExp('book this vehicle', caseSensitive: false)),
       findsNothing,
     );
+  });
+
+  testWidgets('vehicle rental partner card opens the vendor profile', (
+    tester,
+  ) async {
+    const ownerAvatar = 'https://example.test/owner.png';
+    final repo = _VehicleDetails(
+      vendor: {
+        'id': 'vendor',
+        'business_name': 'Cebu Rentals',
+        'verification_status': 'verified',
+        'business_phone': '+63 (917) 555-0123',
+        'business_email': 'office@example.com',
+        'business_address': 'Lahug, Cebu',
+        'description': 'Family-run car rentals',
+        'registered_at': '2025-03-10T18:00:00Z',
+        'owner': {'full_name': 'Alex Cruz', 'avatar_url': ownerAvatar},
+      },
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<VehicleRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => AccountViewModel()),
+          ...headerActionProviders(),
+        ],
+        child: const MaterialApp(home: VehicleDetailScreen('car')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = find.widgetWithText(ListTile, 'View profile');
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    expect(find.text('Rental Partner'), findsOneWidget);
+    expect(find.text('Verified Vendor'), findsOneWidget);
+    final avatar = find.descendant(
+      of: card,
+      matching: find.byType(VendorAvatar),
+    );
+    expect(tester.widget<VendorAvatar>(avatar).ownerAvatarUrl, ownerAvatar);
+
+    await tester.tap(avatar);
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    for (final value in [
+      'Vendor Profile',
+      'Cebu Rentals',
+      'Verified Vendor',
+      'Owner · Alex Cruz',
+      'office@example.com',
+      '+63 (917) 555-0123',
+      'Lahug, Cebu',
+      'Family-run car rentals',
+      'Mar 11, 2025',
+    ]) {
+      expect(
+        find.descendant(of: sheet, matching: find.text(value)),
+        findsOneWidget,
+      );
+    }
+    final phone = find.widgetWithText(ListTile, 'Business phone');
+    expect(tester.widget<ListTile>(phone).onTap, isNotNull);
   });
 
   for (final lite in [false, true]) {

@@ -382,12 +382,14 @@ export function PagedTable<T extends { id: string }>({
 export function Modal({
   title,
   sub,
+  avatar,
   close,
   children,
   busy = false,
 }: {
   title: string;
   sub?: string;
+  avatar?: ReactNode;
   close: () => void;
   children: ReactNode;
   busy?: boolean;
@@ -414,9 +416,12 @@ export function Modal({
     >
       <div className="modal-inner">
         <div className="modal-head">
-          <div>
-            <h2 id={titleId}>{title}</h2>
-            {sub && <p>{sub}</p>}
+          <div className={avatar ? "identity" : undefined}>
+            {avatar}
+            <div>
+              <h2 id={titleId}>{title}</h2>
+              {sub && <p>{sub}</p>}
+            </div>
           </div>
           <button
             type="button"
@@ -445,16 +450,52 @@ export function Details({ items }: { items: [string, ReactNode][] }) {
     </dl>
   );
 }
-export function Initial({ name }: { name: string }) {
+function AvatarImage({
+  sources,
+  children,
+}: {
+  sources: string[];
+  children: ReactNode;
+}) {
+  const [index, setIndex] = useState(0);
+  const src = sources[index];
+  return src ? (
+    <img key={src} src={src} alt="" onError={() => setIndex(index + 1)} />
+  ) : (
+    children
+  );
+}
+
+export function Avatar({
+  name,
+  src,
+  fallbackSrc,
+  size = "medium",
+}: {
+  name: string;
+  src?: string | null;
+  fallbackSrc?: string | null;
+  size?: "small" | "medium" | "large";
+}) {
+  const sources = [
+    ...new Set(
+      [src?.trim(), fallbackSrc?.trim()].filter(
+        (source): source is string => Boolean(source),
+      ),
+    ),
+  ];
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join("")
+    .toUpperCase();
   return (
-    <span className="initial" aria-hidden>
-      {name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()}
+    <span className={`avatar avatar-${size}`} aria-hidden="true">
+      <AvatarImage key={JSON.stringify(sources)} sources={sources}>
+        {initials || "?"}
+      </AvatarImage>
     </span>
   );
 }

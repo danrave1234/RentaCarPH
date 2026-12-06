@@ -20,6 +20,7 @@ import {
   type Booking,
 } from "@/lib/data";
 import {
+  Avatar,
   Details,
   Hero,
   Modal,
@@ -54,9 +55,29 @@ function BookingDetail({
       <Pill value={b.status} />
       <Details
         items={[
-          ["Renter", b.renter?.full_name],
+          [
+            "Renter",
+            b.renter && (
+              <span className="identity">
+                <Avatar name={b.renter.full_name} src={b.renter.avatar_url} />
+                {b.renter.full_name}
+              </span>
+            ),
+          ],
           ["Renter contact", b.renter?.phone ?? b.renter?.email],
-          ["Vendor", b.vendor?.business_name],
+          [
+            "Vendor",
+            b.vendor && (
+              <span className="identity">
+                <Avatar
+                  name={b.vendor.business_name}
+                  src={b.vendor.logo_url}
+                  fallbackSrc={b.vendor.owner?.avatar_url}
+                />
+                {b.vendor.business_name}
+              </span>
+            ),
+          ],
           [
             "Vehicle",
             vehicleName(b.vehicle) + " · " + (b.vehicle?.plate_number ?? ""),
@@ -197,10 +218,29 @@ export default function Reservations() {
             render={(b) => (
               <>
                 <td className="ref">{b.booking_ref}</td>
-                <td>{b.renter?.full_name}</td>
                 <td>
-                  <strong>{vehicleName(b.vehicle)}</strong>
-                  <small>{b.vendor?.business_name}</small>
+                  {b.renter && (
+                    <div className="identity">
+                      <Avatar name={b.renter.full_name} src={b.renter.avatar_url} />
+                      {b.renter.full_name}
+                    </div>
+                  )}
+                </td>
+                <td>
+                  <div>
+                    <strong>{vehicleName(b.vehicle)}</strong>
+                    {b.vendor && (
+                      <small className="identity">
+                        <Avatar
+                          name={b.vendor.business_name}
+                          src={b.vendor.logo_url}
+                          fallbackSrc={b.vendor.owner?.avatar_url}
+                          size="small"
+                        />
+                        {b.vendor.business_name}
+                      </small>
+                    )}
+                  </div>
                 </td>
                 <td>{formatDateRange(b.pickup_at, b.return_at)}</td>
                 <td>{formatPHP(b.total_amount, true)}</td>

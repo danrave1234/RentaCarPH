@@ -69,6 +69,14 @@ class VehicleRepository {
   );
 
   static const listing = '*,vendors(business_name,verification_status)';
+  static const _detailListing =
+      '*,vendors(id,business_name,business_email,business_phone,'
+      'business_address,description,logo_url,verification_status,registered_at,'
+      'owner:profiles!vendors_owner_user_id_fkey(full_name,avatar_url))';
+
+  // Fleet and search seed previews under vehicle:$id.
+  static String detailKey(String id) => 'vehicle:$id:detail';
+
   Future<List<Vehicle>> fleet({bool force = false}) => cache.fetch(
     'fleet',
     () async {
@@ -92,9 +100,13 @@ class VehicleRepository {
   });
 
   Future<Vehicle> detail(String id) => cache.fetch(
-    'vehicle:$id',
+    detailKey(id),
     () async => Vehicle.fromJson(
-      await db.client.from('vehicles').select(listing).eq('id', id).single(),
+      await db.client
+          .from('vehicles')
+          .select(_detailListing)
+          .eq('id', id)
+          .single(),
     ),
   );
   Future<List<Json>> reviews(String id) => cache.fetch(

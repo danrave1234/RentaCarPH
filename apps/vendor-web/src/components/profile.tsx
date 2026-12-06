@@ -10,6 +10,7 @@ import { useAccount, useSession } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
 import { Alert, Field, Modal, Status, useAction, FeedSkeleton } from "./ui";
 import { FilePreview } from "./file-preview";
+import { AvatarCropModal } from "./image-cropper";
 
 function EditBusiness({ close }: { close: () => void }) {
   const { vendor, user } = useAccount();
@@ -82,7 +83,6 @@ export function Profile() {
   const logoInput = useRef<HTMLInputElement>(null);
   const permitInput = useRef<HTMLInputElement>(null);
   const [logo, setLogo] = useState<File | null>(null);
-  const logoUpload = useAction();
   const docs = useRows(getDocuments, vendor.id, "verification_documents");
   const latestPermit = docs.data?.find((d) => d.doc_type === "business_permit");
   const replacing = latestPermit?.status === "rejected";
@@ -126,28 +126,17 @@ export function Profile() {
             e.target.value = "";
           }}
         />
-        <button className="btn" disabled={logoUpload.busy} onClick={() => logoInput.current?.click()}>
-          <Upload size={16} />
-          {vendor.logo_url ? "Change Photo" : "Upload Photo"}
-        </button>
+        <div className="profile-photo-upload">
+          <button className="btn" aria-describedby="profile-photo-size" onClick={() => logoInput.current?.click()}>
+            <Upload size={16} />
+            {vendor.logo_url ? "Change Photo" : "Upload Photo"}
+          </button>
+          <small id="profile-photo-size">Recommended: 512 × 512 px (1:1)</small>
+        </div>
         <button className="btn" onClick={() => setEditing(true)}>
           <Pencil size={16} />
           Edit Profile
         </button>
-        {logo && (
-          <div className="logo-preview">
-            <FilePreview file={logo} onRemove={() => setLogo(null)} disabled={logoUpload.busy} />
-            <button className="btn primary" disabled={logoUpload.busy}
-              onClick={() => void logoUpload.run(async () => {
-                await saveVendorLogo(user.id, vendor.id, logo);
-                reload();
-                setLogo(null);
-              })}>
-              {logoUpload.busy ? "Uploading…" : "Save photo"}
-            </button>
-            {logoUpload.error && <Alert>{logoUpload.error}</Alert>}
-          </div>
-        )}
       </section>
       <section className="card">
         <div className="card-heading">
@@ -251,6 +240,17 @@ export function Profile() {
         </div>
       </section>
       {editing && <EditBusiness close={() => setEditing(false)} />}
+      {logo && (
+        <AvatarCropModal
+          file={logo}
+          onCancel={() => setLogo(null)}
+          onConfirm={async (croppedFile) => {
+            await saveVendorLogo(user.id, vendor.id, croppedFile);
+            reload();
+            setLogo(null);
+          }}
+        />
+      )}
     </div>
   );
 }

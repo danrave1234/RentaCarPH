@@ -23,9 +23,9 @@ import {
 import { client } from "@/lib/supabase";
 import { checked, collect, matches, useAction, useResource } from "@/lib/data";
 import {
+  Avatar,
   Details,
   Hero,
-  Initial,
   Metrics,
   Modal,
   Notice,
@@ -43,7 +43,7 @@ const loadVendors = () =>
     client()
       .from("vendors")
       .select(
-        "*,owner:profiles!vendors_owner_user_id_fkey(email,full_name,phone)",
+        "*,owner:profiles!vendors_owner_user_id_fkey(email,full_name,phone,avatar_url)",
       )
       .order("registered_at", { ascending: false })
       .order("id"),
@@ -91,6 +91,14 @@ function Review({
     <Modal
       title={vendor ? "Vendor verification" : "Renter KYC review"}
       sub={vendor?.business_name ?? renter?.full_name}
+      avatar={
+        <Avatar
+          name={vendor?.business_name ?? renter?.full_name ?? ""}
+          src={vendor ? vendor.logo_url : renter?.avatar_url}
+          fallbackSrc={vendor?.owner?.avatar_url}
+          size="large"
+        />
+      }
       close={close}
       busy={action.busy}
     >
@@ -294,6 +302,14 @@ function VendorForm({ vendor, close, done }: { vendor?: Vendor } & ModalProps) {
     <Modal
       title={vendor ? "Edit vendor" : "Add New Vendor"}
       sub={vendor?.business_name}
+      avatar={vendor && (
+        <Avatar
+          name={vendor.business_name}
+          src={vendor.logo_url}
+          fallbackSrc={vendor.owner?.avatar_url}
+          size="large"
+        />
+      )}
       close={close}
       busy={action.busy}
     >
@@ -532,7 +548,11 @@ export function Vendors() {
                 <td>{i + 1}</td>
                 <td>
                   <div className="identity">
-                    <Initial name={v.business_name} />
+                    <Avatar
+                      name={v.business_name}
+                      src={v.logo_url}
+                      fallbackSrc={v.owner?.avatar_url}
+                    />
                     <strong>{v.business_name}</strong>
                   </div>
                 </td>
@@ -655,7 +675,10 @@ export function Customers() {
             render={(r) => (
               <>
                 <td>
-                  <strong>{r.full_name}</strong>
+                  <div className="identity">
+                    <Avatar name={r.full_name} src={r.avatar_url} />
+                    <strong>{r.full_name}</strong>
+                  </div>
                 </td>
                 <td>{r.email}</td>
                 <td>{r.phone ?? "—"}</td>

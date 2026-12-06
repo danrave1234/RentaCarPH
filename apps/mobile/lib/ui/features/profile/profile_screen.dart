@@ -131,12 +131,9 @@ class ProfileScreen extends StatelessWidget {
                         'Change avatar',
                         Icons.photo_camera_outlined,
                         () async {
-                          final file = await pickAttachment(
-                            context,
-                            photoOnly: true,
-                          );
-                          if (file == null) return;
-                          await repo.avatar(file);
+                          final cropped = await pickAvatarAttachment(context);
+                          if (cropped == null || !context.mounted) return;
+                          await repo.avatar(cropped);
                         },
                       ),
                     ],

@@ -15,6 +15,15 @@ class Attachment {
   final Uint8List bytes;
   Attachment._(this.name, this.mime, this.bytes, this.path);
 
+  factory Attachment.fromBytes({
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+  }) {
+    _checkSize(bytes.length);
+    return Attachment._(name, mime, bytes, null);
+  }
+
   static void _checkSize(int size) {
     if (size > maxBytes) {
       throw const FormatException('File must be 10 MB or smaller.');

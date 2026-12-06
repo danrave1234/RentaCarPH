@@ -1,6 +1,10 @@
+import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
 
-Vehicle testVehicle(String id, {bool featured = false}) => Vehicle.fromJson({
+Vehicle testVehicle(String id, {bool featured = false}) =>
+    Vehicle.fromJson(testVehicleRow(id, featured: featured));
+
+Json testVehicleRow(String id, {bool featured = false}) => {
   'id': id,
   'is_featured': featured,
   'vendor_id': 'vendor',
@@ -18,4 +22,4 @@ Vehicle testVehicle(String id, {bool featured = false}) => Vehicle.fromJson({
   'lng': 123.9,
   'daily_rate': 1800,
   'cdw_rate': 100,
-});
+};

@@ -29,6 +29,7 @@ import {
 } from "@/lib/data";
 import { client } from "@/lib/supabase";
 import {
+  Avatar,
   Empty,
   Hero,
   FeedSkeleton,
@@ -150,6 +151,7 @@ export default function Dashboard() {
             heads={[
               "Booking Ref. No.",
               "Customer",
+              "Vendor",
               "Vehicle",
               "Rental Period",
               "Status",
@@ -162,7 +164,35 @@ export default function Dashboard() {
                     {b.booking_ref}
                   </Link>
                 </td>
-                <td>{b.renter?.full_name}</td>
+                <td>
+                  {b.renter ? (
+                    <div className="identity">
+                      <Avatar
+                        name={b.renter.full_name}
+                        src={b.renter.avatar_url}
+                        size="small"
+                      />
+                      {b.renter.full_name}
+                    </div>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td>
+                  {b.vendor ? (
+                    <div className="identity">
+                      <Avatar
+                        name={b.vendor.business_name}
+                        src={b.vendor.logo_url}
+                        fallbackSrc={b.vendor.owner?.avatar_url}
+                        size="small"
+                      />
+                      {b.vendor.business_name}
+                    </div>
+                  ) : (
+                    "—"
+                  )}
+                </td>
                 <td>{vehicleName(b.vehicle)}</td>
                 <td>{formatDateRange(b.pickup_at, b.return_at)}</td>
                 <td>

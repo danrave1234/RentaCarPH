@@ -214,8 +214,7 @@ form {
 .doc-details,
 .profile-heading,
 .pagination,
-.pagination > div,
-.thread-head {
+.pagination > div {
   @apply flex items-center;
 }
 .actions,
@@ -317,6 +316,8 @@ form {
   margin-left: 16rem;
 }
 .topbar {
+  position: relative;
+  z-index: 10;
   height: 74px;
   padding: 0 clamp(18px, 2.4vw, 42px);
   background: white;
@@ -333,16 +334,20 @@ form {
   letter-spacing: -0.035em;
 }
 .header-account {
-  gap: 16px;
+  position: relative;
+  gap: 0.75rem;
   flex-shrink: 0;
+}
+.notification-menu {
+  position: relative;
 }
 .bell {
   position: relative;
   color: #514b50;
   border: 1px solid var(--line);
   border-radius: 50%;
-  width: 42px;
-  height: 42px;
+  width: 2.65rem;
+  height: 2.65rem;
   display: grid;
   place-items: center;
 }
@@ -365,19 +370,22 @@ form {
 }
 .account-menu {
   position: relative;
-  border-left: 1px solid var(--line);
-  padding-left: 12px;
 }
 .account {
-  gap: 10px;
-  padding: 5px 8px;
-  border-radius: 10px;
+  gap: 0.55rem;
+  padding: 0.34rem 0.65rem 0.34rem 0.38rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
   text-align: left;
 }
 .account:hover,
 .account[aria-expanded="true"],
-.bell:hover {
-  background: #faf5f5;
+.bell:hover,
+.bell[aria-current="page"],
+.bell[aria-expanded="true"] {
+  background: var(--rose);
+  border-color: #f0d8db;
+  color: var(--brand);
 }
 .account-label {
   max-width: 15rem;
@@ -400,7 +408,7 @@ form {
 }
 .account-icon,
 .icon-box,
-.initial,
+.avatar,
 .feed-icon,
 .fleet-thumb {
   display: inline-flex;
@@ -411,39 +419,138 @@ form {
   color: var(--brand);
 }
 .account-icon {
-  width: 37px;
-  height: 37px;
-  border-radius: 11px;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.55rem;
   background: linear-gradient(145deg, #b91625, #850511);
   color: white;
+  overflow: hidden;
+}
+.account-icon .avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
 }
 .account small {
   font-size: 0.74rem;
 }
-.account-panel {
+.topbar-panel {
   position: absolute;
-  top: calc(100% + 10px);
+  top: calc(100% + 0.65rem);
   right: 0;
-  z-index: 10;
-  width: min(18rem, calc(100vw - 26px));
-  max-height: calc(100dvh - 70px);
+  width: min(18rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 5rem);
   overflow-y: auto;
-  padding: 6px;
+  padding: 0.375rem;
   background: white;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 0.875rem;
   box-shadow: 0 12px 36px #33212924, 0 2px 6px #3321290c;
 }
-.account-details {
+.notification-panel {
+  width: min(21rem, calc(100vw - 2rem));
+}
+.notification-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.notification-header h2 {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+.notification-mark-read,
+.notification-footer {
+  color: var(--brand);
+  font-weight: 650;
+}
+.notification-mark-read {
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.notification-mark-read:enabled:hover {
+  text-decoration: underline;
+}
+.notification-list {
   display: grid;
-  justify-items: start;
-  gap: 3px;
-  padding: 10px 10px 14px;
-  margin-bottom: 5px;
+  gap: 0.2rem;
+  list-style: none;
+  padding: 0.35rem 0;
+}
+.notification-row {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.notification-row strong {
+  font-weight: 550;
+}
+.notification-row.unread {
+  background: var(--rose);
+  box-shadow: inset 3px 0 #a90b13;
+}
+.notification-row.unread strong {
+  font-weight: 650;
+}
+.notification-row:enabled:hover,
+.notification-footer:hover {
+  background: #faf5f5;
+}
+.notification-row.unread:enabled:hover {
+  background: #fce7e7;
+}
+.notification-row:focus-visible,
+.notification-footer:focus-visible {
+  outline-offset: -3px;
+}
+.notification-row small,
+.notification-empty {
+  color: var(--muted);
+}
+.notification-empty {
+  padding: 1.35rem 0.6rem;
+  text-align: center;
+  font-size: 0.875rem;
+}
+.notification-footer {
+  display: block;
+  padding: 0.65rem 0.6rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 0.5rem 0.5rem;
+  font-size: 0.825rem;
+  text-align: center;
+}
+.account-details {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.6rem 0.85rem;
+  margin-bottom: 0.3rem;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
-.account-details > span,
+.account-details .account-icon {
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.account-details strong {
+  font-size: 0.92rem;
+}
+.account-identity {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-width: 0;
+}
+.account-role,
 .menu-count {
   padding: 2px 8px;
   border-radius: 20px;
@@ -452,27 +559,29 @@ form {
   font-size: 0.72rem;
   font-weight: 650;
 }
-.account-details > span {
+.account-role {
   margin-top: 5px;
 }
 .account-panel > a,
 .account-panel > button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.6rem;
   width: 100%;
-  padding: 11px 10px;
-  border-radius: 8px;
-  font-size: 0.87rem;
+  padding: 0.65rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
   font-weight: 550;
+  text-align: left;
 }
 .account-panel > a:hover,
 .account-panel > button:hover {
   background: #faf5f5;
 }
 .account-panel hr {
-  margin: 5px 4px;
-  border-color: var(--line);
+  margin: 0.3rem 0.25rem;
+  border: 0;
+  border-top: 1px solid var(--line);
 }
 .menu-count {
   margin-left: auto;
@@ -873,12 +982,28 @@ tbody tr:hover {
 .identity {
   gap: 9px;
 }
-.initial {
+.avatar {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 50%;
+  overflow: hidden;
   font-size: 0.74rem;
   font-weight: 750;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.avatar-small {
+  width: 24px;
+  height: 24px;
+  font-size: 0.65rem;
+}
+.avatar-large {
+  width: 45px;
+  height: 45px;
+  font-size: 1rem;
 }
 .fleet-thumb {
   overflow: hidden;
@@ -1193,9 +1318,15 @@ dialog:not([open]) {
   min-width: 0;
 }
 .thread-head {
+  display: grid;
   padding: 14px 18px;
-  gap: 10px;
+  gap: 6px;
   border-bottom: 1px solid var(--line);
+}
+.thread-participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
 }
 .bubbles {
   display: flex;
@@ -1245,11 +1376,6 @@ dialog:not([open]) {
 .profile-heading {
   gap: 12px;
   margin-bottom: 18px;
-}
-.profile-heading .initial {
-  width: 45px;
-  height: 45px;
-  font-size: 1rem;
 }
 .profile-heading small {
   display: flex;
@@ -1454,18 +1580,18 @@ dialog:not([open]) {
     font-size: 1rem;
     gap: 5px;
   }
-  .account-label {
+  .account-label,
+  .account-chevron {
     display: none;
   }
   .header-account {
-    gap: 10px;
+    gap: 0.35rem;
   }
-  .account-menu {
-    padding-left: 6px;
+  .notification-menu {
+    position: static;
   }
   .account {
-    padding: 4px;
-    gap: 4px;
+    padding: 0.32rem;
   }
   .dashboard-grid,
   .settings-grid,

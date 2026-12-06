@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:rentacarph_mobile/ui/features/chat/chat_room_screen.dart';
+import 'package:rentacarph_mobile/ui/features/chat/vendor_avatar.dart';
 
 import 'fixtures/header_actions.dart';
 
@@ -18,7 +19,9 @@ class _Db extends Fake implements SupabaseService {
 
 class _Chat extends EmptyInbox {
   final bool linked;
-  _Chat(this.linked);
+  final String? logoUrl;
+  int profileLoads = 0;
+  _Chat(this.linked, {this.logoUrl});
 
   @override
   Stream<List<ChatMessage>> messages(String room) => Stream.value([]);
@@ -26,10 +29,12 @@ class _Chat extends EmptyInbox {
   @override
   Future<ChatVendorProfile> conversationProfile(String conversationId) async {
     expect(conversationId, 'room-1');
+    profileLoads++;
     return ChatVendorProfile.fromJson({
       'vendors': {
         'id': 'vendor-1',
         'business_name': 'Cebu Rentals',
+        'logo_url': logoUrl,
         'verification_status': 'verified',
         'owner': {'full_name': 'Alex Cruz'},
         'business_email': 'office@example.com',
@@ -56,7 +61,7 @@ class _Chat extends EmptyInbox {
 }
 
 class _RoomChat extends _Chat {
-  _RoomChat() : super(true);
+  _RoomChat({super.logoUrl}) : super(true);
 
   final committed = Completer<void>();
   final messagesController = StreamController<List<ChatMessage>>.broadcast();
@@ -101,6 +106,59 @@ class _RoomChat extends _Chat {
 }
 
 void main() {
+  testWidgets('shows vendor avatars in the header and beside incoming chat', (
+    tester,
+  ) async {
+    const logo = 'https://example.test/vendor-logo.png';
+    final chat = _RoomChat(logoUrl: logo);
+    addTearDown(chat.messagesController.close);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<SupabaseService>.value(value: _Db()),
+          ...headerActionProviders(chat: chat),
+        ],
+        child: const MaterialApp(
+          home: ChatRoomScreen('room-1', 'Cebu Rentals'),
+        ),
+      ),
+    );
+    chat.messagesController.add([
+      ChatMessage.fromJson({
+        'id': 'sent',
+        'sender_id': 'renter',
+        'body': 'Thanks!',
+        'created_at': '2026-11-01T00:01:00Z',
+      }),
+      chat.history.first,
+    ]);
+    await tester.pumpAndSettle();
+
+    Finder avatarIn(Finder parent) =>
+        find.descendant(of: parent, matching: find.byType(VendorAvatar));
+    final header = avatarIn(find.byTooltip('Vendor profile'));
+    final incoming = avatarIn(
+      find.ancestor(
+        of: find.text('Older message 0'),
+        matching: find.byType(Row),
+      ),
+    );
+    final outgoing = avatarIn(
+      find.ancestor(of: find.text('Thanks!'), matching: find.byType(Row)),
+    );
+    expect(tester.widget<VendorAvatar>(header).size, 34);
+    expect(tester.widget<VendorAvatar>(header).logoUrl, logo);
+    expect(tester.getSize(incoming), const Size.square(28));
+    expect(tester.widget<VendorAvatar>(incoming).logoUrl, logo);
+    expect(outgoing, findsNothing);
+
+    await tester.tap(incoming);
+    await tester.pumpAndSettle();
+    expect(find.text('Vendor Profile'), findsOneWidget);
+    expect(find.text('office@example.com'), findsOneWidget);
+    expect(chat.profileLoads, 1);
+  });
+
   testWidgets(
     'booking chat resolves its vendor, sends once, and shows the newest bubble',
     (tester) async {

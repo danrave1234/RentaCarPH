@@ -5,7 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/supabase_service.dart';
 import '../theme/app_theme.dart';
+import 'avatar_cropper.dart';
 import 'common.dart';
+
+Future<Attachment?> pickAvatarAttachment(BuildContext context) async {
+  final photo = await _pickFromSource(context, photoOnly: true, kyc: false);
+  if (photo == null || !context.mounted) return null;
+  return cropAvatarImage(context, photo);
+}
 
 Future<Attachment?> pickAttachment(
   BuildContext context, {
@@ -14,16 +21,7 @@ Future<Attachment?> pickAttachment(
 }) async {
   while (true) {
     if (!context.mounted) return null;
-    final source = await _chooseSource(context, photoOnly, kyc);
-    if (source == null || !context.mounted) return null;
-    final file = await Attachment.choose(
-      kyc: kyc,
-      imageSource: switch (source) {
-        'camera' => ImageSource.camera,
-        'gallery' => ImageSource.gallery,
-        _ => null,
-      },
-    );
+    final file = await _pickFromSource(context, photoOnly: photoOnly, kyc: kyc);
     if (file == null || !context.mounted) return null;
     final confirm = await showModalBottomSheet<bool>(
       context: context,
@@ -35,6 +33,23 @@ Future<Attachment?> pickAttachment(
     if (confirm == null) return null;
     if (confirm) return file;
   }
+}
+
+Future<Attachment?> _pickFromSource(
+  BuildContext context, {
+  required bool photoOnly,
+  required bool kyc,
+}) async {
+  final source = await _chooseSource(context, photoOnly, kyc);
+  if (source == null || !context.mounted) return null;
+  return Attachment.choose(
+    kyc: kyc,
+    imageSource: switch (source) {
+      'camera' => ImageSource.camera,
+      'gallery' => ImageSource.gallery,
+      _ => null,
+    },
+  );
 }
 
 Future<String?> _chooseSource(BuildContext context, bool photoOnly, bool kyc) =>

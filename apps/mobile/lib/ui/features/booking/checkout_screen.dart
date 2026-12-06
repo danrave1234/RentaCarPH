@@ -118,7 +118,11 @@ class _CheckoutForm extends StatelessWidget {
       ),
       body: FutureBuilder(
         future: vm.vehicle,
-        initialData: vm.vehicles.cache.peek<Vehicle>('vehicle:${vm.vehicleId}'),
+        initialData:
+            vm.vehicles.cache.peek<Vehicle>(
+              VehicleRepository.detailKey(vm.vehicleId),
+            ) ??
+            vm.vehicles.cache.peek<Vehicle>('vehicle:${vm.vehicleId}'),
         builder: (context, s) => AsyncContent(
           s,
           (v) {

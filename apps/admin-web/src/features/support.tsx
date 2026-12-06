@@ -7,7 +7,6 @@ import {
   ChevronRight,
   CheckCheck,
   CircleDollarSign,
-  MessageSquare,
   Send,
   ShieldCheck,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import {
   type Tables,
 } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
+import { alertDestination } from "@/lib/notifications";
 import {
   checked,
   collect,
@@ -29,10 +29,10 @@ import {
 } from "@/lib/data";
 import { useAdmin } from "@/components/shell";
 import {
+  Avatar,
   Details,
   Empty,
   Hero,
-  Initial,
   FeedSkeleton,
   InboxSkeleton,
   Load,
@@ -42,46 +42,9 @@ import {
   Tabs,
 } from "@/components/ui";
 
-const alertRoutes = [
-  [/incident/i, "/incidents"],
-  [/message|conversation/i, "/messages"],
-  [/payment|transaction|refund|payout/i, "/transactions"],
-  [/booking|reservation|extension|schedule/i, "/reservations"],
-  [/vendor|permit/i, "/vendors"],
-  [/kyc|customer|renter/i, "/customers"],
-  [/vehicle|fleet/i, "/vehicles"],
-] as const;
-
-function alertDestination(alert: Tables<"notifications"> & { related_id?: string | null }) {
-  const bookingId = alert.related_id || alert.booking_id;
-  const reservation = bookingId
-    ? `/reservations?booking=${encodeURIComponent(bookingId)}`
-    : "/reservations";
-  for (const text of [alert.category, alert.title]) {
-    const match = alertRoutes.find(([pattern]) => pattern.test(text));
-    if (match) return match[1] === "/reservations" ? reservation : match[1];
-  }
-  return alert.booking_id ? reservation : "/dashboard";
-}
-
 export function Notifications() {
   const router = useRouter();
-  const { profile, refreshUnread } = useAdmin();
-  const load = useCallback(
-    () =>
-      collect(() =>
-        client()
-          .from("notifications")
-          .select("*")
-          .eq("user_id", profile.id)
-          .order("created_at", { ascending: false })
-          .order("id"),
-      ),
-    [profile.id],
-  );
-  const source = useResource(load, "notifications:" + profile.id),
-    action = useAction();
-  useLive("notifications", source.refresh, "user_id=eq." + profile.id);
+  const { source, action, markRead } = useAdmin().notifications;
   const [filter, setFilter] = useState("");
   const data = source.data ?? [],
     rows = data.filter((n) =>
@@ -92,24 +55,10 @@ export function Notifications() {
       router.push(alertDestination(alert));
       return;
     }
-    void action.run(
-      async () => {
-        let q = client()
-          .from("notifications")
-          .update({ is_read: true })
-          .eq("user_id", profile.id)
-          .eq("is_read", false);
-        if (alert) q = q.eq("id", alert.id);
-        const result = await q;
-        if (result.error) throw result.error;
-      },
-      () => {
-        source.refresh();
-        refreshUnread(alert ? data.filter((n) => !n.is_read && n.id !== alert.id).length : 0);
-        if (alert && window.location.pathname === "/notifications")
-          router.push(alertDestination(alert));
-      },
-    );
+    markRead(alert?.id, () => {
+      if (alert && window.location.pathname === "/notifications")
+        router.push(alertDestination(alert));
+    });
   }
   return (
     <>
@@ -175,7 +124,7 @@ const loadConversations = () =>
     client()
       .from("conversations")
       .select(
-        "*,renter:profiles!conversations_renter_id_fkey(full_name),vendor:vendors(business_name),booking:bookings(booking_ref)",
+        "*,renter:profiles!conversations_renter_id_fkey(full_name,avatar_url),vendor:vendors(business_name,logo_url,owner:profiles!vendors_owner_user_id_fkey(avatar_url)),booking:bookings(booking_ref)",
       )
       .order("last_message_at", { ascending: false })
       .order("id"),
@@ -219,15 +168,24 @@ function Thread({
   return (
     <div className="thread">
       <div className="thread-head">
-        <span className="icon-box">
-          <MessageSquare size={17} />
-        </span>
-        <div>
-          <strong>
-            {c.renter?.full_name} &amp; {c.vendor?.business_name}
+        <div className="thread-participants">
+          <strong className="identity">
+            <Avatar
+              name={c.renter?.full_name ?? "Renter"}
+              src={c.renter?.avatar_url}
+            />
+            {c.renter?.full_name ?? "Renter"}
           </strong>
-          <small>{c.booking?.booking_ref ?? "General conversation"}</small>
+          <strong className="identity">
+            <Avatar
+              name={c.vendor?.business_name ?? "Vendor"}
+              src={c.vendor?.logo_url}
+              fallbackSrc={c.vendor?.owner?.avatar_url}
+            />
+            {c.vendor?.business_name ?? "Vendor"}
+          </strong>
         </div>
+        <small>{c.booking?.booking_ref ?? "General conversation"}</small>
       </div>
       <div ref={scroller} className="bubbles">
         <Load {...source} skeleton={<InboxSkeleton threadOnly />} />
@@ -350,12 +308,25 @@ export function Messages() {
                     className={c?.id === row.id ? "chosen" : ""}
                     onClick={() => setId(row.id)}
                   >
-                    <Initial name={row.renter?.full_name ?? "R"} />
+                    <Avatar
+                      name={row.renter?.full_name ?? "Renter"}
+                      src={row.renter?.avatar_url}
+                    />
                     <span>
-                      <strong>{row.renter?.full_name}</strong>
-                      <small>
-                        {row.vendor?.business_name} ·{" "}
-                        {row.booking?.booking_ref ?? "General"}
+                      <strong>{row.renter?.full_name ?? "Renter"}</strong>
+                      <small className="identity">
+                        {row.vendor && (
+                          <Avatar
+                            name={row.vendor.business_name}
+                            src={row.vendor.logo_url}
+                            fallbackSrc={row.vendor.owner?.avatar_url}
+                            size="small"
+                          />
+                        )}
+                        <span>
+                          {row.vendor && `${row.vendor.business_name} · `}
+                          {row.booking?.booking_ref ?? "General"}
+                        </span>
                       </small>
                       <p>{row.last_message_text ?? "No messages yet"}</p>
                       <small>{formatRelativeTime(row.last_message_at)}</small>
@@ -429,7 +400,7 @@ export function Settings() {
         >
           <div className="panel-body">
             <div className="profile-heading">
-              <Initial name={p.full_name} />
+              <Avatar name={p.full_name} size="large" />
               <div>
                 <h3>{p.full_name}</h3>
                 <small>

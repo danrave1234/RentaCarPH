@@ -130,7 +130,7 @@ export const vehicleName = (v: { brand: string; model: string } | null) =>
   v ? v.brand + " " + v.model : "—";
 
 export const bookingsSelect =
-  "*,renter:profiles!bookings_renter_id_fkey(full_name,email,phone,kyc_status),vehicle:vehicles(brand,model,plate_number,category),vendor:vendors(business_name,business_phone)" as const;
+  "*,renter:profiles!bookings_renter_id_fkey(full_name,avatar_url,email,phone,kyc_status),vehicle:vehicles(brand,model,plate_number,category),vendor:vendors(business_name,logo_url,business_phone,owner:profiles!vendors_owner_user_id_fkey(avatar_url))" as const;
 export const loadBookings = () =>
   collect(() =>
     client()

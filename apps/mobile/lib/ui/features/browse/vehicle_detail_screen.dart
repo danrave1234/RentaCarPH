@@ -16,6 +16,8 @@ import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/renter_view_models.dart';
 import '../chat/chat_room_screen.dart';
+import '../chat/vendor_avatar.dart';
+import '../chat/vendor_profile_sheet.dart';
 import '../map/map_linkage_screen.dart';
 
 class VehicleDetailScreen extends StatefulWidget {
@@ -43,6 +45,13 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     reviews.ignore();
   }
 
+  Vehicle? _cachedVehicle() {
+    final cache = context.read<VehicleRepository>().cache;
+    final id = widget.id;
+    return cache.peek<Vehicle>(VehicleRepository.detailKey(id)) ??
+        cache.peek<Vehicle>('vehicle:$id');
+  }
+
   @override
   Widget build(BuildContext context) => HeaderScaffold(
     header: const CurvedCrimsonHeader(
@@ -53,9 +62,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     ),
     body: FutureBuilder(
       future: car,
-      initialData: context.read<VehicleRepository>().cache.peek<Vehicle>(
-        'vehicle:${widget.id}',
-      ),
+      initialData: _cachedVehicle(),
       builder: (context, s) => AsyncContent(
         s,
         (v) => ListView(
@@ -111,23 +118,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                     child: const Text('Continue to Booking Details'),
                   ),
                   gap,
-                  Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          v.vendor,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        if (v.verified) const StatusPill('Verified Vendor'),
-                        TextButton.icon(
-                          onPressed: () => openChat(context, v.vendorId),
-                          icon: const Icon(Icons.chat_bubble_outline),
-                          label: const Text('Message Vendor'),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _RentalPartnerCard(v),
                   gap,
                   const SectionTitle('Specifications'),
                   Text(
@@ -190,4 +181,69 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       ),
     ),
   );
+}
+
+class _RentalPartnerCard extends StatelessWidget {
+  const _RentalPartnerCard(this.vehicle);
+
+  final Vehicle vehicle;
+
+  @override
+  Widget build(BuildContext context) {
+    final vendor = vehicle.vendorProfile;
+    final status = vendor.verificationStatus;
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Rental Partner'),
+          const SizedBox(height: 4),
+          Material(
+            color: Colors.transparent,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: VendorAvatar(
+                logoUrl: vendor.logoUrl,
+                ownerAvatarUrl: vendor.ownerAvatarUrl,
+              ),
+              title: Text(
+                vendor.businessName,
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: StatusPill(status, label: '${pretty(status)} Vendor'),
+                ),
+              ),
+              trailing: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'View profile',
+                    style: TextStyle(color: muted, fontSize: 12),
+                  ),
+                  Icon(Icons.chevron_right, color: muted, size: 18),
+                ],
+              ),
+              onTap: () {
+                final repo = context.read<VehicleRepository>();
+                showVendorProfile(
+                  context,
+                  load: () async =>
+                      (await repo.detail(vehicle.id)).vendorProfile,
+                );
+              },
+            ),
+          ),
+          TextButton.icon(
+            onPressed: () => openChat(context, vehicle.vendorId),
+            icon: const Icon(Icons.chat_bubble_outline),
+            label: const Text('Message Vendor'),
+          ),
+        ],
+      ),
+    );
+  }
 }
