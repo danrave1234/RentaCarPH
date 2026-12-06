@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BadgeCheck, ChevronRight, Eye, Search } from "lucide-react";
+import { BadgeCheck, ChevronRight, Eye, Printer, Search } from "lucide-react";
 import {
   formatDateRange,
   formatDateTimeShort,
@@ -13,10 +13,12 @@ import {
   reservationFilterStatus,
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
-import { type Booking, getBookings, updateBookingStatus, vehicleName } from "@/lib/queries";
+import { type Booking, getBookingHandovers, getBookings, updateBookingStatus, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
 import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton } from "./ui";
+import { HandoverChecklist, PickupPass } from "./booking-handover";
+import { RentalAgreement } from "./rental-agreement";
 
 function useBookingStatusUpdate() {
   const { refresh } = useLive();
@@ -44,6 +46,8 @@ export function ReservationDetail({
   const { busy, error, run } = useAction();
   const [cancel, setCancel] = useState(false);
   const [reason, setReason] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const handovers = useRows(getBookingHandovers, b.id, "booking_handovers");
   function change(status: string, dispatch?: boolean) {
     void run(async () => {
       await updateStatus(b.id, status, dispatch, status === "cancelled" ? reason.trim() : undefined);
@@ -60,8 +64,10 @@ export function ReservationDetail({
       refresh("booking_extensions", "bookings", "payments", "notifications");
     });
   }
+  const close = printing ? () => setPrinting(false) : onClose;
   return (
-    <Modal title="Reservation details" onClose={onClose} busy={busy}>
+    <Modal title={printing ? "Print Rental Agreement" : "Reservation details"} onClose={close} busy={busy} wide={printing}>
+      {printing && <div className="agreement-preview"><RentalAgreement booking={b} handovers={handovers.data} /></div>}
       <div className="detail-banner">
         <div>
           <span className="overline">Booking reference</span>
@@ -155,8 +161,13 @@ export function ReservationDetail({
         <p className="success">Driver on the way</p>
       )}
       {b.cancelled_reason && <p>Cancellation reason · {b.cancelled_reason}</p>}
+      <PickupPass bookingId={b.id} confirmed={b.status === "confirmed"} />
+      <DataView resource={handovers} skeleton={<p className="muted">Loading handover inspections…</p>}>
+        {(rows) => <HandoverChecklist bookingId={b.id} rows={rows} />}
+      </DataView>
       {error && <Alert>{error}</Alert>}
       <div className="actions modal-actions">
+        <button className="btn" onClick={() => setPrinting(true)}><Printer size={16} /> Print Rental Agreement</button>
         <Link className="btn" href={{ pathname: "/incidents", query: { vehicle: b.vehicle_id, booking: b.id } }}>
           Report incident
         </Link>

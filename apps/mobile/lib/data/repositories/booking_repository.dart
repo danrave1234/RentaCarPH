@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../core/cache/query_cache.dart';
 import '../models/booking_model.dart';
+import '../models/handover_model.dart';
 import '../models/payment_model.dart';
 import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
@@ -62,7 +63,7 @@ class BookingRepository {
             .eq('renter_id', renter)
             .eq('status', 'pending')
             .eq('bookings.renter_id', renter)
-            .eq('bookings.status', 'pending_payment')
+            .eq('bookings.status', 'pending')
             .eq('bookings.vehicle_id', vehicle)
             .eq('bookings.pickup_at', startAt)
             .eq('bookings.return_at', returnAt)
@@ -134,6 +135,15 @@ class BookingRepository {
       }
       Error.throwWithStackTrace(error, stack);
     }
+  }
+
+  Future<Json> cancelBooking(String bookingId, String reason) async {
+    final result = await db.client.rpc(
+      'renter_cancel_booking',
+      params: {'p_booking_id': bookingId, 'p_reason': reason},
+    );
+    _rentalChanged(bookingId);
+    return result as Json;
   }
 
   static const selection =
@@ -244,4 +254,118 @@ class BookingRepository {
       .eq('booking_id', id)
       .eq('renter_id', db.uid)
       .maybeSingle();
+
+  Future<List<BookingHandover>> handovers(String bookingId) async {
+    final rows = await db.client
+        .from('booking_handovers')
+        .select()
+        .eq('booking_id', bookingId)
+        .order('stage', ascending: true);
+    return rows.map(BookingHandover.fromJson).toList();
+  }
+
+  Future<String> signedHandoverPhotoUrl(String path) async {
+    if (RegExp(r'^https?://', caseSensitive: false).hasMatch(path)) return path;
+    return cache.fetch(
+      'handover-photo:${db.uid}:$path',
+      () =>
+          db.client.storage.from('handover-photos').createSignedUrl(path, 3600),
+      staleTime: const Duration(minutes: 55),
+    );
+  }
+
+  Future<void> acknowledgeHandover(String handoverId, String bookingId) async {
+    await db.client
+        .from('booking_handovers')
+        .update({
+          'acknowledged_by_renter': true,
+          'acknowledged_at': DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq('id', handoverId)
+        .eq('booking_id', bookingId)
+        .eq('recorded_role', 'vendor')
+        .eq('acknowledged_by_renter', false);
+  }
+
+  Future<void> submitHandover({
+    required Booking booking,
+    required String stage,
+    required String fuelLevel,
+    required int odometerKm,
+    required String notes,
+    List<Attachment> photos = const [],
+    List<String> retainedPhotoUrls = const [],
+  }) async {
+    if (!const {'pickup', 'return'}.contains(stage) ||
+        !BookingHandover.fuelLevels.contains(fuelLevel) ||
+        odometerKm < 0 ||
+        odometerKm > 2147483647) {
+      throw const FormatException(
+        'Enter a valid fuel level and odometer reading.',
+      );
+    }
+    if (photos.length + retainedPhotoUrls.length > 4 ||
+        photos.any(
+          (photo) => !const {
+            'image/jpeg',
+            'image/png',
+            'image/webp',
+          }.contains(photo.mime),
+        )) {
+      throw const FormatException(
+        'Choose up to four JPEG, PNG or WebP photos.',
+      );
+    }
+    final uid = db.uid;
+    final paths = [...retainedPhotoUrls];
+    const bucket = 'handover-photos';
+    Future<void> uploadNext(int index) async {
+      if (db.uid != uid) throw StateError('The signed-in renter changed.');
+      if (index == photos.length) {
+        final table = db.client.from('booking_handovers');
+        final record = {
+          'booking_id': booking.id,
+          'stage': stage,
+          'recorded_by': uid,
+          'recorded_role': 'renter',
+          'fuel_level': fuelLevel,
+          'odometer_km': odometerKm,
+          'condition_notes': notes.trim(),
+          'photo_urls': paths,
+          'acknowledged_by_renter': false,
+          'acknowledged_at': null,
+        };
+        // A vendor can record this stage while the renter is taking photos.
+        final inserted = await table
+            .upsert(
+              record,
+              onConflict: 'booking_id,stage',
+              ignoreDuplicates: true,
+            )
+            .select('id');
+        if (inserted.isEmpty) {
+          if (db.uid != uid) throw StateError('The signed-in renter changed.');
+          final updated = await table
+              .update(record)
+              .eq('booking_id', booking.id)
+              .eq('stage', stage)
+              .eq('recorded_role', 'renter')
+              .eq('recorded_by', uid)
+              .select('id');
+          if (updated.isEmpty) {
+            throw const FormatException(
+              'This stage already has a handover record. Reopen the checklist to review it.',
+            );
+          }
+        }
+        return;
+      }
+      await db.uploadAndRecord(bucket, photos[index], (path) async {
+        paths.add(path);
+        await uploadNext(index + 1);
+      }, folder: booking.id);
+    }
+
+    await uploadNext(0);
+  }
 }

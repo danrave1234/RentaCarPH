@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -36,7 +37,7 @@ void main() {
   late QueryCache cache;
   late ChatNotificationRepository repo;
   final requests = <http.Request>[];
-  late FutureOr<Object> Function(http.Request request) respond;
+  late FutureOr<Object?> Function(http.Request request) respond;
   const createdAt = '2026-12-05T13:00:00Z';
   final message = {
     'id': 'message',
@@ -114,6 +115,121 @@ void main() {
       expect(profile.bookedVehicle?.dailyRate, 1800);
     },
   );
+
+  test(
+    'vehicle inquiries persist on creation and update an existing direct chat',
+    () async {
+      final inquiry = {'id': 'second-car', 'brand': 'Toyota', 'model': 'Vios'};
+      var exists = false;
+      respond = (request) {
+        expect(request.url.path, '/rest/v1/conversations');
+        switch (request.method) {
+          case 'POST':
+            expect(jsonDecode(request.body), {
+              'renter_id': 'renter',
+              'vendor_id': 'vendor',
+              'booking_id': null,
+              'inquired_vehicle_id': 'first-car',
+            });
+            exists = true;
+            return {'id': 'room'};
+          case 'PATCH':
+            expect(request.url.queryParameters['id'], 'eq.room');
+            expect(request.url.queryParameters['booking_id'], 'is.null');
+            expect(jsonDecode(request.body), {
+              'inquired_vehicle_id': 'second-car',
+            });
+            return null;
+          default:
+            if (request.url.queryParameters['select'] == 'id') {
+              expect(request.url.queryParameters['booking_id'], 'is.null');
+              return [
+                if (exists) {'id': 'room'},
+              ];
+            }
+            expect(
+              request.url.queryParameters['select'],
+              contains(
+                'inquired_vehicle:vehicles!conversations_inquired_vehicle_id_fkey',
+              ),
+            );
+            return {
+              'vendors': {'id': 'vendor', 'business_name': 'Cebu Rentals'},
+              'inquired_vehicle': inquiry,
+            };
+        }
+      };
+      expect(await repo.open('vendor', vehicleId: 'first-car'), 'room');
+      cache.seed('conversationProfile:renter:room', 'stale');
+      expect(await repo.open('vendor', vehicleId: 'second-car'), 'room');
+      expect(
+        (await repo.conversationProfile('room')).inquiredVehicle?.vehicleId,
+        'second-car',
+      );
+    },
+  );
+
+  test('chat photos upload privately, store the path, and reuse a signed URL', () async {
+    late String objectPath;
+    respond = (request) {
+      final path = request.url.path;
+      if (path.startsWith('/storage/v1/object/chat-attachments/')) {
+        objectPath = path.split('/chat-attachments/').last;
+        expect(objectPath, matches(r'^renter/room/\d+_trip_photo.png$'));
+        return {'Key': 'chat-attachments/$objectPath'};
+      }
+      if (path.startsWith('/storage/v1/object/sign/')) {
+        expect(path, endsWith('/chat-attachments/$objectPath'));
+        expect(jsonDecode(request.body), {'expiresIn': 3600});
+        return {
+          'signedURL': '/object/sign/chat-attachments/$objectPath?token=test',
+        };
+      }
+      if (path.endsWith('/messages') && request.method == 'POST') {
+        final row = jsonDecode(request.body) as Json;
+        expect(row, {
+          'conversation_id': 'room',
+          'sender_id': 'renter',
+          'body': 'Sent a photo',
+          'attachment_url': objectPath,
+        });
+        return {...message, ...row};
+      }
+      if (path.endsWith('/messages')) {
+        expect(request.url.queryParameters, {
+          'conversation_id': 'eq.room',
+          'sender_id': 'neq.renter',
+          'is_read': 'eq.false',
+        });
+        expect(jsonDecode(request.body), {'is_read': true});
+      } else {
+        expect(path, '/rest/v1/conversations');
+        expect(
+          (jsonDecode(request.body) as Json)['last_message_text'],
+          'Sent a photo',
+        );
+      }
+      return null;
+    };
+    final photo = Attachment.fromBytes(
+      name: 'trip photo.png',
+      mime: 'image/png',
+      bytes: Uint8List.fromList([1, 2, 3]),
+    );
+    await repo.sendAttachment('room', photo);
+    final url = await repo.signedChatAttachmentUrl(objectPath);
+    expect(
+      url,
+      'https://example.test/storage/v1/object/sign/chat-attachments/$objectPath?token=test',
+    );
+    expect(await repo.signedChatAttachmentUrl(objectPath), url);
+    expect(await repo.signedChatAttachmentUrl(url), url);
+    expect(
+      requests.where((r) => r.url.path.contains('/object/sign/')),
+      hasLength(1),
+    );
+    await repo.markConversationRead('room');
+  });
 
   test('conversations load joined rows before subscribing and recover after live errors', () async {
     final firstRows = Completer<Object>();

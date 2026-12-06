@@ -6,6 +6,7 @@ import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platf
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
 import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
 import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
@@ -40,9 +41,15 @@ class _Geocoder extends Fake implements GoogleMapsService {
 }
 
 class _VehicleDetails extends Fake implements VehicleRepository {
-  _VehicleDetails({this.vendor});
+  _VehicleDetails({
+    this.vendor,
+    this.images = const [],
+    this.reviewRows = const [],
+  });
 
   final Json? vendor;
+  final List<String> images;
+  final List<Json> reviewRows;
 
   @override
   final cache = QueryCache();
@@ -52,10 +59,20 @@ class _VehicleDetails extends Fake implements VehicleRepository {
     () => Stream.value([testVehicle('one'), testVehicle('two')]),
   );
   @override
-  Future<Vehicle> detail(String id) async =>
-      Vehicle.fromJson({...testVehicleRow(id), 'vendors': vendor});
+  Future<Vehicle> detail(String id) async => Vehicle.fromJson({
+    ...testVehicleRow(id),
+    'vendors': vendor,
+    'images': images,
+  });
   @override
-  Future<List<Json>> reviews(String id) async => [];
+  Future<List<Json>> reviews(String id) async => reviewRows;
+  @override
+  Future<List<BookedDateRange>> bookedRanges(
+    String id, {
+    bool allowOffline = true,
+  }) async => [];
+  @override
+  Stream<Set<String>> watchFavoriteIds() => const Stream.empty();
 }
 
 class _RetryFleet extends Fake implements VehicleRepository {
@@ -237,6 +254,97 @@ void main() {
     final phone = find.widgetWithText(ListTile, 'Business phone');
     expect(tester.widget<ListTile>(phone).onTap, isNotNull);
   });
+
+  testWidgets(
+    'vehicle photos open a swipeable zoom viewer and reviews show vendor replies',
+    (tester) async {
+      final repo = _VehicleDetails(
+        images: [
+          'https://example.test/car-front.jpg',
+          'https://example.test/car-back.jpg',
+        ],
+        reviewRows: [
+          {
+            'rating': 5,
+            'comment': 'Clean car',
+            'vendor_reply': 'Thanks for renting!',
+          },
+          {'rating': 4, 'comment': 'Easy pickup', 'vendor_reply': '   '},
+        ],
+      );
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<VehicleRepository>.value(value: repo),
+            ChangeNotifierProvider(create: (_) => AccountViewModel()),
+            ...headerActionProviders(),
+          ],
+          child: const MaterialApp(home: VehicleDetailScreen('car')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.bySemanticsLabel('Open vehicle photo 1'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final dialog = find.byType(Dialog);
+      expect(dialog, findsOneWidget);
+      final zoom = find.descendant(
+        of: dialog,
+        matching: find.byType(InteractiveViewer),
+      );
+      expect(tester.widget<InteractiveViewer>(zoom.first).maxScale, 4);
+      expect(
+        find.descendant(of: dialog, matching: find.text('1 / 2')),
+        findsOneWidget,
+      );
+      final pages = find.descendant(
+        of: dialog,
+        matching: find.byType(PageView),
+      );
+      await tester.fling(pages, const Offset(-550, 0), 1400);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(
+        find.descendant(of: dialog, matching: find.text('2 / 2')),
+        findsOneWidget,
+      );
+      final viewer = tester
+          .widgetList<InteractiveViewer>(zoom)
+          .singleWhere((viewer) => viewer.transformationController != null);
+      final center = tester.getCenter(pages);
+      final left = await tester.startGesture(center - const Offset(30, 0));
+      final right = await tester.startGesture(center + const Offset(30, 0));
+      await tester.pump();
+      await left.moveBy(const Offset(-25, 0));
+      await right.moveBy(const Offset(25, 0));
+      await left.moveBy(const Offset(-40, 0));
+      await right.moveBy(const Offset(40, 0));
+      await tester.pump();
+      await left.up();
+      await right.up();
+      await tester.pump();
+      expect(
+        viewer.transformationController!.value.getMaxScaleOnAxis(),
+        greaterThan(1),
+      );
+      await tester.tap(find.byTooltip('Close photo'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final scroll = find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.text('Vendor response'),
+        300,
+        scrollable: scroll.last,
+      );
+      expect(find.text('Vendor response'), findsOneWidget);
+      expect(find.text('Thanks for renting!'), findsOneWidget);
+    },
+  );
 
   for (final lite in [false, true]) {
     testWidgets('PickupMap configures touch and zoom for liteMode=$lite', (

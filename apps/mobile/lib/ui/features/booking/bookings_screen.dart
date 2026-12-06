@@ -16,6 +16,8 @@ import '../../../data/services/supabase_service.dart';
 import '../../view_models/renter_view_models.dart';
 import '../chat/chat_room_screen.dart';
 import '../map/map_linkage_screen.dart';
+import 'handover_checklist.dart';
+import 'pickup_pass_and_agreement.dart';
 import 'simulated_gcash_sheet.dart';
 
 class BookingsScreen extends StatelessWidget {
@@ -103,6 +105,37 @@ class BookingsScreen extends StatelessWidget {
 class _BookingCard extends StatelessWidget {
   final Booking b;
   const _BookingCard(this.b);
+
+  Future<void> cancel(BuildContext context) async {
+    final repo = context.read<BookingRepository>();
+    final account = context.read<AccountViewModel?>();
+    final messenger = ScaffoldMessenger.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        top: false,
+        child: _CancellationSheet((reason) async {
+          final result = await repo.cancelBooking(b.id, reason);
+          account?.refresh();
+          if (messenger.mounted) {
+            messenger.showSnackBar(
+              SnackBar(
+                content: Text(
+                  result['refund_requested'] == true
+                      ? 'Booking cancelled. Your refund request is under review.'
+                      : 'Booking cancelled.',
+                ),
+              ),
+            );
+          }
+        }),
+      ),
+    );
+  }
+
   Future<void> action(BuildContext context, String type) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -141,6 +174,35 @@ class _BookingCard extends StatelessWidget {
           Text('Return · ${dateLabel(b.end)}'),
           Text(b.address),
           const Divider(),
+          if (const {
+            'confirmed',
+            'ongoing',
+            'completed',
+          }.contains(b.status)) ...[
+            OutlinedButton.icon(
+              onPressed: () => showHandoverChecklist(
+                context,
+                context.read<BookingRepository>(),
+                b,
+              ),
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Handover Checklist'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => showQrPickupPassSheet(context, b),
+              icon: const Icon(Icons.qr_code),
+              label: const Text('QR Pickup Pass'),
+            ),
+            ActionButton(
+              'Rental Agreement PDF',
+              Icons.picture_as_pdf_outlined,
+              () => RentalAgreementPdfService.open(
+                context,
+                context.read<BookingRepository>(),
+                b,
+              ),
+            ),
+          ],
           if (b.pendingPayment)
             ActionButton(
               'Resume payment',
@@ -166,6 +228,18 @@ class _BookingCard extends StatelessWidget {
                   onPressed: () => action(context, 'Request Extension'),
                   child: const Text('Request Extension'),
                 ),
+              if (b.status == 'pending' ||
+                  (b.status == 'confirmed' && b.pickup.isAfter(DateTime.now())))
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                  onPressed: () => cancel(context),
+                  child: const Text('Cancel Booking'),
+                ),
               OutlinedButton(
                 onPressed: () => action(context, 'Report Incident'),
                 child: const Text('Report Incident'),
@@ -181,6 +255,78 @@ class _BookingCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CancellationSheet extends StatefulWidget {
+  const _CancellationSheet(this.cancel);
+
+  final Future<void> Function(String) cancel;
+
+  @override
+  State<_CancellationSheet> createState() => _CancellationSheetState();
+}
+
+class _CancellationSheetState extends State<_CancellationSheet> {
+  String? _reason;
+  String _note = '';
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      18,
+      0,
+      18,
+      24 + MediaQuery.viewInsetsOf(context).bottom,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Cancel Booking'),
+        const Text('Why are you cancelling this booking?'),
+        gap,
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final reason in const [
+              'Change of travel plans',
+              'Picked wrong dates',
+              'Switching to another vehicle',
+              'Other',
+            ])
+              ChoiceChip(
+                label: Text(reason),
+                selected: reason == _reason,
+                onSelected: (selected) =>
+                    setState(() => _reason = selected ? reason : null),
+              ),
+          ],
+        ),
+        gap,
+        TextField(
+          decoration: const InputDecoration(labelText: 'Optional note'),
+          maxLines: 2,
+          maxLength: 240,
+          onChanged: (value) => _note = value,
+        ),
+        gap,
+        ActionButton(
+          'Confirm Cancellation',
+          Icons.event_busy_outlined,
+          _reason == null
+              ? null
+              : () async {
+                  final reason = [
+                    _reason!,
+                    if (_note.trim().isNotEmpty) _note.trim(),
+                  ].join(' — ');
+                  await widget.cancel(reason);
+                  if (context.mounted) Navigator.pop(context);
+                },
+        ),
+      ],
+    ),
+  );
 }
 
 class _BookingAction extends StatefulWidget {

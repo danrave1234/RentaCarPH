@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bell, LockKeyhole } from "lucide-react";
 import { noticeCategories } from "@/lib/categories";
+import { browserAlertMode, disableBrowserAlerts, enableBrowserAlerts, type BrowserAlertMode } from "@/lib/browser-push";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { Alert, Field, useAction } from "./ui";
@@ -86,6 +87,52 @@ function PasswordSettings() {
   );
 }
 
+function BrowserPushSettings() {
+  const { user } = useAccount();
+  const [mode, setMode] = useState<BrowserAlertMode>();
+  const [permission, setPermission] = useState<NotificationPermission>();
+  const { busy, error, run } = useAction();
+  useEffect(() => {
+    function sync() {
+      setMode(browserAlertMode(user.id));
+      setPermission("Notification" in window ? Notification.permission : undefined);
+    }
+    sync();
+    window.addEventListener("focus", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, [user.id]);
+  const enabled = mode === "push" || mode === "live";
+  return (
+    <section className="card">
+      <div className="card-heading"><h2><Bell /> Browser Push Alerts</h2></div>
+      <div className="card-pad form-stack">
+        <p className="muted">Get alerts on this browser when the vendor portal is in the background.</p>
+        {mode !== undefined && <p role="status">{enabled && permission !== "granted"
+          ? "Notifications are blocked in your browser’s site settings."
+          : mode === "push" ? "Web push subscription registered on this browser."
+            : mode === "live" ? "Browser alerts enabled while the portal is open."
+              : "Browser alerts are off."}</p>}
+        {error && <Alert>{error}</Alert>}
+        <div className="actions">
+          {mode !== "push" && <button className="btn primary" disabled={busy || mode === undefined}
+            onClick={() => void run(async () => {
+              setMode(await enableBrowserAlerts(user.id));
+              setPermission(Notification.permission);
+            })}>{mode === "live" ? "Retry push registration" : "Enable browser alerts"}</button>}
+          {enabled && <button className="btn" disabled={busy} onClick={() => void run(async () => {
+            await disableBrowserAlerts(user.id);
+            setMode("off");
+          })}>Disable browser alerts</button>}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Settings() {
   const { user } = useAccount();
   const [preferences, setPreferences] = useState<Record<string, boolean>>(
@@ -96,6 +143,7 @@ export function Settings() {
   return (
     <div className="page-stack settings">
       <PasswordSettings />
+      <BrowserPushSettings />
       <section className="card">
         <div className="card-heading">
           <h2>

@@ -31,8 +31,10 @@ class RentalQuote {
 
 class Booking {
   final String id, reference, status, address, vendorId, vehicleId;
+  final String handoverCode, returnAddress;
   final DateTime pickup, end;
   final double rate, total;
+  final double subtotal, cdwAmount, serviceFee;
   final Vehicle? vehicle;
   Booking.fromJson(Json row)
     : id = row['id'],
@@ -41,8 +43,19 @@ class Booking {
       pickup = DateTime.parse(row['pickup_at']).toLocal(),
       end = DateTime.parse(row['return_at']).toLocal(),
       address = row['pickup_address'],
+      returnAddress =
+          (row['return_address'] as String?) ?? row['pickup_address'],
+      handoverCode = (row['handover_code'] as String?) ?? '',
       rate = (row['daily_rate_snapshot'] as num).toDouble(),
       total = (row['total_amount'] as num).toDouble(),
+      subtotal =
+          ((row['rental_subtotal'] as num?) ??
+                  (row['total_amount'] as num) -
+                      (row['cdw_amount'] as num? ?? 0) -
+                      (row['service_fee'] as num? ?? 0))
+              .toDouble(),
+      cdwAmount = (row['cdw_amount'] as num? ?? 0).toDouble(),
+      serviceFee = (row['service_fee'] as num? ?? 0).toDouble(),
       vendorId = row['vendor_id'],
       vehicleId = row['vehicle_id'],
       vehicle = row['vehicles'] == null

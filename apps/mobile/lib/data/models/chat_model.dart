@@ -37,7 +37,7 @@ class ChatVendorProfile {
   final String? businessEmail, businessPhone, businessAddress, description;
   final String? logoUrl, ownerName, ownerAvatarUrl;
   final String? bookingId, bookingRef, bookingStatus;
-  final ChatVehicleContext? bookedVehicle;
+  final ChatVehicleContext? bookedVehicle, inquiredVehicle;
   final DateTime? registeredAt, pickupAt, returnAt;
   String? get vehicleTitle => bookedVehicle?.title;
   String? get plateNumber => bookedVehicle?.plateNumber;
@@ -51,39 +51,51 @@ class ChatVendorProfile {
       vendor,
       row['bookings'] as Json?,
       bookingId: row['booking_id'] as String?,
+      inquiry: row['inquired_vehicle'] as Json?,
     );
   }
 
   ChatVendorProfile.fromVendorJson(Json vendor) : this._(vendor, null);
 
-  ChatVendorProfile._(Json vendor, Json? booking, {String? bookingId})
-    : vendorId = vendor['id'],
-      businessName = vendor['business_name'],
-      verificationStatus = vendor['verification_status'] ?? 'unverified',
-      businessEmail = vendor['business_email'],
-      businessPhone = vendor['business_phone'],
-      businessAddress = vendor['business_address'],
-      description = vendor['description'],
-      logoUrl = vendor['logo_url'],
-      ownerName = vendor['owner']?['full_name'],
-      ownerAvatarUrl = vendor['owner']?['avatar_url'],
-      registeredAt = DateTime.tryParse(vendor['registered_at'] ?? ''),
-      bookingId = bookingId ?? booking?['id'],
-      bookingRef = booking?['reference_code'] ?? booking?['booking_ref'],
-      bookingStatus = booking?['status'],
-      bookedVehicle = booking?['vehicles'] == null
-          ? null
-          : ChatVehicleContext.fromJson(booking!['vehicles'] as Json),
-      pickupAt = DateTime.tryParse(booking?['pickup_at'] ?? ''),
-      returnAt = DateTime.tryParse(booking?['return_at'] ?? '');
+  ChatVendorProfile._(
+    Json vendor,
+    Json? booking, {
+    String? bookingId,
+    Json? inquiry,
+  }) : vendorId = vendor['id'],
+       businessName = vendor['business_name'],
+       verificationStatus = vendor['verification_status'] ?? 'unverified',
+       businessEmail = vendor['business_email'],
+       businessPhone = vendor['business_phone'],
+       businessAddress = vendor['business_address'],
+       description = vendor['description'],
+       logoUrl = vendor['logo_url'],
+       ownerName = vendor['owner']?['full_name'],
+       ownerAvatarUrl = vendor['owner']?['avatar_url'],
+       registeredAt = DateTime.tryParse(vendor['registered_at'] ?? ''),
+       bookingId = bookingId ?? booking?['id'],
+       bookingRef = booking?['reference_code'] ?? booking?['booking_ref'],
+       bookingStatus = booking?['status'],
+       bookedVehicle = booking?['vehicles'] == null
+           ? null
+           : ChatVehicleContext.fromJson(booking!['vehicles'] as Json),
+       inquiredVehicle = inquiry == null
+           ? null
+           : ChatVehicleContext.fromJson(inquiry),
+       pickupAt = DateTime.tryParse(booking?['pickup_at'] ?? ''),
+       returnAt = DateTime.tryParse(booking?['return_at'] ?? '');
 }
 
 class ChatMessage {
   final String id, sender, body;
+  final String? attachmentUrl;
+  final bool isRead;
   final DateTime time;
   ChatMessage.fromJson(Json row)
     : id = row['id'],
       sender = row['sender_id'],
       body = row['body'],
+      attachmentUrl = row['attachment_url'],
+      isRead = row['is_read'] == true,
       time = DateTime.parse(row['created_at']).toLocal();
 }

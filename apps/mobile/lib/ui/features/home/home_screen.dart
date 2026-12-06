@@ -161,15 +161,18 @@ class _HomeScreenState extends State<HomeScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Panel(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.key, color: red),
-                  title: Text(active.vehicle?.title ?? active.reference),
-                  subtitle: Text(
-                    '${pretty(active.status)} · ${dateLabel(active.pickup)}',
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.key, color: red),
+                    title: Text(active.vehicle?.title ?? active.reference),
+                    subtitle: Text(
+                      '${pretty(active.status)} · ${dateLabel(active.pickup)}',
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.go('/bookings'),
                   ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => context.go('/bookings'),
                 ),
               ),
             );

@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -6,11 +7,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/photo_lightbox.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/booked_date_range.dart';
 import '../../../data/models/chat_model.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/models/vehicle_model.dart';
@@ -31,6 +34,7 @@ class VehicleDetailScreen extends StatefulWidget {
 class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
   late Future<Vehicle> car;
   late Future<List<Json>> reviews;
+  late Future<List<BookedDateRange>> availability;
   int page = 0;
   @override
   void didChangeDependencies() {
@@ -39,11 +43,22 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
     load();
   }
 
+  @override
+  void didUpdateWidget(VehicleDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id) {
+      page = 0;
+      load();
+    }
+  }
+
   void load() {
     final repo = context.read<VehicleRepository>();
     car = repo.detail(widget.id);
     reviews = repo.reviews(widget.id);
     reviews.ignore();
+    availability = repo.bookedRanges(widget.id, allowOffline: false);
+    availability.ignore();
   }
 
   Vehicle? _cachedVehicle() {
@@ -62,6 +77,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       actions: MainHeaderActions(),
     ),
     body: FutureBuilder(
+      key: ValueKey(widget.id),
       future: car,
       initialData: _cachedVehicle(),
       builder: (context, s) => AsyncContent(
@@ -76,11 +92,29 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   child: PageView.builder(
                     itemCount: v.images.isEmpty ? 1 : v.images.length,
                     onPageChanged: (i) => setState(() => page = i),
-                    itemBuilder: (_, i) => VehiclePhoto(
-                      v.images.isEmpty ? null : v.images[i],
-                      height: 240,
-                    ),
+                    itemBuilder: (_, i) {
+                      if (v.images.isEmpty) {
+                        return const VehiclePhoto(null, height: 240);
+                      }
+                      return Semantics(
+                        button: true,
+                        label: 'Open vehicle photo ${i + 1}',
+                        child: GestureDetector(
+                          onTap: () => showPhotoLightbox(
+                            context,
+                            v.images,
+                            initialPage: i,
+                          ),
+                          child: VehiclePhoto(v.images[i], height: 240),
+                        ),
+                      );
+                    },
                   ),
+                ),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: VehicleFavoriteButton(v.id),
                 ),
                 if (v.images.length > 1)
                   Positioned(
@@ -118,6 +152,8 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                     onPressed: () => context.push('/checkout/${v.id}'),
                     child: const Text('Continue to Booking Details'),
                   ),
+                  gap,
+                  _AvailabilityStrip(availability),
                   gap,
                   _RentalPartnerCard(v),
                   gap,
@@ -159,14 +195,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                               'No written reviews available.',
                               icon: Icons.star_border,
                             ),
-                          for (final r in rows)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                '★ ${r['rating']}  ·  ${r['profiles']?['full_name'] ?? 'Renter'}',
-                              ),
-                              subtitle: Text(r['comment'] ?? ''),
-                            ),
+                          for (final r in rows) _Review(r),
                         ],
                       ),
                       retry: () => setState(load),
@@ -182,6 +211,102 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
       ),
     ),
   );
+}
+
+class _AvailabilityStrip extends StatelessWidget {
+  const _AvailabilityStrip(this.availability);
+
+  final Future<List<BookedDateRange>> availability;
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    color: const Color(0xfff6f3f2),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Availability',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        FutureBuilder(
+          future: availability,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Text('Checking availability…');
+            }
+            if (snapshot.hasError) {
+              return const Text('Availability is currently unavailable.');
+            }
+            final now = DateTime.now();
+            final ranges = snapshot.data!
+                .where((range) => range.end.isAfter(now))
+                .take(3);
+            if (ranges.isEmpty) {
+              return const Text('Available for upcoming dates');
+            }
+            final format = DateFormat.MMMd();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Upcoming unavailable dates · Cebu time'),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final range in ranges)
+                      Chip(
+                        label: Text(
+                          range.firstDay == range.lastDay
+                              ? format.format(range.firstDay)
+                              : '${format.format(range.firstDay)} – ${format.format(range.lastDay)}',
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+class _Review extends StatelessWidget {
+  const _Review(this.review);
+
+  final Json review;
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = (review['vendor_reply'] as String?)?.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            '★ ${review['rating']}  ·  ${review['profiles']?['full_name'] ?? 'Renter'}',
+          ),
+          subtitle: Text(review['comment'] ?? ''),
+        ),
+        if (reply.isNotEmpty)
+          Panel(
+            color: const Color(0xfff6f3f2),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Vendor response',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(reply),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _RentalPartnerCard extends StatelessWidget {
@@ -242,6 +367,7 @@ class _RentalPartnerCard extends StatelessWidget {
             onPressed: () => openChat(
               context,
               vehicle.vendorId,
+              vehicleId: vehicle.id,
               vehicleContext: ChatVehicleContext(
                 vehicleId: vehicle.id,
                 title: vehicle.title,

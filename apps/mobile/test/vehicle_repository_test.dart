@@ -21,7 +21,96 @@ class _FleetService extends SupabaseService {
   Stream<List<Json>> watchVehicles() => changes.stream;
 }
 
+class _FavoriteService extends SupabaseService {
+  _FavoriteService(super.client);
+
+  @override
+  String? currentUserId = 'renter';
+}
+
 void main() {
+  test(
+    'any-date search sends null dates and keeps its own cache key',
+    () async {
+      final client = SupabaseClient(
+        'https://example.test',
+        'test-key',
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/rest/v1/rpc/search_available_vehicles');
+          final body = jsonDecode(request.body) as Json;
+          expect(body['p_pickup_at'], isNull);
+          expect(body['p_return_at'], isNull);
+          expect(body['p_category'], 'Sedan');
+          return http.Response('[]', 200, request: request);
+        }),
+      );
+      addTearDown(client.dispose);
+      final repo = VehicleRepository(SupabaseService(client), QueryCache());
+      expect(await repo.search(null, null, category: 'Sedan'), isEmpty);
+      expect(
+        repo.searchKey(null, null),
+        isNot(repo.searchKey(DateTime.utc(2030), DateTime.utc(2030, 1, 2))),
+      );
+    },
+  );
+
+  test(
+    'favorites persist per renter and update existing listeners after a toggle',
+    () async {
+      var saved = false;
+      final client = SupabaseClient(
+        'https://example.test',
+        'test-key',
+        httpClient: MockClient((request) async {
+          expect(request.url.path, '/rest/v1/favorite_vehicles');
+          if (request.method == 'POST') {
+            expect(jsonDecode(request.body), {
+              'user_id': 'renter',
+              'vehicle_id': 'car',
+            });
+            saved = true;
+          } else {
+            expect(request.url.queryParameters['user_id'], 'eq.renter');
+            if (request.method == 'DELETE') {
+              expect(request.url.queryParameters['vehicle_id'], 'eq.car');
+              saved = false;
+            }
+          }
+          return http.Response(
+            jsonEncode([
+              if (saved) {'vehicle_id': 'car'},
+            ]),
+            200,
+            request: request,
+          );
+        }),
+      );
+      final cache = QueryCache();
+      final db = _FavoriteService(client);
+      final repo = VehicleRepository(db, cache);
+      final updates = StreamIterator(
+        repo.watchFavoriteIds().distinct((a, b) => a.length == b.length),
+      );
+      addTearDown(() async {
+        await updates.cancel();
+        cache.clear();
+        await client.dispose();
+      });
+      expect(await updates.moveNext(), isTrue);
+      expect(updates.current, isEmpty);
+      final added = updates.moveNext();
+      await repo.toggleFavorite('car');
+      expect(await added, isTrue);
+      expect(updates.current, {'car'});
+      final removed = updates.moveNext();
+      await repo.toggleFavorite('car');
+      expect(await removed, isTrue);
+      expect(updates.current, isEmpty);
+      db.currentUserId = null;
+      expect(await repo.watchFavoriteIds().first, isEmpty);
+    },
+  );
+
   test('booked ranges load for one car and fall back offline', () async {
     var offline = false;
     final client = SupabaseClient(

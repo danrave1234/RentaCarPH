@@ -5,6 +5,7 @@ import { ResourceCache, type Tables } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { noticeGroup } from "@/lib/categories";
 import { getNotifications } from "@/lib/queries";
+import { browserAlertMode } from "@/lib/browser-push";
 import { useAccount, errorText } from "./session";
 import { Alert, TableSkeleton } from "./ui";
 
@@ -129,11 +130,21 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + user.id },
         (payload) => {
           refresh("notifications", "bookings", "payments", "vehicles", "booking_extensions");
-          if (
-            payload.eventType === "INSERT" &&
-            alerts?.[noticeGroup(String(payload.new.category))] !== false
-          )
-            setPopup(String(payload.new.title));
+          if (payload.eventType !== "INSERT" || payload.new.is_read ||
+            alerts?.[noticeGroup(String(payload.new.category))] === false) return;
+          const n = payload.new as Tables<"notifications">;
+          setPopup(n.title);
+          if (document.visibilityState !== "visible" && "Notification" in window &&
+              Notification.permission === "granted" && browserAlertMode(user.id) !== "off") {
+            const options = { body: n.body, tag: n.id, data: { url: "/notifications" } };
+            try {
+              const notification = new Notification(n.title, options);
+              notification.onclick = () => { window.focus(); notification.close(); };
+            } catch {
+              if ("serviceWorker" in navigator) void navigator.serviceWorker.getRegistration("/")
+                .then((registration) => registration?.showNotification(n.title, options)).catch(() => undefined);
+            }
+          }
         },
       );
     const messages = supabase
@@ -163,7 +174,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         () => refresh(table),
       );
     }
-    const sync = () => refresh("notifications", "messages", "booking_extensions", ...scopedTables);
+    const sync = () => refresh("notifications", "messages", "booking_extensions", "booking_handovers", "vehicle_blackouts", "reviews", ...scopedTables);
     const disconnected = new Set<string>();
     function watch(name: string, ...tables: string[]) {
       let first = true;

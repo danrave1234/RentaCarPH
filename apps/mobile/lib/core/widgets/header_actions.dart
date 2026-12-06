@@ -20,18 +20,18 @@ class MainHeaderActions extends StatelessWidget {
     final notifications = context
         .read<ChatNotificationRepository>()
         .notifications();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => _open(context, '/notifications'),
-          icon: StreamBuilder<List<RenterNotification>>(
-            stream: notifications,
-            initialData: notifications is ReplayQuery<List<RenterNotification>>
-                ? notifications.latest
-                : null,
-            builder: (_, snapshot) => ValueListenableBuilder(
+    return StreamBuilder<List<RenterNotification>>(
+      stream: notifications,
+      initialData: notifications is ReplayQuery<List<RenterNotification>>
+          ? notifications.latest
+          : null,
+      builder: (context, snapshot) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => _open(context, '/notifications'),
+            icon: ValueListenableBuilder(
               valueListenable: context.read<AppUpdateService>().latestResult,
               builder: (_, result, child) => Badge(
                 isLabelVisible:
@@ -43,18 +43,26 @@ class MainHeaderActions extends StatelessWidget {
               child: const Icon(Icons.notifications_none, color: Colors.white),
             ),
           ),
-        ),
-        IconButton(
-          tooltip: 'Messages',
-          icon: const Icon(Icons.chat_bubble_outline, color: Colors.white),
-          onPressed: () => _open(context, '/messages'),
-        ),
-        IconButton(
-          tooltip: 'Settings',
-          icon: const Icon(Icons.settings_outlined, color: Colors.white),
-          onPressed: () => _open(context, '/settings'),
-        ),
-      ],
+          IconButton(
+            tooltip: 'Messages',
+            icon: Badge(
+              isLabelVisible:
+                  snapshot.data?.any(
+                    (n) => !n.read && n.category == 'message',
+                  ) ??
+                  false,
+              backgroundColor: Colors.amber,
+              child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+            ),
+            onPressed: () => _open(context, '/messages'),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined, color: Colors.white),
+            onPressed: () => _open(context, '/settings'),
+          ),
+        ],
+      ),
     );
   }
 }

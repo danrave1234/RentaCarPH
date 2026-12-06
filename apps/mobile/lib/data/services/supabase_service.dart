@@ -107,7 +107,8 @@ class Attachment {
 class SupabaseService {
   final SupabaseClient client;
   SupabaseService(this.client);
-  String get uid => client.auth.currentUser!.id;
+  String? get currentUserId => client.auth.currentUser?.id;
+  String get uid => currentUserId!;
   Stream<List<Json>> watchVehicles() =>
       client.from('vehicles').stream(primaryKey: ['id']);
 
@@ -125,12 +126,15 @@ class SupabaseService {
   Future<void> uploadAndRecord(
     String bucket,
     Attachment file,
-    Future<void> Function(String) record,
-  ) async {
+    Future<void> Function(String) record, {
+    String? folder,
+  }) async {
     Attachment._checkSize(file.bytes.length);
     if (bucket == 'kyc-documents') file._validateKyc();
     final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final path = '$uid/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+    final directory = folder == null ? uid : '$uid/$folder';
+    final path =
+        '$directory/${DateTime.now().microsecondsSinceEpoch}_$safeName';
     await client.storage
         .from(bucket)
         .uploadBinary(

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/cache/query_cache.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
@@ -8,6 +9,7 @@ import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/booking_model.dart';
 import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/renter_view_models.dart';
@@ -17,6 +19,7 @@ class BrowseScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<BrowseViewModel>();
+    final days = RentalQuote.calculate(0, 0, vm.pickup, vm.end).days;
     return HeaderScaffold(
       header: const CurvedCrimsonHeader(
         'Browse vehicles',
@@ -34,30 +37,31 @@ class BrowseScreen extends StatelessWidget {
           return ListView(
             padding: responsivePadding(context),
             children: [
-              Row(
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: red,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.manage_search, color: Colors.white),
+                  ChoiceChip(
+                    label: const Text('Trip dates'),
+                    selected: vm.filterByDates,
+                    onSelected: (_) => vm.setFilterByDates(true),
                   ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionTitle('Vehicle Search and Selection'),
-                        Text('Find a ride for your rental dates.'),
-                      ],
-                    ),
+                  ChoiceChip(
+                    label: const Text('Any dates'),
+                    selected: !vm.filterByDates,
+                    onSelected: (_) => vm.setFilterByDates(false),
                   ),
+                  if (vm.filterByDates)
+                    Text(
+                      days == 1 ? '1 day' : '$days days',
+                      style: const TextStyle(color: muted),
+                    ),
                 ],
               ),
-              gap,
-              RentalDates(vm.pickup, vm.end, vm.dates),
+              if (vm.filterByDates) ...[
+                gap,
+                RentalDates(vm.pickup, vm.end, vm.dates),
+              ],
               gap,
               Row(
                 children: [
@@ -103,6 +107,18 @@ class BrowseScreen extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: 7),
+                      child: FilterChip(
+                        avatar: Icon(
+                          vm.savedOnly ? Icons.favorite : Icons.favorite_border,
+                          size: 18,
+                        ),
+                        label: const Text('Saved'),
+                        selected: vm.savedOnly,
+                        onSelected: vm.setSavedOnly,
+                      ),
+                    ),
                     for (final c in const [null, ...vehicleCategories])
                       Padding(
                         padding: const EdgeInsets.only(right: 7),
@@ -133,46 +149,16 @@ class BrowseScreen extends StatelessWidget {
                 initialData: vm.cachedResults,
                 builder: (_, s) => AsyncContent(
                   s,
-                  (cars) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        '${cars.length} Vehicles Found',
-                        style: const TextStyle(color: muted),
-                      ),
-                      gap,
-                      if (cars.isEmpty)
-                        FeedbackState(
-                          'No vehicles match. Try different dates or filters.',
-                          icon: Icons.search_off,
-                          retry: vm.filters == anyFilters
-                              ? null
-                              : () => vm.apply(anyFilters),
-                          retryLabel: 'Clear filters',
-                        ),
-                      for (var start = 0; start < cars.length; start += columns)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 14),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (
-                                var column = 0;
-                                column < columns;
-                                column++
-                              ) ...[
-                                if (column > 0) const SizedBox(width: 14),
-                                Expanded(
-                                  child: start + column < cars.length
-                                      ? VehicleCard(cars[start + column])
-                                      : const SizedBox.shrink(),
-                                ),
-                              ],
-                            ],
+                  (cars) => vm.savedOnly
+                      ? _SavedResults(
+                          repository: vm.repository,
+                          builder: (ids) => _results(
+                            vm,
+                            cars.where((car) => ids.contains(car.id)).toList(),
+                            columns,
                           ),
-                        ),
-                    ],
-                  ),
+                        )
+                      : _results(vm, cars, columns),
                   skeleton: const VehicleCardSkeleton(),
                   retry: vm.reload,
                 ),
@@ -181,6 +167,71 @@ class BrowseScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+
+  Widget _results(BrowseViewModel vm, List<Vehicle> cars, int columns) =>
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${cars.length} Vehicles Found',
+            style: const TextStyle(color: muted),
+          ),
+          gap,
+          if (cars.isEmpty)
+            FeedbackState(
+              vm.savedOnly
+                  ? 'No saved vehicles match your search.'
+                  : 'No vehicles match. Try different dates or filters.',
+              icon: vm.savedOnly ? Icons.favorite_border : Icons.search_off,
+              retry: vm.filters == anyFilters
+                  ? null
+                  : () => vm.apply(anyFilters),
+              retryLabel: 'Clear filters',
+            ),
+          for (var start = 0; start < cars.length; start += columns)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var column = 0; column < columns; column++) ...[
+                    if (column > 0) const SizedBox(width: 14),
+                    Expanded(
+                      child: start + column < cars.length
+                          ? VehicleCard(
+                              cars[start + column],
+                              key: ValueKey(cars[start + column].id),
+                              filteredByDates: vm.filterByDates,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      );
+}
+
+class _SavedResults extends StatelessWidget {
+  const _SavedResults({required this.repository, required this.builder});
+
+  final VehicleRepository repository;
+  final Widget Function(Set<String>) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final favorites = repository.watchFavoriteIds();
+    return StreamBuilder<Set<String>>(
+      stream: favorites,
+      initialData: favorites is ReplayQuery<Set<String>>
+          ? favorites.latest
+          : null,
+      builder: (_, snapshot) => snapshot.hasData
+          ? builder(snapshot.data!)
+          : const VehicleCardSkeleton(),
     );
   }
 }

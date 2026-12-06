@@ -24,7 +24,8 @@ class ChatContextCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final booking = profile?.bookingId == null ? null : profile;
-    final vehicle = booking == null ? inquiry : booking.bookedVehicle;
+    final vehicle =
+        profile?.bookedVehicle ?? inquiry ?? profile?.inquiredVehicle;
     return Padding(
       padding: responsivePadding(
         context,

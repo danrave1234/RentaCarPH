@@ -74,7 +74,7 @@ export const getConversations = (id: string, userId: string) =>
     supabase
       .from("conversations")
       .select(
-        "*, renter:profiles!conversations_renter_id_fkey(id,full_name,email,phone,address,avatar_url,kyc_status,created_at), booking:bookings(booking_ref,status,pickup_at,return_at,vehicle:vehicles(id,brand,model,plate_number,images,daily_rate)), unread:messages(id)",
+        "*, renter:profiles!conversations_renter_id_fkey(id,full_name,email,phone,address,avatar_url,kyc_status,created_at), booking:bookings(booking_ref,status,pickup_at,return_at,vehicle:vehicles(id,brand,model,plate_number,images,daily_rate)), inquired_vehicle:vehicles!conversations_inquired_vehicle_id_fkey(id,brand,model,plate_number,images,daily_rate), unread:messages(id)",
       )
       .eq("vendor_id", id)
       .eq("unread.is_read", false)
@@ -114,7 +114,32 @@ export const getDocuments = (id: string) =>
       .range(a, b),
   );
 
-export type Booking = Awaited<ReturnType<typeof getBookings>>[number];
+export async function getBookingHandovers(id: string) {
+  const { data, error } = await supabase.from("booking_handovers").select("*").eq("booking_id", id);
+  if (error) throw error;
+  return data;
+}
+
+export const getBookingPayments = (bookingId: string) =>
+  allRows((a, b) => supabase.from("payments").select("id,payment_ref,amount,method,status,paid_at")
+    .eq("booking_id", bookingId).order("created_at").order("id").range(a, b));
+
+export const getVehicleBlackouts = (vendorId: string) =>
+  allRows((a, b) => supabase.from("vehicle_blackouts").select("*").eq("vendor_id", vendorId)
+    .order("start_at").order("id").range(a, b));
+
+export const getFleetBookings = (vendorId: string) =>
+  allRows((a, b) => supabase.from("bookings").select("id,vehicle_id,booking_ref,status,pickup_at,return_at,created_at")
+    .eq("vendor_id", vendorId).in("status", ["confirmed", "ongoing", "pending"])
+    .order("pickup_at").order("id").range(a, b));
+
+export const getVendorReviews = (vendorId: string) =>
+  allRows((a, b) => supabase.from("reviews")
+    .select("*, renter:profiles!reviews_renter_id_fkey(full_name,avatar_url), vehicle:vehicles(brand,model,plate_number,images)")
+    .eq("vendor_id", vendorId).order("created_at", { ascending: false }).order("id").range(a, b));
+
+type BookingRow = Awaited<ReturnType<typeof getBookings>>[number];
+export type Booking = Omit<BookingRow, "handover_code"> & { handover_code?: string };
 export type Conversation = Awaited<ReturnType<typeof getConversations>>[number];
 export type Vehicle = Tables<"vehicles">;
 export const vehicleName = (v?: { brand: string; model: string } | null) =>

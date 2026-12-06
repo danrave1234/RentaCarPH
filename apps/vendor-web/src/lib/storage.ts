@@ -3,6 +3,7 @@ import { supabase } from "./supabase";
 export const documentAccept = "image/jpeg,image/png,application/pdf";
 export const photoAccept = "image/*,.jpg,.jpeg,.png,.webp";
 type Bucket = "avatars" | "vehicle-images" | "kyc-documents" | "incident-evidence";
+export type AttachmentBucket = "chat-attachments" | "handover-photos";
 const photoMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxOriginalPhotoBytes = 2 * 1024 * 1024;
 const maxPhotoDimension = 1600;
@@ -123,4 +124,39 @@ export async function viewPrivateFile(bucket: "kyc-documents" | "incident-eviden
   a.rel = "noopener noreferrer";
   a.target = "_blank";
   a.click();
+}
+
+export async function uploadAttachment(bucket: AttachmentBucket, userId: string, parentId: string, file: File) {
+  const pdf = bucket === "chat-attachments" &&
+    (file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name)));
+  const prepared = pdf ? file : await preparePhotoFile(file);
+  if (!prepared.size || prepared.size > 10 * 1024 * 1024) throw new Error("Choose a file up to 10 MB.");
+  const type = pdf ? "application/pdf" : prepared.type;
+  const extension = pdf ? "pdf" : type === "image/jpeg" ? "jpg" : type.split("/")[1];
+  const base = prepared.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 100);
+  const safeName = `${crypto.randomUUID().slice(0, 8)}_${base || "attachment"}.${extension}`;
+  const path = `${userId}/${parentId}/${Date.now()}_${safeName}`;
+  const { error } = await supabase.storage.from(bucket).upload(path, prepared, { contentType: type });
+  if (error) throw error;
+  return path;
+}
+
+const attachmentUrls = new Map<string, { expires: number; url: Promise<string> }>();
+
+export function getAttachmentUrl(bucket: AttachmentBucket, path: string, userId: string) {
+  if (/^https?:\/\//i.test(path)) return Promise.resolve(path);
+  const key = `${userId}/${bucket}/${path}`;
+  const now = Date.now();
+  const saved = attachmentUrls.get(key);
+  if (saved && saved.expires > now) return saved.url;
+  for (const [id, entry] of attachmentUrls) if (entry.expires <= now) attachmentUrls.delete(id);
+  const url = supabase.storage.from(bucket).createSignedUrl(path, 3600).then(({ data, error }) => {
+    if (error) {
+      attachmentUrls.delete(key);
+      throw error;
+    }
+    return data.signedUrl;
+  });
+  attachmentUrls.set(key, { expires: now + 59 * 60_000, url });
+  return url;
 }

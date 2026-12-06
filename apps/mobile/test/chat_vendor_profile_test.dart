@@ -29,10 +29,21 @@ class _Chat extends EmptyInbox {
   Stream<List<ChatMessage>> messages(String room) => Stream.value([]);
 
   @override
-  Future<String> open(String vendor, {String? bookingId}) async {
+  Future<String> open(
+    String vendor, {
+    String? bookingId,
+    String? vehicleId,
+  }) async {
     expect(vendor, 'vendor-1');
     expect(bookingId, isNull);
     return 'room-1';
+  }
+
+  int readReceipts = 0;
+  @override
+  Future<void> markConversationRead(String room) async {
+    expect(room, 'room-1');
+    readReceipts++;
   }
 
   @override
@@ -83,7 +94,11 @@ class _RoomChat extends _Chat {
   int sends = 0;
 
   @override
-  Future<String> open(String vendor, {String? bookingId}) async {
+  Future<String> open(
+    String vendor, {
+    String? bookingId,
+    String? vehicleId,
+  }) async {
     expect(vendor, 'vendor-1');
     expect(bookingId, 'booking-1');
     return 'room-1';
@@ -148,6 +163,7 @@ void main() {
     ]);
     await tester.pumpAndSettle();
 
+    expect(chat.readReceipts, 2);
     Finder avatarIn(Finder parent) =>
         find.descendant(of: parent, matching: find.byType(VendorAvatar));
     final header = avatarIn(find.byTooltip('Vendor profile'));

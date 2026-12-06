@@ -1,9 +1,13 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../data/models/vehicle_model.dart';
+import '../../data/repositories/vehicle_repository.dart';
+import '../cache/query_cache.dart';
 import '../theme/app_theme.dart';
+import 'common.dart';
 import 'php_format.dart';
 import 'skeletons.dart';
 import 'status_pill.dart';
@@ -46,7 +50,13 @@ class VehiclePhoto extends StatelessWidget {
 class VehicleCard extends StatelessWidget {
   final Vehicle vehicle;
   final VoidCallback? beforeOpen;
-  const VehicleCard(this.vehicle, {super.key, this.beforeOpen});
+  final bool filteredByDates;
+  const VehicleCard(
+    this.vehicle, {
+    super.key,
+    this.beforeOpen,
+    this.filteredByDates = true,
+  });
   @override
   Widget build(BuildContext context) {
     final v = vehicle;
@@ -71,12 +81,19 @@ class VehicleCard extends StatelessWidget {
             Stack(
               children: [
                 VehiclePhoto(v.images.firstOrNull),
-                const Positioned(
+                Positioned(
+                  left: 12,
+                  top: 12,
+                  child: VehicleFavoriteButton(v.id),
+                ),
+                Positioned(
                   right: 12,
                   top: 12,
                   child: Tooltip(
-                    message: 'Available for the selected dates',
-                    child: StatusPill('available'),
+                    message: filteredByDates
+                        ? 'Available for the selected dates'
+                        : pretty(v.status),
+                    child: StatusPill(filteredByDates ? 'available' : v.status),
                   ),
                 ),
               ],
@@ -149,4 +166,41 @@ class VehicleCard extends StatelessWidget {
       Text(value, style: const TextStyle(color: muted, fontSize: 12)),
     ],
   );
+}
+
+class VehicleFavoriteButton extends StatelessWidget {
+  const VehicleFavoriteButton(this.vehicleId, {super.key});
+
+  final String vehicleId;
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = Provider.of<VehicleRepository?>(context);
+    if (repo == null) return const SizedBox.shrink();
+    final favorites = repo.watchFavoriteIds();
+    return StreamBuilder<Set<String>>(
+      stream: favorites,
+      initialData: favorites is ReplayQuery<Set<String>>
+          ? favorites.latest
+          : null,
+      builder: (context, snapshot) {
+        final saved = snapshot.data?.contains(vehicleId) ?? false;
+        return IconButton.filled(
+          tooltip: saved ? 'Remove from saved vehicles' : 'Save vehicle',
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: red,
+          ),
+          onPressed: () async {
+            try {
+              await repo.toggleFavorite(vehicleId);
+            } catch (e) {
+              if (context.mounted) notice(context, friendly(e));
+            }
+          },
+          icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+        );
+      },
+    );
+  }
 }

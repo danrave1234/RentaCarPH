@@ -16,6 +16,7 @@ import {
   Menu,
   MessagesSquare,
   Settings,
+  Star,
   Store,
   X,
 } from "lucide-react";
@@ -34,6 +35,7 @@ const nav = [
   { path: "/incidents", name: "Incident Reports", icon: CircleAlert },
   { path: "/notifications", name: "Notifications", icon: Bell },
   { path: "/messages", name: "Messages", icon: MessagesSquare },
+  { path: "/reviews", name: "Customer Reviews", icon: Star },
   { path: "/reports", name: "Reports", icon: ChartNoAxesColumnIncreasing },
   { path: "/profile", name: "Vendor Profile", icon: Store },
   { path: "/settings", name: "Settings", icon: Settings },

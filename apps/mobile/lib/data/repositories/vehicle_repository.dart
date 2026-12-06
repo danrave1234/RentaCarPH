@@ -27,13 +27,13 @@ class VehicleRepository {
   VehicleRepository(this.db, this.cache);
 
   String searchKey(
-    DateTime pickup,
-    DateTime end, {
+    DateTime? pickup,
+    DateTime? end, {
     String? category,
     String text = '',
     SearchFilters filters = anyFilters,
   }) =>
-      'search:${jsonEncode([pickup.microsecondsSinceEpoch, end.microsecondsSinceEpoch, category, text.trim(), filters.min, filters.max, filters.seats, filters.transmission, filters.fuel])}';
+      'search:${jsonEncode([pickup?.microsecondsSinceEpoch, end?.microsecondsSinceEpoch, category, text.trim(), filters.min, filters.max, filters.seats, filters.transmission, filters.fuel])}';
 
   void _seedVehicles(List<Vehicle> vehicles) {
     for (final v in vehicles) {
@@ -42,8 +42,8 @@ class VehicleRepository {
   }
 
   Future<List<Vehicle>> search(
-    DateTime pickup,
-    DateTime end, {
+    DateTime? pickup,
+    DateTime? end, {
     String? category,
     String text = '',
     SearchFilters filters = anyFilters,
@@ -53,8 +53,8 @@ class VehicleRepository {
       final rows = await db.client.rpc(
         'search_available_vehicles',
         params: {
-          'p_pickup_at': pickup.toUtc().toIso8601String(),
-          'p_return_at': end.toUtc().toIso8601String(),
+          'p_pickup_at': pickup?.toUtc().toIso8601String(),
+          'p_return_at': end?.toUtc().toIso8601String(),
           'p_category': category,
           'p_search': text.trim().isEmpty ? null : text.trim(),
           'p_min_price': filters.min,
@@ -111,7 +111,10 @@ class VehicleRepository {
     ),
   );
 
-  Future<List<BookedDateRange>> bookedRanges(String vehicleId) async {
+  Future<List<BookedDateRange>> bookedRanges(
+    String vehicleId, {
+    bool allowOffline = true,
+  }) async {
     try {
       final rows = await db.client
           .rpc('get_vehicle_booked_ranges', params: {'p_vehicle_id': vehicleId})
@@ -123,6 +126,7 @@ class VehicleRepository {
         );
       }).toList();
     } on Exception {
+      if (!allowOffline) rethrow;
       return const [];
     }
   }
@@ -131,8 +135,74 @@ class VehicleRepository {
     'reviews:$id',
     () => db.client
         .from('reviews')
-        .select('rating,comment,created_at,profiles(full_name)')
+        .select(
+          'rating,comment,created_at,vendor_reply,vendor_replied_at,profiles(full_name)',
+        )
         .eq('vehicle_id', id)
         .order('created_at', ascending: false),
   );
+
+  final _savingFavorites = <(String, String)>{};
+
+  String? get _favoriteUserId {
+    try {
+      return db.currentUserId;
+    } on UnimplementedError {
+      return null;
+    }
+  }
+
+  Future<Set<String>> _loadFavorites(String uid) async {
+    final rows = await db.client
+        .from('favorite_vehicles')
+        .select('vehicle_id')
+        .eq('user_id', uid);
+    return {for (final row in rows) row['vehicle_id'] as String};
+  }
+
+  Stream<Set<String>> watchFavoriteIds() {
+    final uid = _favoriteUserId;
+    if (uid == null) return Stream.value(const <String>{});
+    final key = 'favorites:$uid';
+    return cache.watch(key, () async* {
+      try {
+        yield await _loadFavorites(uid);
+      } on Exception {
+        yield cache.peekStream<Set<String>>(key) ?? const <String>{};
+      }
+    });
+  }
+
+  Future<void> toggleFavorite(String vehicleId) async {
+    final uid = _favoriteUserId;
+    if (uid == null || !_savingFavorites.add((uid, vehicleId))) return;
+    final key = 'favorites:$uid';
+    try {
+      final table = db.client.from('favorite_vehicles');
+      final existing = await table
+          .select('vehicle_id')
+          .eq('user_id', uid)
+          .eq('vehicle_id', vehicleId)
+          .maybeSingle();
+      if (existing != null) {
+        await table.delete().eq('user_id', uid).eq('vehicle_id', vehicleId);
+      } else {
+        await table.upsert(
+          {'user_id': uid, 'vehicle_id': vehicleId},
+          onConflict: 'user_id,vehicle_id',
+          ignoreDuplicates: true,
+        );
+      }
+      cache.updateStream<Set<String>>(
+        key,
+        (ids) => {
+          ...ids.where((id) => id != vehicleId),
+          if (existing == null) vehicleId,
+        },
+      );
+    } finally {
+      _savingFavorites.remove((uid, vehicleId));
+      cache.invalidate(key);
+    }
+  }
 }

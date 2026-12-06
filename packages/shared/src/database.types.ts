@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -108,6 +108,70 @@ export type Database = {
           },
         ]
       }
+      booking_handovers: {
+        Row: {
+          acknowledged_at: string | null
+          acknowledged_by_renter: boolean
+          booking_id: string
+          condition_notes: string | null
+          created_at: string
+          fuel_level: string
+          id: string
+          odometer_km: number
+          photo_urls: string[]
+          recorded_by: string
+          recorded_role: string
+          stage: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          acknowledged_at?: string | null
+          acknowledged_by_renter?: boolean
+          booking_id: string
+          condition_notes?: string | null
+          created_at?: string
+          fuel_level: string
+          id?: string
+          odometer_km: number
+          photo_urls?: string[]
+          recorded_by: string
+          recorded_role: string
+          stage: string
+          updated_at?: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          acknowledged_by_renter?: boolean
+          booking_id?: string
+          condition_notes?: string | null
+          created_at?: string
+          fuel_level?: string
+          id?: string
+          odometer_km?: number
+          photo_urls?: string[]
+          recorded_by?: string
+          recorded_role?: string
+          stage?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "booking_handovers_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "booking_handovers_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bookings: {
         Row: {
           booking_ref: string
@@ -117,6 +181,7 @@ export type Database = {
           daily_rate_snapshot: number
           days_count: number
           driver_dispatched: boolean
+          handover_code: string
           id: string
           notes: string | null
           pickup_address: string
@@ -141,6 +206,7 @@ export type Database = {
           daily_rate_snapshot: number
           days_count: number
           driver_dispatched?: boolean
+          handover_code?: string
           id?: string
           notes?: string | null
           pickup_address: string
@@ -164,6 +230,7 @@ export type Database = {
           daily_rate_snapshot?: number
           days_count?: number
           driver_dispatched?: boolean
+          handover_code?: string
           id?: string
           notes?: string | null
           pickup_address?: string
@@ -208,6 +275,7 @@ export type Database = {
           booking_id: string | null
           created_at: string
           id: string
+          inquired_vehicle_id: string | null
           last_message_at: string
           last_message_text: string | null
           renter_id: string
@@ -218,6 +286,7 @@ export type Database = {
           booking_id?: string | null
           created_at?: string
           id?: string
+          inquired_vehicle_id?: string | null
           last_message_at?: string
           last_message_text?: string | null
           renter_id: string
@@ -227,6 +296,7 @@ export type Database = {
           booking_id?: string | null
           created_at?: string
           id?: string
+          inquired_vehicle_id?: string | null
           last_message_at?: string
           last_message_text?: string | null
           renter_id?: string
@@ -241,6 +311,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "conversations_inquired_vehicle_id_fkey"
+            columns: ["inquired_vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "conversations_renter_id_fkey"
             columns: ["renter_id"]
             isOneToOne: false
@@ -252,6 +329,40 @@ export type Database = {
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      favorite_vehicles: {
+        Row: {
+          created_at: string
+          user_id: string
+          vehicle_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+          vehicle_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "favorite_vehicles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "favorite_vehicles_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
             referencedColumns: ["id"]
           },
         ]
@@ -555,6 +666,51 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth_secret: string | null
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string | null
+          platform: string
+          updated_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth_secret?: string | null
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh?: string | null
+          platform: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth_secret?: string | null
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string | null
+          platform?: string
+          updated_at?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reviews: {
         Row: {
           booking_id: string
@@ -565,6 +721,8 @@ export type Database = {
           renter_id: string
           vehicle_id: string
           vendor_id: string
+          vendor_replied_at: string | null
+          vendor_reply: string | null
         }
         ComputedFields: never
         Insert: {
@@ -576,6 +734,8 @@ export type Database = {
           renter_id: string
           vehicle_id: string
           vendor_id: string
+          vendor_replied_at?: string | null
+          vendor_reply?: string | null
         }
         Update: {
           booking_id?: string
@@ -586,6 +746,8 @@ export type Database = {
           renter_id?: string
           vehicle_id?: string
           vendor_id?: string
+          vendor_replied_at?: string | null
+          vendor_reply?: string | null
         }
         Relationships: [
           {
@@ -611,6 +773,62 @@ export type Database = {
           },
           {
             foreignKeyName: "reviews_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_blackouts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          end_at: string
+          id: string
+          reason: string
+          start_at: string
+          vehicle_id: string
+          vendor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          end_at: string
+          id?: string
+          reason?: string
+          start_at: string
+          vehicle_id: string
+          vendor_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          end_at?: string
+          id?: string
+          reason?: string
+          start_at?: string
+          vehicle_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_blackouts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_blackouts_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vehicle_blackouts_vendor_id_fkey"
             columns: ["vendor_id"]
             isOneToOne: false
             referencedRelation: "vendors"
@@ -879,6 +1097,17 @@ export type Database = {
         }
         Returns: Json
       }
+      get_vehicle_booked_ranges: {
+        Args: { p_vehicle_id: string }
+        Returns: {
+          pickup_at: string
+          return_at: string
+        }[]
+      }
+      renter_cancel_booking: {
+        Args: { p_booking_id: string; p_reason?: string }
+        Returns: Json
+      }
       search_available_vehicles: {
         Args: {
           p_category?: string
@@ -928,6 +1157,10 @@ export type Database = {
         }
         Returns: string
       }
+      vendor_reply_to_review: {
+        Args: { p_reply: string; p_review_id: string }
+        Returns: Json
+      }
       vendor_update_booking_status: {
         Args: {
           p_booking_id: string
@@ -935,6 +1168,10 @@ export type Database = {
           p_reason?: string
           p_status: string
         }
+        Returns: Json
+      }
+      verify_booking_handover_code: {
+        Args: { p_booking_id: string; p_code: string; p_mark_ongoing?: boolean }
         Returns: Json
       }
     }
@@ -1069,4 +1306,3 @@ export const Constants = {
     Enums: {},
   },
 } as const
-

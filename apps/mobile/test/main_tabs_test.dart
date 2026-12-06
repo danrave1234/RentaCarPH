@@ -104,15 +104,18 @@ class _Vehicles extends VehicleRepository {
   _Vehicles(QueryCache cache, this.ranges) : super(_Db(), cache);
   final List<BookedDateRange> ranges;
   @override
-  Future<List<BookedDateRange>> bookedRanges(String id) async => ranges;
+  Future<List<BookedDateRange>> bookedRanges(
+    String id, {
+    bool allowOffline = true,
+  }) async => ranges;
   @override
   Future<Vehicle> detail(String id) async => testVehicle(id);
   @override
   Future<List<Json>> reviews(String id) async => [];
   @override
   Future<List<Vehicle>> search(
-    DateTime pickup,
-    DateTime end, {
+    DateTime? pickup,
+    DateTime? end, {
     String? category,
     String text = '',
     SearchFilters filters = anyFilters,
@@ -120,9 +123,31 @@ class _Vehicles extends VehicleRepository {
     if (filters == anyFilters)
       for (var i = 0; i < 3; i++) testVehicle('$i', featured: i == 0),
   ];
+
+  @override
+  Stream<Set<String>> watchFavoriteIds() => cache.watch(
+    'favorites:test',
+    () => Stream.value(cache.peek<Set<String>>('saved') ?? const {}),
+  );
+
+  @override
+  Future<void> toggleFavorite(String vehicleId) async {
+    final ids = {...?cache.peek<Set<String>>('saved')};
+    if (!ids.remove(vehicleId)) ids.add(vehicleId);
+    cache.seed('saved', ids);
+    cache.invalidate('favorites:test');
+  }
 }
 
 class _Bookings extends Fake implements BookingRepository {
+  final cancelled = <String, String>{};
+
+  @override
+  Future<Json> cancelBooking(String bookingId, String reason) async {
+    cancelled[bookingId] = reason;
+    return {'refund_requested': true};
+  }
+
   @override
   final cache = QueryCache();
   @override
@@ -138,9 +163,9 @@ class _Bookings extends Fake implements BookingRepository {
       (i) => Booking.fromJson({
         'id': '$i',
         'booking_ref': 'B$i',
-        'status': i == 1 ? 'pending_payment' : 'confirmed',
-        'pickup_at': '2026-12-01',
-        'return_at': '2026-12-02',
+        'status': i == 1 ? 'pending' : 'confirmed',
+        'pickup_at': i == 0 ? '2099-12-01' : '2026-12-01',
+        'return_at': i == 0 ? '2099-12-02' : '2026-12-02',
         'pickup_address': 'Cebu',
         'daily_rate_snapshot': 1000,
         'total_amount': 1000,
@@ -253,17 +278,34 @@ void main() {
           );
         }
       }
-      Badge badge() => tester.widget<Badge>(
-        find.descendant(of: actions, matching: find.byType(Badge)),
+      Badge badge([String tooltip = 'Notifications']) => tester.widget<Badge>(
+        find.descendant(
+          of: find.byTooltip(tooltip),
+          matching: find.byType(Badge),
+        ),
       );
       expect(badge().isLabelVisible, isFalse);
       chat.events.add([_unread]);
       await tester.pumpAndSettle();
       expect(badge().isLabelVisible, isTrue);
+      expect(badge('Messages').isLabelVisible, isFalse);
+      chat.events.add([
+        RenterNotification.fromJson({
+          'id': 'message-alert',
+          'title': 'New message',
+          'body': 'Vendor replied',
+          'category': 'message',
+          'is_read': false,
+          'created_at': '2026-12-01T00:00:00Z',
+        }),
+      ]);
+      await tester.pumpAndSettle();
+      expect(badge('Messages').isLabelVisible, isTrue);
       updates.latestResult.value = _available;
       chat.events.add([]);
       await tester.pumpAndSettle();
       expect(badge().isLabelVisible, isTrue);
+      expect(badge('Messages').isLabelVisible, isFalse);
       updates.latestResult.value = _current;
       await tester.pumpAndSettle();
       expect(badge().isLabelVisible, isFalse);
@@ -542,7 +584,15 @@ void main() {
       fuel: null,
     ));
     await tester.pumpAndSettle();
-    expect(find.text('0 Vehicles Found'), findsOneWidget);
+    final count = find.text('0 Vehicles Found');
+    final scrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(count, 100, scrollable: scrollable);
+    expect(count, findsOneWidget);
     final clear = find.text('Clear filters');
     await tester.ensureVisible(clear);
     await tester.pumpAndSettle();
@@ -591,6 +641,73 @@ void main() {
       expect(tester.widget<ChoiceChip>(chip).selected, isTrue, reason: label);
     }
   });
+
+  testWidgets('Browse toggles trip dates and filters to saved cars', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    final vm = tester.element(find.byType(RentalDates)).read<BrowseViewModel>();
+    final datedKey = vm.queryKey;
+    expect(find.text('1 day'), findsOneWidget);
+    await tester.tap(find.text('Any dates'));
+    await tester.pumpAndSettle();
+    expect(vm.filterByDates, isFalse);
+    expect(vm.queryKey, isNot(datedKey));
+    expect(find.byType(RentalDates), findsNothing);
+
+    final save = find.byTooltip('Save vehicle').first;
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final chip = find.widgetWithText(FilterChip, 'Saved');
+    final scrollable = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(chip, -100, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+    expect(find.text('1 Vehicles Found'), findsOneWidget);
+    expect(find.byTooltip('Remove from saved vehicles'), findsOneWidget);
+    vm.dates(vm.pickup, vm.end);
+    await tester.pumpAndSettle();
+    expect(vm.filterByDates, isTrue);
+    expect(vm.queryKey, datedKey);
+  });
+
+  testWidgets(
+    'upcoming booking cancellation submits a selected reason and optional note',
+    (tester) async {
+      final router = await pumpTabs(tester);
+      router.go('/bookings');
+      await tester.pumpAndSettle();
+      final cancel = find
+          .widgetWithText(OutlinedButton, 'Cancel Booking')
+          .first;
+      final repo =
+          tester.element(cancel).read<BookingRepository>() as _Bookings;
+      await tester.ensureVisible(cancel);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      final confirm = find.widgetWithText(FilledButton, 'Confirm Cancellation');
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await tester.tap(find.text('Picked wrong dates'));
+      await tester.enterText(find.byType(TextField), '  Flight moved  ');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+      expect(repo.cancelled, {'0': 'Picked wrong dates — Flight moved'});
+      expect(
+        find.text('Booking cancelled. Your refund request is under review.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('Browse lays out one, two, or three vehicles per row', (
     tester,

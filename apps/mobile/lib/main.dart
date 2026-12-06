@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter_android/google_maps_flutter_android.dart';
@@ -86,6 +88,7 @@ Future<void> main() async {
             c.read<LocalNotificationService>(),
             c.read<QueryCache>(),
             hasSeenOnboarding: onboarded,
+            sessionStorage: storage,
           ),
         ),
         ChangeNotifierProvider(create: (_) => AccountViewModel()),
@@ -109,12 +112,18 @@ class _RentaCarAppState extends State<RentaCarApp> with WidgetsBindingObserver {
     super.initState();
     router = renterRouter(context.read<SessionViewModel>());
     WidgetsBinding.instance.addObserver(this);
+    unawaited(context.read<SessionViewModel>().resumeNotifications());
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) pausedAt ??= DateTime.now();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      pausedAt ??= DateTime.now();
+      context.read<SessionViewModel>().pauseNotifications();
+    }
     if (state == AppLifecycleState.resumed) {
+      unawaited(context.read<SessionViewModel>().resumeNotifications());
       final start = pausedAt;
       pausedAt = null;
       if (start != null &&

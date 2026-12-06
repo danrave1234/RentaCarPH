@@ -2,18 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send, User } from "lucide-react";
-import { formatDateRange, formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
+import { ArrowLeft, Check, CheckCheck, MessageCircle, Paperclip, Search, Send, User } from "lucide-react";
+import { formatDateRange, formatDateShort, formatDateTimeShort, formatPHP, formatRelativeTime } from "@rentacarph/shared";
+import { photoAccept, uploadAttachment } from "@/lib/storage";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { errorText, useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
 import { Alert, Empty, Modal, Status, useAction, InboxSkeleton, VehiclePhoto } from "./ui";
+import { PrivateAttachment } from "./private-attachment";
 
 function subject(c: Conversation) {
   return c.booking
     ? c.booking.booking_ref + " · " + vehicleName(c.booking.vehicle)
-    : "Rental enquiry";
+    : c.inquired_vehicle ? vehicleName(c.inquired_vehicle) : "Rental enquiry";
 }
 function initials(name?: string | null) {
   return (name || "Renter")
@@ -119,6 +121,9 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
   const { refresh } = useLive();
   const messages = useRows(getMessages, c.id, "messages");
   const [body, setBody] = useState("");
+  const [file, setFile] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const uploaded = useRef<{ file: File; path: string }>(null);
   const [sendingId, setSendingId] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [readError, setReadError] = useState("");
@@ -171,14 +176,20 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
   }, [lastUnreadAt, c.id, user.id, refresh]);
 
   async function send() {
+    let path = uploaded.current?.file === file ? uploaded.current?.path : undefined;
+    if (file && !path) {
+      path = await uploadAttachment("chat-attachments", user.id, c.id, file);
+      uploaded.current = { file, path };
+    }
+    const draft = body;
     const message: Message = {
       id: crypto.randomUUID(),
       conversation_id: c.id,
       sender_id: user.id,
-      body: body.trim(),
+      body: draft.trim() || (path?.endsWith(".pdf") ? "Sent a PDF" : "Sent a photo"),
       created_at: new Date().toISOString(),
       is_read: false,
-      attachment_url: null,
+      attachment_url: path ?? null,
     };
     setOutgoing((previous) => [...previous, message]);
     setSendingId(message.id);
@@ -187,17 +198,20 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
     try {
       const { data, error } = await supabase.from("messages").insert({
         id: message.id, conversation_id: c.id, sender_id: user.id, body: message.body,
+        attachment_url: message.attachment_url,
       }).select("created_at").single();
       if (error) throw error;
       createdAt = data.created_at;
     } catch (error) {
       setOutgoing((previous) => previous.filter((m) => m.id !== message.id));
-      setBody(message.body);
+      setBody(draft);
       refresh("messages", "conversations");
       throw error;
     } finally {
       setSendingId("");
     }
+    setFile(undefined);
+    uploaded.current = null;
     setOutgoing((previous) => previous.map((m) => m.id === message.id ? { ...m, created_at: createdAt } : m));
     try {
       const { error } = await supabase.from("conversations")
@@ -232,6 +246,19 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
       </header>
       {c.booking ? (
         <BookingContext booking={c.booking} bookingId={c.booking_id} />
+      ) : c.inquired_vehicle ? (
+        <section className="thread-booking inquiry-vehicle" aria-label="Inquiring About This Vehicle">
+          <div className="thread-booking-vehicle">
+            <span aria-hidden="true"><VehiclePhoto url={c.inquired_vehicle.images?.[0]} name={vehicleName(c.inquired_vehicle)} /></span>
+            <div>
+              <p className="thread-booking-label">Inquiring About This Vehicle</p>
+              <strong>{vehicleName(c.inquired_vehicle)}</strong>
+              <span className="thread-booking-plate">{c.inquired_vehicle.plate_number}</span>
+              <p className="thread-booking-dates">{formatPHP(c.inquired_vehicle.daily_rate, true)}/day</p>
+            </div>
+          </div>
+          <div className="thread-booking-actions"><Link href="/vehicles">View fleet</Link></div>
+        </section>
       ) : (
         <div className="thread-inquiry">
           <MessageCircle size={16} aria-hidden="true" />
@@ -248,6 +275,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
                   className={"bubble-row " + (m.sender_id === user.id ? "outgoing" : "incoming")}
                 >
                   <div className="bubble">
+                    {m.attachment_url && <PrivateAttachment key={m.attachment_url} bucket="chat-attachments" path={m.attachment_url} label="Chat photo" />}
                     <p>{m.body}</p>
                     <small>
                       {formatDateTimeShort(m.created_at)}
@@ -268,13 +296,25 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
         </DataView>
       </div>
       {(readError || error) && <Alert>{error || readError}</Alert>}
+      {file && <div className="composer-file">
+        <span>{file.name}</span>
+        <button className="text-btn" type="button" disabled={busy} onClick={() => { setFile(undefined); uploaded.current = null; }}>Remove attachment</button>
+      </div>}
       <form
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!busy && body.trim()) void run(send);
+          if (!busy && (body.trim() || file)) void run(send);
         }}
       >
+        <input type="file" ref={fileInput} hidden accept={photoAccept + ",application/pdf,.pdf"}
+          onChange={(e) => {
+            const picked = e.currentTarget.files?.[0];
+            if (picked) { setFile(picked); uploaded.current = null; }
+            e.currentTarget.value = "";
+          }} />
+        <button type="button" className="icon-btn" aria-label="Attach photo or PDF" title="Attach photo or PDF"
+          disabled={busy} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button>
         <input
           aria-label="Message"
           placeholder="Write a message…"
@@ -282,7 +322,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
           onChange={(e) => setBody(e.target.value)}
           disabled={busy}
         />
-        <button type="submit" className="btn primary" disabled={!body.trim() || busy}>
+        <button type="submit" className="btn primary" disabled={(!body.trim() && !file) || busy}>
           <Send size={16} />
           Send
         </button>

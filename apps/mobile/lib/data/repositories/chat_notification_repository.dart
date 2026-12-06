@@ -99,20 +99,46 @@ class ChatNotificationRepository {
           'business_address,description,logo_url,verification_status,registered_at,'
           'owner:profiles!vendors_owner_user_id_fkey(full_name,avatar_url)),'
           'bookings(id,reference_code:booking_ref,pickup_at,return_at,status,'
-          'vehicles(id,brand,model,plate_number,images,daily_rate))',
+          'vehicles(id,brand,model,plate_number,images,daily_rate)),'
+          'inquired_vehicle:vehicles!conversations_inquired_vehicle_id_fkey'
+          '(id,brand,model,plate_number,images,daily_rate)',
         )
         .eq('id', conversationId)
         .single();
     return ChatVendorProfile.fromJson(row);
   });
 
-  Future<String> open(String vendor, {String? bookingId}) async {
+  Future<String> open(
+    String vendor, {
+    String? bookingId,
+    String? vehicleId,
+  }) async {
+    final uid = db.uid;
+    final inquiry = bookingId == null ? vehicleId : null;
+
+    Future<String> reuse(String room) async {
+      if (inquiry != null) {
+        try {
+          await db.client
+              .from('conversations')
+              .update({'inquired_vehicle_id': inquiry})
+              .eq('id', room)
+              .eq('renter_id', uid)
+              .isFilter('booking_id', null);
+          cache.invalidate('conversationProfile:$uid:$room');
+        } on Exception {
+          // The renter can still open the conversation if the update fails.
+        }
+      }
+      return room;
+    }
+
     Future<String?> lookup() async {
       final query = db.client
           .from('conversations')
           .select('id')
           .eq('vendor_id', vendor)
-          .eq('renter_id', db.uid);
+          .eq('renter_id', uid);
       final row =
           await (bookingId == null
                   ? query.isFilter('booking_id', null)
@@ -124,24 +150,25 @@ class ChatNotificationRepository {
     }
 
     final existing = await lookup();
-    if (existing != null) return existing;
+    if (existing != null) return reuse(existing);
     try {
       final row = await db.client
           .from('conversations')
           .insert({
-            'renter_id': db.uid,
+            'renter_id': uid,
             'vendor_id': vendor,
             'booking_id': bookingId,
+            'inquired_vehicle_id': ?inquiry,
           })
           .select('id')
           .single();
-      cache.invalidate('conversations:${db.uid}');
+      cache.invalidate('conversations:$uid');
       return row['id'];
     } on PostgrestException catch (e) {
       if (e.code != '23505') rethrow;
       final concurrent = await lookup();
       if (concurrent == null) rethrow;
-      return concurrent;
+      return reuse(concurrent);
     }
   }
 
@@ -161,12 +188,66 @@ class ChatNotificationRepository {
   );
 
   Future<void> send(String room, String text) async {
-    final body = text.trim(), uid = db.uid;
+    final body = text.trim();
     if (body.isEmpty) return;
+    await _sendMessage(room, db.uid, body);
+  }
+
+  Future<void> sendAttachment(
+    String room,
+    Attachment file, {
+    String caption = '',
+  }) {
+    if (!const {'image/jpeg', 'image/png', 'image/webp'}.contains(file.mime)) {
+      throw const FormatException('Choose a JPEG, PNG or WebP image.');
+    }
+    final uid = db.uid;
+    final text = caption.trim();
+    return db.uploadAndRecord(
+      'chat-attachments',
+      file,
+      (path) =>
+          _sendMessage(room, uid, text.isEmpty ? 'Sent a photo' : text, path),
+      folder: room,
+    );
+  }
+
+  Future<String> signedChatAttachmentUrl(String path) {
+    final scheme = Uri.tryParse(path)?.scheme;
+    if (scheme == 'http' || scheme == 'https') return Future.value(path);
+    return cache.fetch(
+      'chatAttachment:${db.uid}:$path',
+      () => db.client.storage
+          .from('chat-attachments')
+          .createSignedUrl(path, 3600),
+      staleTime: const Duration(minutes: 55),
+    );
+  }
+
+  Future<void> markConversationRead(String room) async {
+    await db.client
+        .from('messages')
+        .update({'is_read': true})
+        .eq('conversation_id', room)
+        .neq('sender_id', db.uid)
+        .eq('is_read', false);
+  }
+
+  Future<void> _sendMessage(
+    String room,
+    String uid,
+    String body, [
+    String? path,
+  ]) async {
     final message = await db.client
         .from('messages')
-        .insert({'conversation_id': room, 'sender_id': uid, 'body': body})
-        .select('id,sender_id,body,created_at')
+        .insert({
+          'conversation_id': room,
+          'sender_id': uid,
+          'body': body,
+          'attachment_url': ?path,
+        })
+        .select('id,sender_id,body,created_at,attachment_url,is_read')
         .single();
     final sent = ChatMessage.fromJson(message);
     cache.updateStream<List<ChatMessage>>(

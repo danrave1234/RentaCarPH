@@ -9,6 +9,7 @@ import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
 import { Alert, Empty, Modal, Status, VehiclePhoto, useAction, FleetGridSkeleton } from "./ui";
 import { VehicleForm } from "./vehicle-form";
+import { BlockDates, FleetCalendar } from "./fleet-calendar";
 
 const options = [
   ["available", "Available"],
@@ -25,6 +26,8 @@ export function Vehicles() {
   const [deleting, setDeleting] = useState<Vehicle | null>(null);
   const [query, setQuery] = useState("");
   const [availability, setAvailability] = useState("all");
+  const [calendar, setCalendar] = useState(false);
+  const [block, setBlock] = useState<{ vehicleId: string; startDay?: number }>();
   const term = query.trim().toLowerCase();
   const { busy, error, run } = useAction();
   async function setStatus(v: Vehicle, status: string) {
@@ -55,7 +58,11 @@ export function Vehicles() {
         </button>
       </div>
       {error && !deleting && <Alert>{error}</Alert>}
-      <div className="card toolbar">
+      <div className="tabs" aria-label="Fleet view">
+        <button aria-pressed={!calendar} onClick={() => setCalendar(false)}>Fleet List</button>
+        <button aria-pressed={calendar} onClick={() => setCalendar(true)}>Schedule Calendar</button>
+      </div>
+      {!calendar && <div className="card toolbar">
         <label className="search">
           <Search size={18} />
           <input type="search" aria-label="Search by plate, make, or model" placeholder="Search by plate, make, or model"
@@ -65,9 +72,10 @@ export function Vehicles() {
           <option value="all">All availability</option>
           {options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>
-      </div>
+      </div>}
       <DataView resource={vehicles} skeleton={<FleetGridSkeleton count={3} />}>
         {(rows) => {
+          if (calendar) return <FleetCalendar vehicles={rows} block={(vehicleId, startDay) => setBlock({ vehicleId, startDay })} />;
           const filtered = rows.filter((v) =>
             (availability === "all" || availabilityKey(v.status) === availability) &&
             [v.plate_number, vehicleName(v)].some((s) => s.toLowerCase().includes(term))
@@ -158,6 +166,7 @@ export function Vehicles() {
                         <Trash2 size={16} />
                       </button>
                     </div>
+                    <button className="btn" onClick={() => setBlock({ vehicleId: v.id })}>Block Dates</button>
                   </div>
                 </article>
               ))}
@@ -165,6 +174,7 @@ export function Vehicles() {
           );
         }}
       </DataView>
+      {block && vehicles.data && <BlockDates vehicles={vehicles.data} {...block} close={() => setBlock(undefined)} />}
       {editing && (
         <VehicleForm
           vehicle={editing === "new" ? null : editing}

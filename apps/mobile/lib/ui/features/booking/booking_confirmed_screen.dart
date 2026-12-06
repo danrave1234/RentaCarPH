@@ -15,6 +15,7 @@ import '../../../data/repositories/booking_repository.dart';
 import '../../view_models/renter_view_models.dart';
 import '../chat/chat_room_screen.dart';
 import '../map/map_linkage_screen.dart';
+import 'pickup_pass_and_agreement.dart';
 
 class BookingConfirmedScreen extends StatefulWidget {
   final String id;
@@ -94,6 +95,21 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
                 ),
               ),
               gap,
+              OutlinedButton.icon(
+                onPressed: () => showQrPickupPassSheet(context, b),
+                icon: const Icon(Icons.qr_code),
+                label: const Text('QR Pickup Pass'),
+              ),
+              ActionButton(
+                'Rental Agreement PDF',
+                Icons.picture_as_pdf_outlined,
+                () => RentalAgreementPdfService.open(
+                  context,
+                  context.read<BookingRepository>(),
+                  b,
+                  payment: p,
+                ),
+              ),
               if (v != null)
                 FilledButton.icon(
                   onPressed: () => directions(context, v),

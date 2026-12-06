@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/cache/query_cache.dart';
@@ -5,9 +9,49 @@ import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
 
 class RenterSessionStorage extends SharedPreferencesLocalStorage {
+  static const _background = MethodChannel(
+    'ph.rentacar.rentacarph_mobile/bg_sync',
+  );
+  static bool get usesAndroidBackgroundSync =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   RenterSessionStorage()
     : super(persistSessionKey: 'rentacarph.renter.session');
   bool remember = true;
+
+  static Future<Session?> rotatedSession(Session session) async {
+    if (!usesAndroidBackgroundSync) return null;
+    try {
+      final tokens = await _background.invokeMapMethod<String, String>(
+        'rotatedSession',
+        {'userId': session.user.id, 'accessToken': session.accessToken},
+      );
+      if (tokens == null || tokens['refreshToken']?.isNotEmpty != true) {
+        return null;
+      }
+      return Session.fromJson({
+        ...session.toJson(),
+        'access_token': tokens['accessToken'],
+        'refresh_token': tokens['refreshToken'],
+      });
+    } on MissingPluginException {
+      return null;
+    } on PlatformException catch (error) {
+      debugPrint('Background session recovery unavailable: ${error.code}');
+      return null;
+    }
+  }
+
+  @override
+  Future<String?> accessToken() async {
+    final stored = await super.accessToken();
+    if (stored == null || !usesAndroidBackgroundSync) return stored;
+    final session = Session.fromJson(jsonDecode(stored));
+    if (session == null) return stored;
+    final updated = await rotatedSession(session);
+    return updated == null ? stored : jsonEncode(updated.toJson());
+  }
+
   @override
   Future<void> persistSession(String persistSessionString) => remember
       ? super.persistSession(persistSessionString)

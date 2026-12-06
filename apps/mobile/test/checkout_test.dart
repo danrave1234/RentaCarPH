@@ -33,7 +33,10 @@ class _Vehicles extends Fake implements VehicleRepository {
   Future<Vehicle> detail(String id) async => _Vehicle();
 
   @override
-  Future<List<BookedDateRange>> bookedRanges(String id) async => const [];
+  Future<List<BookedDateRange>> bookedRanges(
+    String id, {
+    bool allowOffline = true,
+  }) async => const [];
 }
 
 class _Auth extends Fake implements AuthRepository {
@@ -111,7 +114,7 @@ void main() {
           'status': 'eq.pending',
           'bookings.renter_id': 'eq.renter',
           'bookings.vehicle_id': 'eq.car',
-          'bookings.status': 'eq.pending_payment',
+          'bookings.status': 'eq.pending',
           'bookings.pickup_at': 'eq.${pickup.toUtc().toIso8601String()}',
           'bookings.return_at': 'eq.${end.toUtc().toIso8601String()}',
         });
@@ -175,6 +178,41 @@ void main() {
           throwsA(same(timeout)),
         );
         expect(methods, ['POST', 'GET']);
+      }
+    },
+  );
+
+  test(
+    'cancellation sends the reason and clears cached rental availability',
+    () async {
+      final repo = repositoryWith((request) async {
+        expect(request.url.path, '/rest/v1/rpc/renter_cancel_booking');
+        expect(jsonDecode(request.body), {
+          'p_booking_id': 'booking',
+          'p_reason': 'Picked wrong dates',
+        });
+        return http.Response(
+          '{"status":"cancelled","refund_requested":true}',
+          200,
+          request: request,
+        );
+      });
+      const keys = [
+        'booking:booking',
+        'bookings:renter',
+        'payment:booking',
+        'search:dates',
+        'fleet',
+      ];
+      for (final key in keys) {
+        repo.cache.seed(key, 'stale');
+      }
+      expect(await repo.cancelBooking('booking', 'Picked wrong dates'), {
+        'status': 'cancelled',
+        'refund_requested': true,
+      });
+      for (final key in keys) {
+        expect(repo.cache.peek(key), isNull);
       }
     },
   );

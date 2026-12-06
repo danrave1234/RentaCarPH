@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,14 +7,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/cache/query_cache.dart';
 import '../../core/config/cebu_time.dart';
+import '../../core/config/supabase_config.dart';
 import '../../data/models/vehicle_model.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/vehicle_repository.dart';
 import '../../data/services/local_notification_service.dart';
 
 class SessionViewModel extends ChangeNotifier {
   final SupabaseClient client;
   final LocalNotificationService alerts;
+  final RenterSessionStorage? sessionStorage;
   late final StreamSubscription<AuthState> _auth;
+  Future<void> _backgroundSync = Future.value();
+  String? _backgroundToken;
+  bool _foreground = false;
   bool recovering = false;
   String? userId;
   static const onboardingKey = 'rentacarph.onboarded_v1';
@@ -24,9 +31,11 @@ class SessionViewModel extends ChangeNotifier {
     this.alerts,
     this.cache, {
     required this.hasSeenOnboarding,
+    this.sessionStorage,
   }) {
     userId = client.auth.currentUser?.id;
     alerts.bind(userId);
+    _syncBackground(userId == null ? null : client.auth.currentSession);
     _auth = client.auth.onAuthStateChange.listen(
       (state) {
         final id = state.session?.user.id;
@@ -37,6 +46,13 @@ class SessionViewModel extends ChangeNotifier {
         }
         userId = id;
         alerts.bind(id);
+        if (state.event == AuthChangeEvent.signedOut ||
+            state.event == AuthChangeEvent.signedIn ||
+            state.event == AuthChangeEvent.initialSession ||
+            state.event == AuthChangeEvent.tokenRefreshed ||
+            state.event == AuthChangeEvent.passwordRecovery) {
+          _syncBackground(state.session);
+        }
         notifyListeners();
       },
       onError: (Object error) {
@@ -44,6 +60,91 @@ class SessionViewModel extends ChangeNotifier {
       },
     );
   }
+
+  void _syncBackground(Session? session) {
+    final token = session?.accessToken;
+    if (token != null && token == _backgroundToken) return;
+    _backgroundToken = token;
+    _backgroundSync = _backgroundSync
+        .then((_) async {
+          if (session == null) {
+            await alerts.clearBackgroundCredentials();
+            return;
+          }
+          final uid = session.user.id;
+          final scheduled = await alerts.syncBackgroundCredentials(
+            supabaseUrl: SupabaseConfig.url,
+            anonKey: SupabaseConfig.anonKey,
+            accessToken: session.accessToken,
+            refreshToken: session.refreshToken,
+            userId: uid,
+          );
+          if (scheduled && userId == uid) {
+            unawaited(_registerBackgroundDevice(uid));
+          }
+        })
+        .catchError((Object error) {
+          debugPrint(
+            'Background notification setup unavailable: ${error.runtimeType}',
+          );
+        });
+  }
+
+  Future<void> _registerBackgroundDevice(String uid) async {
+    try {
+      await client.from('push_subscriptions').upsert({
+        'user_id': uid,
+        'platform': 'android_bg',
+        'endpoint': 'android-bg:$uid',
+      }, onConflict: 'user_id,endpoint');
+    } catch (error) {
+      debugPrint(
+        'Background device registration unavailable: ${error.runtimeType}',
+      );
+    }
+  }
+
+  Future<void> resumeNotifications() async {
+    if (!RenterSessionStorage.usesAndroidBackgroundSync || _foreground) return;
+    _foreground = true;
+    try {
+      final session = client.auth.currentSession;
+      if (session != null) {
+        final rotated = await RenterSessionStorage.rotatedSession(session);
+        if (!_foreground || client.auth.currentSession != session) return;
+        if (rotated != null) {
+          if (rotated.isExpired) {
+            await client.auth.refreshSession(rotated.refreshToken);
+          } else {
+            await client.auth.recoverSession(jsonEncode(rotated.toJson()));
+            if (client.auth.currentSession?.accessToken ==
+                rotated.accessToken) {
+              await sessionStorage?.persistSession(
+                jsonEncode(rotated.toJson()),
+              );
+              if (client.auth.currentSession?.accessToken !=
+                  rotated.accessToken) {
+                return;
+              }
+              await client.realtime.setAuth(rotated.accessToken);
+              _syncBackground(rotated);
+            }
+          }
+        }
+      }
+    } catch (error) {
+      debugPrint(
+        'Background session recovery unavailable: ${error.runtimeType}',
+      );
+    } finally {
+      if (_foreground) alerts.resume();
+    }
+  }
+
+  void pauseNotifications() {
+    _foreground = false;
+  }
+
   Future<void> completeOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     if (!await prefs.setBool(onboardingKey, true)) {
@@ -62,6 +163,7 @@ class SessionViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    pauseNotifications();
     _auth.cancel();
     alerts.bind(null);
     super.dispose();
@@ -71,6 +173,7 @@ class SessionViewModel extends ChangeNotifier {
 class BrowseViewModel extends ChangeNotifier {
   final VehicleRepository repository;
   late DateTime pickup, end;
+  bool filterByDates = true, savedOnly = false;
   String? category;
   String text = '';
   SearchFilters filters = anyFilters;
@@ -79,8 +182,8 @@ class BrowseViewModel extends ChangeNotifier {
 
   final AccountViewModel? account;
   String get queryKey => repository.searchKey(
-    pickup,
-    end,
+    filterByDates ? pickup : null,
+    filterByDates ? end : null,
     category: category,
     text: text,
     filters: filters,
@@ -97,8 +200,8 @@ class BrowseViewModel extends ChangeNotifier {
   }
   Future<List<Vehicle>> _search() {
     final future = repository.search(
-      pickup,
-      end,
+      filterByDates ? pickup : null,
+      filterByDates ? end : null,
       category: category,
       text: text,
       filters: filters,
@@ -117,7 +220,19 @@ class BrowseViewModel extends ChangeNotifier {
   void dates(DateTime start, DateTime finish) {
     pickup = start;
     end = finish;
+    filterByDates = true;
     reload();
+  }
+
+  void setFilterByDates(bool value) {
+    if (filterByDates == value) return;
+    filterByDates = value;
+    reload();
+  }
+
+  void setSavedOnly(bool value) {
+    savedOnly = value;
+    notifyListeners();
   }
 
   void select(String? value) {
