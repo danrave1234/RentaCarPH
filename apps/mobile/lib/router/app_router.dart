@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/update_dialog.dart';
 import '../data/models/booking_model.dart';
+import '../data/models/chat_model.dart';
 import '../data/services/app_update_service.dart';
 import '../ui/features/auth/sign_in_screen.dart';
 import '../ui/features/auth/sign_up_screen.dart';
@@ -163,6 +164,9 @@ GoRouter renterRouter(
                 builder: (_, s) => ChatRoomScreen(
                   s.pathParameters['id']!,
                   s.extra is String ? s.extra as String : null,
+                  vehicleContext: s.extra is ChatVehicleContext
+                      ? s.extra as ChatVehicleContext
+                      : null,
                   key: ValueKey(s.pathParameters['id']),
                 ),
               ),

@@ -200,15 +200,20 @@ Future<DateTime?> pickMoment(
   BuildContext context,
   DateTime initial, {
   DateTime? earliest,
+  SelectableDayPredicate? selectableDayPredicate,
 }) async {
   final min = earliest ?? DateTime.now();
   final start = cebuWallClock(initial.isBefore(min) ? min : initial);
   final day = await showDatePicker(
     context: context,
-    initialDate: start,
+    initialDate:
+        selectableDayPredicate?.call(DateUtils.dateOnly(start)) == false
+        ? null
+        : start,
     firstDate: DateUtils.dateOnly(cebuWallClock(min)),
     currentDate: DateUtils.dateOnly(cebuWallClock(DateTime.now())),
     lastDate: DateTime(start.year + 5, 12, 31),
+    selectableDayPredicate: selectableDayPredicate,
   );
   if (day == null || !context.mounted) return null;
   final time = await showTimePicker(
@@ -236,7 +241,14 @@ Future<DateTime?> pickMoment(
 class RentalDates extends StatelessWidget {
   final DateTime pickup, end;
   final void Function(DateTime, DateTime) changed;
-  const RentalDates(this.pickup, this.end, this.changed, {super.key});
+  final SelectableDayPredicate? selectableDayPredicate;
+  const RentalDates(
+    this.pickup,
+    this.end,
+    this.changed, {
+    super.key,
+    this.selectableDayPredicate,
+  });
   @override
   Widget build(BuildContext context) => Panel(
     child: Column(
@@ -252,6 +264,7 @@ class RentalDates extends StatelessWidget {
             final startTile = DateSelector(
               label: 'Pickup',
               value: pickup,
+              selectableDayPredicate: selectableDayPredicate,
               onChanged: (date) => changed(
                 date,
                 end.isAfter(date) ? end : date.add(const Duration(days: 1)),
@@ -261,6 +274,7 @@ class RentalDates extends StatelessWidget {
               label: 'Return',
               value: end,
               earliest: pickup.add(const Duration(minutes: 1)),
+              selectableDayPredicate: selectableDayPredicate,
               onChanged: (date) => changed(pickup, date),
             );
             if (constraints.maxWidth < 480) {
@@ -289,11 +303,13 @@ class DateSelector extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.earliest,
+    this.selectableDayPredicate,
   });
 
   final String label;
   final DateTime value;
   final DateTime? earliest;
+  final SelectableDayPredicate? selectableDayPredicate;
   final ValueChanged<DateTime> onChanged;
 
   @override
@@ -307,7 +323,12 @@ class DateSelector extends StatelessWidget {
         child: InkWell(
           borderRadius: radius,
           onTap: () async {
-            final date = await pickMoment(context, value, earliest: earliest);
+            final date = await pickMoment(
+              context,
+              value,
+              earliest: earliest,
+              selectableDayPredicate: selectableDayPredicate,
+            );
             if (date != null && context.mounted) onChanged(date);
           },
           child: Ink(

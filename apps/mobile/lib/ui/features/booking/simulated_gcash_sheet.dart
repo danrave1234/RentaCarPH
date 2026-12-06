@@ -190,7 +190,7 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
               FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: brand),
                 onPressed: pay,
-                child: const Text('Confirm simulated payment'),
+                child: const Text('Confirm payment'),
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),

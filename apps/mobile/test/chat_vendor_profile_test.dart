@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:rentacarph_mobile/core/widgets/vehicle_card.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
 import 'package:rentacarph_mobile/data/services/supabase_service.dart';
 import 'package:rentacarph_mobile/ui/features/chat/chat_room_screen.dart';
@@ -21,10 +22,21 @@ class _Chat extends EmptyInbox {
   final bool linked;
   final String? logoUrl;
   int profileLoads = 0;
+  final sent = <String>[];
   _Chat(this.linked, {this.logoUrl});
 
   @override
   Stream<List<ChatMessage>> messages(String room) => Stream.value([]);
+
+  @override
+  Future<String> open(String vendor, {String? bookingId}) async {
+    expect(vendor, 'vendor-1');
+    expect(bookingId, isNull);
+    return 'room-1';
+  }
+
+  @override
+  Future<void> send(String room, String text) async => sent.add(text);
 
   @override
   Future<ChatVendorProfile> conversationProfile(String conversationId) async {
@@ -45,9 +57,11 @@ class _Chat extends EmptyInbox {
       },
       'bookings': linked
           ? {
-              'booking_ref': 'RENT-42',
+              'id': 'booking-1',
+              'reference_code': 'RCP-42',
               'status': 'confirmed',
               'vehicles': {
+                'id': 'car-1',
                 'brand': 'Toyota',
                 'model': 'Vios',
                 'plate_number': 'ABC 123',
@@ -201,12 +215,19 @@ void main() {
       chat.messagesController.add(chat.history);
       await tester.pumpAndSettle();
       expect(find.text('Cebu Rentals'), findsOneWidget);
+      expect(find.text('Booked vehicle'), findsOneWidget);
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('Toyota Vios'), findsOneWidget);
+      expect(find.text('ABC 123 · RCP-42'), findsOneWidget);
+      expect(find.textContaining('Dec 10, 2026'), findsOneWidget);
+      expect(find.textContaining('Dec 12, 2026'), findsOneWidget);
+      expect(find.byIcon(Icons.directions_car_filled_rounded), findsOneWidget);
       final list = tester.widget<ListView>(find.byType(ListView));
       list.controller!.jumpTo(600);
       await tester.pumpAndSettle();
       final send = find.widgetWithIcon(IconButton, Icons.send);
       await tester.enterText(find.byType(TextField), 'See you soon');
-      await tester.tap(send);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();
       expect(tester.widget<IconButton>(send).onPressed, isNull);
       await tester.tap(send);
@@ -223,6 +244,74 @@ void main() {
     },
   );
 
+  testWidgets('vehicle inquiry passes context to chat and opens the car', (
+    tester,
+  ) async {
+    final chat = _Chat(false);
+    const inquiry = ChatVehicleContext(
+      vehicleId: 'car-1',
+      title: 'Toyota Vios',
+      dailyRate: 1800,
+    );
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (context, _) => Scaffold(
+            body: TextButton(
+              onPressed: () =>
+                  openChat(context, 'vendor-1', vehicleContext: inquiry),
+              child: const Text('Message Vendor'),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/messages/:id',
+          builder: (_, state) => ChatRoomScreen(
+            state.pathParameters['id']!,
+            null,
+            vehicleContext: state.extra as ChatVehicleContext?,
+          ),
+        ),
+        GoRoute(
+          path: '/vehicles/:id',
+          builder: (_, state) =>
+              Scaffold(body: Text('Car ${state.pathParameters['id']}')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<SupabaseService>.value(value: _Db()),
+          ...headerActionProviders(chat: chat),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.tap(find.text('Message Vendor'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VehiclePhoto), findsOneWidget);
+    expect(find.text('Inquiring about this vehicle'), findsOneWidget);
+    expect(find.text('Toyota Vios'), findsOneWidget);
+    expect(find.text('₱1,800/day'), findsOneWidget);
+    expect(find.text('Booked vehicle'), findsNothing);
+    final composer = find.byType(TextField);
+    expect(tester.widget<TextField>(composer).maxLines, 1);
+    expect(
+      tester.widget<TextField>(composer).textInputAction,
+      TextInputAction.send,
+    );
+    await tester.enterText(composer, 'Is this car available?');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(chat.sent, ['Is this car available?']);
+    await tester.tap(find.text('View car'));
+    await tester.pumpAndSettle();
+    expect(find.text('Car car-1'), findsOneWidget);
+  });
+
   for (final linked in [true, false]) {
     testWidgets('opens vendor profile from chat (linked booking: $linked)', (
       tester,
@@ -238,6 +327,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Vendor Profile'), findsNothing);
+      if (!linked) {
+        expect(
+          find.text(
+            'Direct chat with Cebu Rentals · Ask about Cebu car availability, pickup, or bookings.',
+          ),
+          findsOneWidget,
+        );
+      }
       await tester.tap(find.byTooltip('Vendor profile'));
       await tester.pumpAndSettle();
       for (final value in [
@@ -255,12 +352,18 @@ void main() {
       }
       for (final value in [
         'Linked Booking',
-        'RENT-42',
+        'RCP-42',
         'Confirmed',
         'Toyota Vios',
         'Plate · ABC 123',
       ]) {
-        expect(find.text(value), linked ? findsOneWidget : findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(value),
+          ),
+          linked ? findsOneWidget : findsNothing,
+        );
       }
       final phone = find.widgetWithText(ListTile, 'Business phone');
       if (linked) {
@@ -278,8 +381,12 @@ void main() {
         await tester.tap(phone);
         await tester.pumpAndSettle();
         expect(dialed, 'tel:+639175550123');
-        await tester.ensureVisible(find.text('Confirmed'));
-        expect(find.text('Confirmed').hitTestable(), findsOneWidget);
+        final confirmed = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Confirmed'),
+        );
+        await tester.ensureVisible(confirmed);
+        expect(confirmed.hitTestable(), findsOneWidget);
       } else {
         expect(tester.widget<ListTile>(phone).onTap, isNull);
       }

@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { ArrowLeft, Check, CheckCheck, MessageCircle, Search, Send, User } from "lucide-react";
-import { formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
+import { formatDateRange, formatDateShort, formatDateTimeShort, formatRelativeTime } from "@rentacarph/shared";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { errorText, useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
-import { Alert, Empty, Modal, Status, useAction, InboxSkeleton } from "./ui";
+import { Alert, Empty, Modal, Status, useAction, InboxSkeleton, VehiclePhoto } from "./ui";
 
 function subject(c: Conversation) {
   return c.booking
@@ -71,6 +72,31 @@ function RenterProfile({ conversation, close }: { conversation: Conversation; cl
         )}
       </div>
     </Modal>
+  );
+}
+
+function BookingContext({ booking, bookingId }: {
+  booking: NonNullable<Conversation["booking"]>;
+  bookingId: Conversation["booking_id"];
+}) {
+  const { vehicle } = booking;
+  const name = vehicleName(vehicle);
+  return (
+    <section className="thread-booking" aria-label="Booked Vehicle">
+      <div className="thread-booking-vehicle">
+        <span aria-hidden="true"><VehiclePhoto url={vehicle?.images?.[0]} name={name} /></span>
+        <div>
+          <p className="thread-booking-label">Booked Vehicle</p>
+          <strong>{name}</strong>
+          {vehicle?.plate_number && <span className="thread-booking-plate">{vehicle.plate_number}</span>}
+          <p className="thread-booking-dates">{booking.booking_ref} · {formatDateRange(booking.pickup_at, booking.return_at)}</p>
+        </div>
+      </div>
+      <div className="thread-booking-actions">
+        <Status value={booking.status} />
+        {bookingId && <Link href={`/reservations?booking=${bookingId}`}>View booking</Link>}
+      </div>
+    </section>
   );
 }
 
@@ -204,6 +230,14 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
           <User size={16} /> View Profile
         </button>
       </header>
+      {c.booking ? (
+        <BookingContext booking={c.booking} bookingId={c.booking_id} />
+      ) : (
+        <div className="thread-inquiry">
+          <MessageCircle size={16} aria-hidden="true" />
+          <p><strong>Direct inquiry with {c.renter?.full_name || "Renter"}</strong> · Reply here to coordinate Cebu vehicle availability and pickup.</p>
+        </div>
+      )}
       <div ref={visible} className="message-scroll" role="log" aria-label="Message thread">
         <DataView resource={{ ...messages, data: messages.data || local.length ? rows : undefined }} skeleton={<InboxSkeleton threadOnly />}>
           {(rows) =>
@@ -238,7 +272,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
         className="composer"
         onSubmit={(e) => {
           e.preventDefault();
-          if (body.trim()) void run(send);
+          if (!busy && body.trim()) void run(send);
         }}
       >
         <input
@@ -248,7 +282,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
           onChange={(e) => setBody(e.target.value)}
           disabled={busy}
         />
-        <button className="btn primary" disabled={!body.trim() || busy}>
+        <button type="submit" className="btn primary" disabled={!body.trim() || busy}>
           <Send size={16} />
           Send
         </button>

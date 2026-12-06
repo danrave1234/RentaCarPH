@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -12,6 +13,7 @@ import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/booked_date_range.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
 import '../../../data/models/profile_model.dart';
@@ -159,12 +161,36 @@ class _CheckoutForm extends StatelessWidget {
                   ),
                 ),
                 gap,
-                if (draft == null)
-                  IgnorePointer(
-                    ignoring: vm.preparing,
-                    child: RentalDates(pickup, end, vm.changeDates),
-                  )
-                else
+                if (draft == null) ...[
+                  _Availability(
+                    ranges: vm.bookedRanges,
+                    loading: vm.checkingAvailability,
+                  ),
+                  gap,
+                  if (!vm.checkingAvailability)
+                    IgnorePointer(
+                      ignoring: vm.preparing,
+                      child: RentalDates(
+                        pickup,
+                        end,
+                        vm.changeDates,
+                        selectableDayPredicate: (day) => !vm.bookedRanges.any(
+                          (range) => range.containsDay(day),
+                        ),
+                      ),
+                    ),
+                  if (vm.datesBooked)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: const Text(
+                          'Your rental includes booked dates. Choose a pickup and return with no booked days in between.',
+                          style: TextStyle(color: crimson),
+                        ),
+                      ),
+                    ),
+                ] else
                   Panel(
                     child: Text(
                       '${dateLabel(pickup)} → ${dateLabel(end)}\nUnpaid draft ${draft.reference}',
@@ -244,7 +270,7 @@ class _CheckoutForm extends StatelessWidget {
                             ? 'Continue to payment'
                             : 'Resume payment',
                         Icons.lock,
-                        () => checkout(context),
+                        vm.canPrepare ? () => checkout(context) : null,
                       );
                     }
                     return LiveSection<List<VerificationDocument>>(
@@ -294,4 +320,50 @@ class _CheckoutForm extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _Availability extends StatelessWidget {
+  final List<BookedDateRange> ranges;
+  final bool loading;
+
+  const _Availability({required this.ranges, required this.loading});
+
+  @override
+  Widget build(BuildContext context) {
+    final today = BookedDateRange.dayInCebu(DateTime.now());
+    final upcoming = ranges.where((range) => !range.lastDay.isBefore(today));
+    final date = DateFormat('MMM d');
+    return Panel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SectionTitle('Availability'),
+          const SizedBox(height: 8),
+          const Wrap(
+            spacing: 8,
+            children: [StatusPill('available'), StatusPill('booked')],
+          ),
+          const SizedBox(height: 8),
+          if (loading)
+            const Text('Checking availability…')
+          else if (upcoming.isEmpty)
+            const Text('All upcoming dates available')
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final range in upcoming)
+                  StatusPill(
+                    'booked',
+                    label: range.firstDay == range.lastDay
+                        ? 'Booked: ${date.format(range.firstDay)}'
+                        : 'Booked: ${date.format(range.firstDay)} – ${date.format(range.lastDay)}',
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
 }

@@ -710,6 +710,74 @@
   height: 4rem;
   font-size: 1.25rem;
 }
+.thread-booking,
+.thread-inquiry {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 0.5rem 1rem;
+  margin: 0.65rem 1rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+.thread-booking {
+  flex-wrap: wrap;
+  background: #fffafa;
+}
+.thread-booking-vehicle {
+  display: flex;
+  align-items: center;
+  flex: 1 1 14rem;
+  min-width: 0;
+  gap: 0.7rem;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+.thread-booking .vehicle-thumb {
+  display: flex;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.thread-booking-label,
+.thread-booking-plate,
+.thread-booking-dates {
+  font-size: 0.76rem;
+  color: var(--muted);
+}
+.thread-booking-label {
+  color: var(--red);
+  font-weight: 650;
+}
+.thread-booking-plate {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+}
+.thread-booking-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+}
+.thread-booking-actions a {
+  color: var(--red);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.thread-booking-actions a:hover {
+  text-decoration: underline;
+}
+.thread-inquiry {
+  gap: 0.55rem;
+  background: #faf9fa;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+.thread-inquiry svg {
+  flex-shrink: 0;
+  color: var(--red);
+}
 .message-scroll {
   flex: 1;
   background: #fcfbfc;

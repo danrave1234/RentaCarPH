@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../core/cache/query_cache.dart';
+import '../models/booked_date_range.dart';
 import '../models/profile_model.dart';
 import '../models/vehicle_model.dart';
 import '../services/supabase_service.dart';
@@ -109,6 +110,23 @@ class VehicleRepository {
           .single(),
     ),
   );
+
+  Future<List<BookedDateRange>> bookedRanges(String vehicleId) async {
+    try {
+      final rows = await db.client
+          .rpc('get_vehicle_booked_ranges', params: {'p_vehicle_id': vehicleId})
+          .timeout(const Duration(seconds: 5));
+      return (rows as List).cast<Json>().map((row) {
+        return BookedDateRange(
+          DateTime.parse(row['pickup_at'] as String),
+          DateTime.parse(row['return_at'] as String),
+        );
+      }).toList();
+    } on Exception {
+      return const [];
+    }
+  }
+
   Future<List<Json>> reviews(String id) => cache.fetch(
     'reviews:$id',
     () => db.client

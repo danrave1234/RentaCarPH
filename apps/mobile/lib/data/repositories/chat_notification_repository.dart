@@ -3,12 +3,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/cache/query_cache.dart';
 import '../models/chat_model.dart';
 import '../models/notification_model.dart';
+import '../models/profile_model.dart';
 import '../services/supabase_service.dart';
 
 class ChatNotificationRepository {
   final SupabaseService db;
   final QueryCache cache;
   ChatNotificationRepository(this.db, this.cache);
+
+  List<T> _mapUniqueRows<T>(List<Json> rows, T Function(Json) fromJson) {
+    final seen = <Object?>{};
+    return [
+      for (final row in rows)
+        if (seen.add(row['id'])) fromJson(row),
+    ];
+  }
 
   Stream<List<T>> _watch<T>(
     String key,
@@ -31,11 +40,11 @@ class ChatNotificationRepository {
             .select()
             .eq('user_id', uid)
             .order('created_at', ascending: false);
-        return rows.map(RenterNotification.fromJson).toList();
+        return _mapUniqueRows(rows, RenterNotification.fromJson);
       },
       () => db
           .watch('notifications', 'user_id', uid)
-          .map((rows) => rows.map(RenterNotification.fromJson).toList()),
+          .map((rows) => _mapUniqueRows(rows, RenterNotification.fromJson)),
     );
   }
 
@@ -60,7 +69,7 @@ class ChatNotificationRepository {
         )
         .eq('renter_id', uid)
         .order('last_message_at', ascending: false);
-    return rows.map(Conversation.fromJson).toList();
+    return _mapUniqueRows(rows, Conversation.fromJson);
   }, force: force);
 
   Stream<List<Conversation>> conversations() {
@@ -89,7 +98,8 @@ class ChatNotificationRepository {
           'id,booking_id,vendors(id,business_name,business_email,business_phone,'
           'business_address,description,logo_url,verification_status,registered_at,'
           'owner:profiles!vendors_owner_user_id_fkey(full_name,avatar_url)),'
-          'bookings(booking_ref,status,pickup_at,return_at,vehicles(brand,model,plate_number))',
+          'bookings(id,reference_code:booking_ref,pickup_at,return_at,status,'
+          'vehicles(id,brand,model,plate_number,images,daily_rate))',
         )
         .eq('id', conversationId)
         .single();
@@ -104,7 +114,9 @@ class ChatNotificationRepository {
           .eq('vendor_id', vendor)
           .eq('renter_id', db.uid);
       final row =
-          await (bookingId == null ? query : query.eq('booking_id', bookingId))
+          await (bookingId == null
+                  ? query.isFilter('booking_id', null)
+                  : query.eq('booking_id', bookingId))
               .order('last_message_at', ascending: false)
               .limit(1)
               .maybeSingle();
@@ -141,11 +153,11 @@ class ChatNotificationRepository {
           .select()
           .eq('conversation_id', room)
           .order('created_at', ascending: false);
-      return rows.map(ChatMessage.fromJson).toList();
+      return _mapUniqueRows(rows, ChatMessage.fromJson);
     },
     () => db
         .watch('messages', 'conversation_id', room)
-        .map((rows) => rows.map(ChatMessage.fromJson).toList()),
+        .map((rows) => _mapUniqueRows(rows, ChatMessage.fromJson)),
   );
 
   Future<void> send(String room, String text) async {
@@ -163,7 +175,6 @@ class ChatNotificationRepository {
           [sent, ...rows.where((m) => m.id != sent.id)]
             ..sort((a, b) => b.time.compareTo(a.time)),
     );
-    cache.invalidate('messages:$room');
     final createdAt = message['created_at'] as String;
     try {
       await db.client

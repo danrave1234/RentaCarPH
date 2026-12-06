@@ -72,6 +72,49 @@ void main() {
     await db.client.dispose();
   });
 
+  test(
+    'chat profile loads booking details and the first vehicle image',
+    () async {
+      respond = (request) {
+        expect(request.url.queryParameters['id'], 'eq.room');
+        expect(
+          request.url.queryParameters['select'],
+          contains(
+            'bookings(id,reference_code:booking_ref,pickup_at,return_at,status,'
+            'vehicles(id,brand,model,plate_number,images,daily_rate))',
+          ),
+        );
+        return {
+          'id': 'room',
+          'booking_id': 'booking-1',
+          'vendors': {'id': 'vendor', 'business_name': 'Cebu Rentals'},
+          'bookings': {
+            'id': 'booking-1',
+            'reference_code': 'RCP-42',
+            'status': 'confirmed',
+            'pickup_at': createdAt,
+            'return_at': '2026-12-07T13:00:00Z',
+            'vehicles': {
+              'id': 'car',
+              'brand': 'Toyota',
+              'model': 'Vios',
+              'plate_number': 'ABC 123',
+              'images': ['https://example.test/car.png', 'second-image'],
+              'daily_rate': 1800,
+            },
+          },
+        };
+      };
+
+      final profile = await repo.conversationProfile('room');
+      expect(profile.bookingId, 'booking-1');
+      expect(profile.bookingRef, 'RCP-42');
+      expect(profile.bookedVehicle?.vehicleId, 'car');
+      expect(profile.bookedVehicle?.imageUrl, 'https://example.test/car.png');
+      expect(profile.bookedVehicle?.dailyRate, 1800);
+    },
+  );
+
   test('conversations load joined rows before subscribing and recover after live errors', () async {
     final firstRows = Completer<Object>();
     final row = {
@@ -82,6 +125,7 @@ void main() {
         ? firstRows.future
         : [
             {...row, 'last_message_text': 'Reply'},
+            row,
           ];
     final events = StreamIterator(repo.conversations());
     addTearDown(events.cancel);
@@ -93,7 +137,7 @@ void main() {
     expect(query['order'], startsWith('last_message_at.desc'));
     expect(query['select'], contains('vendors('));
     expect(db.changes.hasListener, isFalse);
-    firstRows.complete([row]);
+    firstRows.complete([row, row]);
     expect(await initial, isTrue);
     expect(events.current.single.name, 'Cebu Rentals');
     await Future<void>.delayed(Duration.zero);
@@ -104,66 +148,95 @@ void main() {
     expect(events.current.single.lastMessage, 'Reply');
   });
 
-  test('messages load newest first and a committed send refreshes the same listener offline', () async {
-    var inserted = false;
-    final sent = {
-      ...message,
-      'id': 'new',
-      'body': 'Sent',
-      'created_at': '2026-12-05T14:00:00Z',
-    };
-    final reload = Completer<Object>();
-    respond = (request) {
-      switch (request.method) {
-        case 'POST':
-          expect(request.url.path, '/rest/v1/messages');
-          expect(jsonDecode(request.body), {
-            'conversation_id': 'room',
-            'sender_id': 'renter',
-            'body': 'Sent',
-          });
-          inserted = true;
-          return sent;
-        case 'PATCH':
-          expect(jsonDecode(request.body), {
-            'last_message_at': sent['created_at'],
-            'last_message_text': 'Sent',
-          });
-          return {'code': '42501', 'message': 'Denied'};
-        default:
-          expect(request.url.path, '/rest/v1/messages');
-          expect(request.url.queryParameters['conversation_id'], 'eq.room');
-          expect(
-            request.url.queryParameters['order'],
-            startsWith('created_at.desc'),
-          );
-          return inserted ? reload.future : [message];
-      }
-    };
-    final events = StreamIterator(repo.messages('room'));
-    addTearDown(events.cancel);
-    expect(await events.moveNext(), isTrue);
-    expect(events.current.single.body, 'Hello');
-    await Future<void>.delayed(Duration.zero);
-    final live = events.moveNext();
-    db.changes.addError(StateError('Disconnected'));
-    db.changes.add([
-      {...message, 'body': 'Updated'},
-    ]);
-    expect(await live, isTrue);
-    expect(events.current.single.body, 'Updated');
-    await db.changes.close();
-    cache.seed('conversations:renter', 'stale');
-    final confirmed = events.moveNext();
-    await repo.send('room', ' Sent ');
-    expect(await confirmed, isTrue);
-    expect(events.current.map((m) => m.body), ['Sent', 'Updated']);
-    reload.complete([sent, message]);
-    expect(await events.moveNext(), isTrue);
-    expect(events.current.map((m) => m.body), ['Sent', 'Hello']);
-    expect(cache.peek('conversations:renter'), isNull);
-    expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
-  });
+  test(
+    'messages deduplicate REST and Realtime rows in newest-first order',
+    () async {
+      final newer = {
+        ...message,
+        'id': 'new',
+        'created_at': '2026-12-05T14:00:00Z',
+      };
+      respond = (_) => [newer, message, newer, message];
+      final events = StreamIterator(repo.messages('room'));
+      addTearDown(events.cancel);
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.map((m) => m.id), ['new', 'message']);
+
+      await Future<void>.delayed(Duration.zero);
+      final live = events.moveNext();
+      db.changes.add([newer, newer]);
+      expect(await live, isTrue);
+      expect(events.current.single.id, 'new');
+    },
+  );
+
+  test(
+    'send shows one message before and after Realtime echoes the insert',
+    () async {
+      final sent = {
+        ...message,
+        'id': 'new',
+        'body': 'Sent',
+        'created_at': '2026-12-05T14:00:00Z',
+      };
+      respond = (request) {
+        switch (request.method) {
+          case 'POST':
+            expect(request.url.path, '/rest/v1/messages');
+            expect(jsonDecode(request.body), {
+              'conversation_id': 'room',
+              'sender_id': 'renter',
+              'body': 'Sent',
+            });
+            return sent;
+          case 'PATCH':
+            expect(jsonDecode(request.body), {
+              'last_message_at': sent['created_at'],
+              'last_message_text': 'Sent',
+            });
+            return {'code': '42501', 'message': 'Denied'};
+          default:
+            expect(request.url.path, '/rest/v1/messages');
+            expect(request.url.queryParameters['conversation_id'], 'eq.room');
+            expect(
+              request.url.queryParameters['order'],
+              startsWith('created_at.desc'),
+            );
+            return [message];
+        }
+      };
+      final events = StreamIterator(repo.messages('room'));
+      addTearDown(events.cancel);
+      expect(await events.moveNext(), isTrue);
+      expect(events.current.single.body, 'Hello');
+      await Future<void>.delayed(Duration.zero);
+      final live = events.moveNext();
+      db.changes.addError(StateError('Disconnected'));
+      db.changes.add([
+        {...message, 'body': 'Updated'},
+      ]);
+      expect(await live, isTrue);
+      expect(events.current.single.body, 'Updated');
+      cache.seed('conversations:renter', 'stale');
+      final confirmed = events.moveNext();
+      await repo.send('room', ' Sent ');
+      expect(await confirmed, isTrue);
+      expect(events.current.map((m) => m.id), ['new', 'message']);
+      expect(events.current.first.body, 'Sent');
+
+      final echoed = events.moveNext();
+      db.changes.add([
+        sent,
+        sent,
+        {...message, 'body': 'Updated'},
+      ]);
+      expect(await echoed, isTrue);
+      expect(events.current.map((m) => m.id), ['new', 'message']);
+      expect(cache.peek('conversations:renter'), isNull);
+      expect(requests.where((r) => r.method == 'GET'), hasLength(1));
+      expect(requests.where((r) => r.method == 'PATCH'), hasLength(1));
+    },
+  );
 
   testWidgets(
     'inbox retries an initial REST failure and pulls to refresh an empty list',
@@ -221,7 +294,7 @@ void main() {
         expect(request.url.path, '/rest/v1/notifications');
         expect(request.url.queryParameters['user_id'], 'eq.renter');
         expect(db.changes.hasListener, isFalse);
-        return [row];
+        return [row, row];
       };
       final events = StreamIterator(repo.notifications());
       addTearDown(events.cancel);
@@ -232,6 +305,7 @@ void main() {
       db.changes.addError(StateError('Realtime timed out'));
       db.changes.add([
         {...row, 'is_read': true},
+        row,
       ]);
       expect(await next, isTrue);
       expect(events.current.single.read, isTrue);

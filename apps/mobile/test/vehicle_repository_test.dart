@@ -22,6 +22,32 @@ class _FleetService extends SupabaseService {
 }
 
 void main() {
+  test('booked ranges load for one car and fall back offline', () async {
+    var offline = false;
+    final client = SupabaseClient(
+      'https://example.test',
+      'test-key',
+      httpClient: MockClient((request) async {
+        expect(request.url.path, '/rest/v1/rpc/get_vehicle_booked_ranges');
+        expect(jsonDecode(request.body), {'p_vehicle_id': 'car'});
+        if (offline) throw http.ClientException('Offline');
+        return http.Response(
+          '[{"pickup_at":"2026-12-10T01:00:00Z","return_at":"2026-12-12T01:00:00Z"}]',
+          200,
+          request: request,
+        );
+      }),
+    );
+    addTearDown(client.dispose);
+    final repo = VehicleRepository(SupabaseService(client), QueryCache());
+
+    final range = (await repo.bookedRanges('car')).single;
+    expect(range.start, DateTime.utc(2026, 12, 10, 1));
+    expect(range.end, DateTime.utc(2026, 12, 12, 1));
+    offline = true;
+    expect(await repo.bookedRanges('car'), isEmpty);
+  });
+
   test(
     'vehicle detail loads the full vendor despite a cached preview',
     () async {

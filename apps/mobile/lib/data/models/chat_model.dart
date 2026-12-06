@@ -11,24 +11,52 @@ class Conversation {
       lastMessage = row['last_message_text'] ?? 'Start a conversation';
 }
 
+class ChatVehicleContext {
+  final String vehicleId, title;
+  final String? imageUrl, plateNumber;
+  final double? dailyRate;
+
+  const ChatVehicleContext({
+    required this.vehicleId,
+    required this.title,
+    this.imageUrl,
+    this.dailyRate,
+    this.plateNumber,
+  });
+
+  ChatVehicleContext.fromJson(Json row)
+    : vehicleId = row['id'],
+      title = '${row['brand']} ${row['model']}',
+      imageUrl = (row['images'] as List?)?.firstOrNull as String?,
+      dailyRate = (row['daily_rate'] as num?)?.toDouble(),
+      plateNumber = row['plate_number'];
+}
+
 class ChatVendorProfile {
   final String vendorId, businessName, verificationStatus;
   final String? businessEmail, businessPhone, businessAddress, description;
   final String? logoUrl, ownerName, ownerAvatarUrl;
-  final String? bookingRef, bookingStatus, vehicleTitle, plateNumber;
+  final String? bookingId, bookingRef, bookingStatus;
+  final ChatVehicleContext? bookedVehicle;
   final DateTime? registeredAt, pickupAt, returnAt;
+  String? get vehicleTitle => bookedVehicle?.title;
+  String? get plateNumber => bookedVehicle?.plateNumber;
 
   factory ChatVendorProfile.fromJson(Json row) {
     final vendor = row['vendors'] as Json?;
     if (vendor == null) {
       throw const FormatException('This vendor profile is unavailable.');
     }
-    return ChatVendorProfile._(vendor, row['bookings'] as Json?);
+    return ChatVendorProfile._(
+      vendor,
+      row['bookings'] as Json?,
+      bookingId: row['booking_id'] as String?,
+    );
   }
 
   ChatVendorProfile.fromVendorJson(Json vendor) : this._(vendor, null);
 
-  ChatVendorProfile._(Json vendor, Json? booking)
+  ChatVendorProfile._(Json vendor, Json? booking, {String? bookingId})
     : vendorId = vendor['id'],
       businessName = vendor['business_name'],
       verificationStatus = vendor['verification_status'] ?? 'unverified',
@@ -40,15 +68,12 @@ class ChatVendorProfile {
       ownerName = vendor['owner']?['full_name'],
       ownerAvatarUrl = vendor['owner']?['avatar_url'],
       registeredAt = DateTime.tryParse(vendor['registered_at'] ?? ''),
-      bookingRef = booking?['booking_ref'],
+      bookingId = bookingId ?? booking?['id'],
+      bookingRef = booking?['reference_code'] ?? booking?['booking_ref'],
       bookingStatus = booking?['status'],
-      vehicleTitle = booking?['vehicles'] == null
+      bookedVehicle = booking?['vehicles'] == null
           ? null
-          : [
-              ?booking?['vehicles']['brand'],
-              ?booking?['vehicles']['model'],
-            ].join(' '),
-      plateNumber = booking?['vehicles']?['plate_number'],
+          : ChatVehicleContext.fromJson(booking!['vehicles'] as Json),
       pickupAt = DateTime.tryParse(booking?['pickup_at'] ?? ''),
       returnAt = DateTime.tryParse(booking?['return_at'] ?? '');
 }

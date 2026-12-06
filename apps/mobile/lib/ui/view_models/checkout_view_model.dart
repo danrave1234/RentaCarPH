@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/models/booked_date_range.dart';
 import '../../data/models/booking_model.dart';
 import '../../data/models/vehicle_model.dart';
 import '../../data/repositories/auth_repository.dart';
@@ -14,6 +15,15 @@ class CheckoutViewModel extends ChangeNotifier {
   final BookingRepository bookings;
   final AuthRepository auth;
   late Future<Vehicle> vehicle;
+  late final Future<void> availability;
+  List<BookedDateRange>? _bookedRanges;
+  List<BookedDateRange> get bookedRanges => _bookedRanges ?? const [];
+  bool get checkingAvailability => _bookedRanges == null;
+  bool get datesBooked =>
+      bookedRanges.any((range) => range.overlapsRange(pickup, end));
+  bool get canPrepare =>
+      !preparing && (draft != null || (!checkingAvailability && !datesBooked));
+
   DateTime pickup, end;
   String method = 'gcash';
   PaymentDraft? draft;
@@ -31,6 +41,26 @@ class CheckoutViewModel extends ChangeNotifier {
   ]) {
     account?.addListener(reload);
     vehicle = vehicles.detail(vehicleId);
+    availability = _loadAvailability();
+  }
+
+  Future<void> _loadAvailability() async {
+    final ranges = await vehicles.bookedRanges(vehicleId);
+    if (_disposed) return;
+    _bookedRanges = ranges.toList()
+      ..sort((a, b) => a.firstDay.compareTo(b.firstDay));
+
+    // Preserve the selected times and rental length as the window moves.
+    for (final range in bookedRanges) {
+      if (!range.overlapsRange(pickup, end)) continue;
+      final days = range.lastDay
+          .difference(BookedDateRange.dayInCebu(pickup))
+          .inDays;
+      final shift = Duration(days: days + 1);
+      pickup = pickup.add(shift);
+      end = end.add(shift);
+    }
+    notifyListeners();
   }
 
   void reload() {
@@ -39,7 +69,7 @@ class CheckoutViewModel extends ChangeNotifier {
   }
 
   void changeDates(DateTime start, DateTime finish) {
-    if (preparing || draft != null) return;
+    if (checkingAvailability || preparing || draft != null) return;
     pickup = start;
     end = finish;
     notifyListeners();
@@ -52,7 +82,7 @@ class CheckoutViewModel extends ChangeNotifier {
   }
 
   Future<({PaymentDraft draft, String method, String phone})?> prepare() async {
-    if (preparing) return null;
+    if (!canPrepare) return null;
     if (draft == null && !pickup.isAfter(DateTime.now())) {
       throw const FormatException('Select a future pickup time.');
     }

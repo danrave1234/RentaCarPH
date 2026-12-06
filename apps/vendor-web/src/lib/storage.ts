@@ -1,8 +1,50 @@
 import { supabase } from "./supabase";
 
 export const documentAccept = "image/jpeg,image/png,application/pdf";
-export const photoAccept = "image/jpeg,image/png,image/webp";
+export const photoAccept = "image/*,.jpg,.jpeg,.png,.webp";
 type Bucket = "avatars" | "vehicle-images" | "kyc-documents" | "incident-evidence";
+const photoMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+const maxOriginalPhotoBytes = 2 * 1024 * 1024;
+const maxPhotoDimension = 1600;
+
+export function isPhotoFile(file: File) {
+  return file.type.startsWith("image/") ||
+    (file.type === "" && /\.(jpe?g|png|webp)$/i.test(file.name));
+}
+
+export async function preparePhotoFile(file: File): Promise<File> {
+  if (!isPhotoFile(file)) throw new Error(`“${file.name}” is not an image. Choose a photo file.`);
+  if (!file.size) throw new Error(`“${file.name}” is empty. Choose another photo file.`);
+  if (file.size <= maxOriginalPhotoBytes && photoMimeTypes.includes(file.type)) return file;
+
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const source = file.type ? file : file.slice(0, file.size, `image/${extension === "jpg" ? "jpeg" : extension}`);
+  const url = URL.createObjectURL(source);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, maxPhotoDimension / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Canvas is unavailable.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    if (!jpeg || jpeg.type !== "image/jpeg" || !jpeg.size || jpeg.size > 10 * 1024 * 1024) {
+      throw new Error("Could not produce a JPEG within the upload limit.");
+    }
+    const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+    return new File([jpeg], `${name}.jpg`, { type: jpeg.type });
+  } catch (cause) {
+    throw new Error(`Could not open or convert “${file.name}” in this browser. Try a JPEG, PNG, or WebP photo.`, { cause });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 export function isDefinitiveWriteRejection(error: { code?: unknown }, status: number) {
   const code = typeof error.code === "string" ? error.code : "";
@@ -14,18 +56,24 @@ export function isDefinitiveWriteRejection(error: { code?: unknown }, status: nu
 }
 
 export async function uploadFile(bucket: Bucket, userId: string, file: File) {
-  const allowed =
-    bucket === "vehicle-images" || bucket === "avatars"
-      ? photoAccept.split(",")
-      : documentAccept.split(",");
-  if (!allowed.includes(file.type)) throw new Error("Choose a supported file type.");
-  const name = file.name.replace(/[^a-zA-Z0-9._-]/g, "-") || "upload";
+  const isPhoto = bucket === "vehicle-images" || bucket === "avatars";
+  if (!isPhoto && !documentAccept.split(",").includes(file.type)) {
+    throw new Error("Choose a supported file type.");
+  }
+  const prepared = isPhoto ? await preparePhotoFile(file) : file;
+  const name = prepared.name.replace(/[^a-zA-Z0-9._-]/g, "-") || "upload";
   const prefix = bucket === "avatars" ? "vendor-logo-" : "";
-  const path = `${userId}/${prefix}${Date.now()}-${name}`;
-  const { error } = await supabase.storage
-    .from(bucket)
-    .upload(path, file, { contentType: file.type });
-  if (error) throw error;
+  const suffix = globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
+  const path = `${userId}/${prefix}${Date.now()}-${suffix}-${name}`;
+  try {
+    const { error } = await supabase.storage
+      .from(bucket)
+      .upload(path, prepared, { contentType: prepared.type });
+    if (error) throw error;
+  } catch (cause) {
+    if (!isPhoto) throw cause;
+    throw new Error(`Could not upload “${file.name}”. Please try again.`, { cause });
+  }
   return path;
 }
 

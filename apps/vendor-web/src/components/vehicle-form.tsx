@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Search } from "lucide-react";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { type Vehicle } from "@/lib/queries";
-import { documentAccept, isDefinitiveWriteRejection, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
+import { documentAccept, isDefinitiveWriteRejection, isPhotoFile, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
 import { useAccount } from "./session";
 import { Alert, Field, Modal, useAction } from "./ui";
 import { useLive } from "./live-data";
@@ -40,28 +40,49 @@ export function VehicleForm({
     lng: vehicle?.lng ?? CEBU_CENTER.lng,
   });
   const [results, setResults] = useState<Awaited<ReturnType<typeof geocodeCebuAddress>>>([]);
-  const requestSequence = useRef(0);
+  const lookupRequest = useRef<AbortController | null>(null);
   const [lookup, setLookup] = useState<"idle" | "searching" | "resolving" | "no-match" | "unresolved">("idle");
   const [savedId, setSavedId] = useState("");
   const [document, setDocument] = useState<File | null>(null);
-  const [photos, setPhotos] = useState<{ id: string; file: File }[]>([]);
+  const [savedPhotos, setSavedPhotos] = useState(() => (vehicle?.images ?? []).map((src, id) => ({ src, id })));
+  const [photos, setPhotos] = useState<{ id: number; file: File }[]>([]);
+  const nextPhotoId = useRef(0);
+  const [photoError, setPhotoError] = useState("");
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const alertRef = useRef<HTMLDivElement>(null);
+  const formError = photoError || error;
+
+  useEffect(() => () => lookupRequest.current?.abort(), []);
+  useEffect(() => {
+    if (formError) alertRef.current?.scrollIntoView({ block: "nearest" });
+  }, [formError]);
+
+  function startLookup() {
+    lookupRequest.current?.abort();
+    const request = new AbortController();
+    lookupRequest.current = request;
+    return request.signal;
+  }
+
   async function pick(lat: number, lng: number) {
-    const request = ++requestSequence.current;
+    if (busy) return;
+    const signal = startLookup();
     setPin({ lat, lng });
     setResults([]);
     setLookup("resolving");
-    const resolved = await reverseGeocodeCebu(lat, lng, process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
-    if (request !== requestSequence.current) return;
+    const resolved = await reverseGeocodeCebu(lat, lng, process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY, signal);
+    if (signal.aborted) return;
     if (resolved) setAddress(resolved);
     setLookup(resolved ? "idle" : "unresolved");
   }
   async function search() {
-    const request = ++requestSequence.current;
+    if (busy) return;
+    const signal = startLookup();
     setLookup("searching");
     setResults([]);
-    const matches = await geocodeCebuAddress(address.trim(), process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY)
+    const matches = await geocodeCebuAddress(address.trim(), process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY, signal)
       .catch(() => []);
-    if (request !== requestSequence.current) return;
+    if (signal.aborted) return;
     const first = matches[0];
     if (first) {
       setPin({ lat: first.lat, lng: first.lng });
@@ -75,24 +96,34 @@ export function VehicleForm({
     const form = new FormData(e.currentTarget);
     const input = (key: string) => String(form.get(key) || "").trim();
     void run(async () => {
+      lookupRequest.current?.abort();
+      setLookup("idle");
+      setResults([]);
+      setPhotoError("");
       let id = savedId;
       if (!id) {
         const paths: string[] = [];
         const bucket = supabase.storage.from("vehicle-images");
-        try {
-          for (const photo of photos) {
-            paths.push(await uploadFile("vehicle-images", user.id, photo.file));
+        if (photos.length) {
+          setUploadingPhotos(true);
+          try {
+            for (const photo of photos) {
+              paths.push(await uploadFile("vehicle-images", user.id, photo.file));
+            }
+          } catch (uploadError) {
+            if (paths.length) await bucket.remove(paths);
+            throw uploadError;
+          } finally {
+            setUploadingPhotos(false);
           }
-        } catch (uploadError) {
-          if (paths.length) await bucket.remove(paths);
-          throw uploadError;
         }
+        const plate = input("plate_number").toUpperCase();
         const payload = {
           vendor_id: vendor.id,
           brand: input("brand"),
           model: input("model"),
           year: Number(input("year")),
-          plate_number: input("plate_number").toUpperCase(),
+          plate_number: plate,
           category: input("category"),
           seats: Number(input("seats")),
           transmission: input("transmission"),
@@ -103,7 +134,10 @@ export function VehicleForm({
           lat: pin.lat,
           lng: pin.lng,
           description: input("description") || null,
-          images: [...paths.map((path) => bucket.getPublicUrl(path).data.publicUrl), ...(vehicle?.images ?? [])],
+          images: [
+            ...paths.map((path) => bucket.getPublicUrl(path).data.publicUrl),
+            ...savedPhotos.map(({ src }) => src),
+          ],
         };
         const result = vehicle
           ? await supabase
@@ -117,6 +151,9 @@ export function VehicleForm({
         if (result.error) {
           if (paths.length && isDefinitiveWriteRejection(result.error, result.status)) {
             await bucket.remove(paths);
+          }
+          if (result.error.code === "23505" || result.error.message.includes("vehicles_plate_number_key")) {
+            throw new Error(`Plate number ${plate} is already registered. Please use a unique plate number.`);
           }
           throw result.error;
         }
@@ -214,16 +251,35 @@ export function VehicleForm({
               <Field wide label="Vehicle photos">
                 <input type="file" accept={photoAccept} multiple disabled={busy}
                   onChange={(e) => {
-                    const added = Array.from(e.target.files ?? [], (file) => ({ id: crypto.randomUUID(), file }));
+                    const added: typeof photos = [];
+                    let invalidFile: File | undefined;
+                    for (const file of Array.from(e.target.files ?? [])) {
+                      if (isPhotoFile(file)) added.push({ id: nextPhotoId.current++, file });
+                      else invalidFile ??= file;
+                    }
+                    setPhotoError(invalidFile ? `“${invalidFile.name}” is not an image. Choose a photo file.` : "");
                     setPhotos((current) => [...current, ...added]);
                     e.target.value = "";
                   }}
                 />
               </Field>
-              {photos.length > 0 && (
+              {(savedPhotos.length > 0 || photos.length > 0) && (
+                <small className="wide" role="status">
+                  {savedPhotos.length > 0 && `${savedPhotos.length} saved ${savedPhotos.length === 1 ? "photo" : "photos"}`}
+                  {savedPhotos.length > 0 && photos.length > 0 && " · "}
+                  {photos.length === 1 && "1 photo selected"}
+                  {photos.length > 1 && `${photos.length} photos ready to upload`}
+                </small>
+              )}
+              {(savedPhotos.length > 0 || photos.length > 0) && (
                 <div className="wide preview-grid">
+                  {savedPhotos.map(({ id, src }) => (
+                    <FilePreview key={`saved-${id}`} src={src} label={`Saved photo ${id + 1}`} disabled={busy}
+                      onRemove={() => setSavedPhotos((current) => current.filter((photo) => photo.id !== id))}
+                    />
+                  ))}
                   {photos.map(({ id, file }) => (
-                    <FilePreview key={id} file={file} disabled={busy}
+                    <FilePreview key={id} file={file} image disabled={busy}
                       onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))}
                     />
                   ))}
@@ -234,9 +290,10 @@ export function VehicleForm({
             <Field label="Pickup address">
               <input
                 required
+                disabled={busy}
                 value={address}
                 onChange={(e) => {
-                  ++requestSequence.current;
+                  lookupRequest.current?.abort();
                   setAddress(e.target.value);
                   setLookup("idle");
                   setResults([]);
@@ -250,7 +307,7 @@ export function VehicleForm({
             <button
               type="button"
               className="btn self-start"
-              disabled={!process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim() || lookup === "searching" || !address.trim()}
+              disabled={busy || lookup === "searching" || !address.trim() || !process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY?.trim()}
               onClick={search}
             >
               <Search size={16} />
@@ -292,13 +349,13 @@ export function VehicleForm({
           />
         </Field>
         {document && <FilePreview file={document} />}
-        {error && <Alert>{error}</Alert>}
+        {formError && <div ref={alertRef}><Alert>{formError}</Alert></div>}
         <div className="actions modal-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Close
           </button>
-          <button className="btn primary" disabled={busy || lookup === "resolving" || lookup === "searching"}>
-            {busy ? "Saving…" : savedId ? "Finish" : "Save vehicle"}
+          <button className="btn primary" disabled={busy}>
+            {uploadingPhotos ? "Uploading photos…" : busy ? "Saving…" : savedId ? "Finish" : "Save vehicle"}
           </button>
         </div>
       </form>

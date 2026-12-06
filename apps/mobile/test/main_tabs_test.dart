@@ -6,10 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/core/config/cebu_time.dart';
 import 'package:rentacarph_mobile/core/widgets/common.dart';
 import 'package:rentacarph_mobile/core/widgets/curved_crimson_header.dart';
 import 'package:rentacarph_mobile/core/widgets/header_actions.dart';
+import 'package:rentacarph_mobile/core/widgets/php_format.dart';
 import 'package:rentacarph_mobile/core/widgets/vehicle_card.dart';
+import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
 import 'package:rentacarph_mobile/data/models/booking_model.dart';
 import 'package:rentacarph_mobile/data/models/chat_model.dart';
 import 'package:rentacarph_mobile/data/models/notification_model.dart';
@@ -98,7 +101,10 @@ class _Auth extends Fake implements AuthRepository {
 class _Db extends Fake implements SupabaseService {}
 
 class _Vehicles extends VehicleRepository {
-  _Vehicles(QueryCache cache) : super(_Db(), cache);
+  _Vehicles(QueryCache cache, this.ranges) : super(_Db(), cache);
+  final List<BookedDateRange> ranges;
+  @override
+  Future<List<BookedDateRange>> bookedRanges(String id) async => ranges;
   @override
   Future<Vehicle> detail(String id) async => testVehicle(id);
   @override
@@ -172,10 +178,14 @@ void main() {
     await chat.events.close();
   });
 
-  Future<GoRouter> pumpTabs(WidgetTester tester, {_Auth? auth}) async {
+  Future<GoRouter> pumpTabs(
+    WidgetTester tester, {
+    _Auth? auth,
+    List<BookedDateRange> ranges = const [],
+  }) async {
     final session = _Session(),
         cache = QueryCache(),
-        vehicles = _Vehicles(cache);
+        vehicles = _Vehicles(cache, ranges);
     final router = renterRouter(session, clock: tester.binding.clock.now);
     addTearDown(() {
       router.dispose();
@@ -402,6 +412,68 @@ void main() {
     );
   }
 
+  testWidgets('checkout shifts defaults and blocks dates spanning a booking', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(600, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final nextMonth = cebuWallClock(DateTime.now());
+    final pickup = cebuInstant(nextMonth.year, nextMonth.month + 1, 10, 9);
+    DateTime day(int offset) => pickup.add(Duration(days: offset));
+    final router = await pumpTabs(
+      tester,
+      ranges: [
+        BookedDateRange(day(0), day(1)),
+        BookedDateRange(day(4), day(5)),
+      ],
+    );
+    tester
+        .widget<RentalDates>(find.byType(RentalDates))
+        .changed(pickup, day(1));
+    unawaited(router.push<void>('/checkout/0'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Availability'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
+    expect(find.text('Booked'), findsOneWidget);
+    expect(find.textContaining('Booked: '), findsNWidgets(2));
+    final dates = tester.widget<RentalDates>(find.byType(RentalDates));
+    expect((dates.pickup, dates.end), (day(2), day(3)));
+
+    for (final label in ['Pickup', 'Return']) {
+      await tester.tap(find.widgetWithText(DateSelector, label));
+      await tester.pumpAndSettle();
+      final picker = tester.widget<DatePickerDialog>(
+        find.byType(DatePickerDialog),
+      );
+      expect(picker.selectableDayPredicate!(cebuWallClock(day(4))), isFalse);
+      expect(picker.selectableDayPredicate!(cebuWallClock(day(6))), isTrue);
+      if (label == 'Pickup') {
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+    }
+    await tester.tap(find.text('16'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(dateLabel(day(6))), findsOneWidget);
+    expect(
+      find.textContaining('Your rental includes booked dates'),
+      findsOneWidget,
+    );
+    final pay = find.ancestor(
+      of: find.text('Continue to payment'),
+      matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+    );
+    expect(tester.widget<FilledButton>(pay).onPressed, isNull);
+    dates.changed(day(2), day(3));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(pay).onPressed, isNotNull);
+  });
+
   for (final (idStatus, label) in [
     (null, 'Verify identity to book'),
     ('rejected', 'Verify identity to book'),
@@ -496,7 +568,7 @@ void main() {
     expect(find.text('Payment pending'), findsOneWidget);
     await tester.tap(find.text('Resume payment'));
     await tester.pumpAndSettle();
-    expect(find.text('Confirm simulated payment'), findsOneWidget);
+    expect(find.text('Confirm payment'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('P2'));

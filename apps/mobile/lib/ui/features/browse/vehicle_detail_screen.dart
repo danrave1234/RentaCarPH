@@ -11,6 +11,7 @@ import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../core/widgets/vehicle_card.dart';
+import '../../../data/models/chat_model.dart';
 import '../../../data/models/profile_model.dart';
 import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
@@ -238,7 +239,17 @@ class _RentalPartnerCard extends StatelessWidget {
             ),
           ),
           TextButton.icon(
-            onPressed: () => openChat(context, vehicle.vendorId),
+            onPressed: () => openChat(
+              context,
+              vehicle.vendorId,
+              vehicleContext: ChatVehicleContext(
+                vehicleId: vehicle.id,
+                title: vehicle.title,
+                imageUrl: vehicle.images.firstOrNull,
+                dailyRate: vehicle.dailyRate,
+                plateNumber: vehicle.plate,
+              ),
+            ),
             icon: const Icon(Icons.chat_bubble_outline),
             label: const Text('Message Vendor'),
           ),

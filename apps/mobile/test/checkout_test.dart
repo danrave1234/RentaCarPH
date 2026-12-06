@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
+import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
 import 'package:rentacarph_mobile/data/models/booking_model.dart';
 import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
@@ -30,6 +31,9 @@ class _Vehicle extends Fake implements Vehicle {}
 class _Vehicles extends Fake implements VehicleRepository {
   @override
   Future<Vehicle> detail(String id) async => _Vehicle();
+
+  @override
+  Future<List<BookedDateRange>> bookedRanges(String id) async => const [];
 }
 
 class _Auth extends Fake implements AuthRepository {
@@ -132,6 +136,7 @@ void main() {
         end,
       );
       addTearDown(model.dispose);
+      await model.availability;
       final result = (await model.prepare())!;
       expect(result.draft.bookingId, 'matching-booking');
       expect(result.draft.reference, 'RCP-1');
@@ -230,6 +235,7 @@ void main() {
         end,
       );
       addTearDown(model.dispose);
+      await model.availability;
       final first = model.prepare();
       model.selectMethod('maya');
       model.changeDates(end, end.add(const Duration(days: 1)));
@@ -285,10 +291,10 @@ void main() {
       expect(result, isNull);
       await tester.tap(find.text('Checkout'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Confirm simulated payment'));
+      await tester.tap(find.text('Confirm payment'));
       await tester.pump();
       expect(find.text('Connecting to payment gateway...'), findsOneWidget);
-      expect(find.text('Confirm simulated payment'), findsNothing);
+      expect(find.text('Confirm payment'), findsNothing);
       final stages = <String>{};
       for (var elapsed = 100; elapsed <= 4500; elapsed += 100) {
         await tester.pump(const Duration(milliseconds: 100));

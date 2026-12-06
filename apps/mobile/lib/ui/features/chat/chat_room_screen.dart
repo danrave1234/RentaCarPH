@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/chat_model.dart';
 import '../../../data/repositories/chat_notification_repository.dart';
 import '../../../data/services/supabase_service.dart';
+import 'chat_context_card.dart';
 import 'vendor_avatar.dart';
 import 'vendor_profile_sheet.dart';
 
@@ -19,13 +21,14 @@ Future<void> openChat(
   BuildContext context,
   String vendor, {
   String? bookingId,
+  ChatVehicleContext? vehicleContext,
 }) async {
   try {
     final id = await context.read<ChatNotificationRepository>().open(
       vendor,
       bookingId: bookingId,
     );
-    if (context.mounted) context.push('/messages/$id');
+    if (context.mounted) context.push('/messages/$id', extra: vehicleContext);
   } catch (e) {
     if (context.mounted) notice(context, friendly(e));
   }
@@ -34,7 +37,8 @@ Future<void> openChat(
 class ChatRoomScreen extends StatefulWidget {
   final String id;
   final String? title;
-  const ChatRoomScreen(this.id, this.title, {super.key});
+  final ChatVehicleContext? vehicleContext;
+  const ChatRoomScreen(this.id, this.title, {super.key, this.vehicleContext});
   @override
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
 }
@@ -96,10 +100,18 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
   Widget build(BuildContext context) => FutureBuilder<ChatVendorProfile>(
     key: ValueKey(widget.id),
     future: profile,
-    builder: (context, snapshot) => _room(context, snapshot.data),
+    builder: (context, snapshot) => _room(
+      context,
+      snapshot.data,
+      profileLoading: snapshot.connectionState != ConnectionState.done,
+    ),
   );
 
-  Widget _room(BuildContext context, ChatVendorProfile? vendor) {
+  Widget _room(
+    BuildContext context,
+    ChatVendorProfile? vendor, {
+    required bool profileLoading,
+  }) {
     final uid = context.read<SupabaseService>().uid,
         repo = context.read<ChatNotificationRepository>();
     return HeaderScaffold(
@@ -126,6 +138,17 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
       body: Builder(
         builder: (context) => Column(
           children: [
+            if (vendor != null ||
+                widget.vehicleContext != null ||
+                !profileLoading)
+              ChatContextCard(
+                vendorName:
+                    vendor?.businessName ??
+                    widget.title ??
+                    'your rental partner',
+                profile: vendor,
+                inquiry: widget.vehicleContext,
+              ),
             Expanded(
               child: LiveSection<List<ChatMessage>>(
                 load: () => repo.messages(widget.id),
@@ -219,12 +242,20 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
-                      controller: compose,
-                      minLines: 1,
-                      maxLines: 4,
-                      decoration: const InputDecoration(
-                        hintText: 'Write a message…',
+                    child: CallbackShortcuts(
+                      bindings: {
+                        const SingleActivator(LogicalKeyboardKey.enter): send,
+                        const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                            send,
+                      },
+                      child: TextField(
+                        controller: compose,
+                        maxLines: 1,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => send(),
+                        decoration: const InputDecoration(
+                          hintText: 'Write a message…',
+                        ),
                       ),
                     ),
                   ),
