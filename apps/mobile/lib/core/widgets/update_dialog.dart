@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -42,6 +44,29 @@ class _UpdateSheetState extends State<_UpdateSheet> {
   bool busy = false;
   String? error, path;
 
+  @override
+  void initState() {
+    super.initState();
+    _loadCachedApk();
+  }
+
+  Future<void> _loadCachedApk() async {
+    final cachedPath = await widget.service.cachedApkPath(widget.update);
+    if (cachedPath == null || !mounted || busy || path != null) return;
+    final expectedSize = widget.update.sizeBytes;
+    final int bytes;
+    try {
+      bytes = expectedSize > 0 ? expectedSize : await File(cachedPath).length();
+    } on FileSystemException {
+      return;
+    }
+    if (!mounted || busy || path != null || bytes <= 0) return;
+    setState(() {
+      path = cachedPath;
+      received = total = bytes;
+    });
+  }
+
   String mb(int bytes) => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 
   Future<void> downloadAndInstall() async {
@@ -54,6 +79,8 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       path ??= await widget.service.downloadApk(
         widget.update.downloadUrl,
         expectedSize: widget.update.sizeBytes,
+        version: widget.update.version,
+        tagName: widget.update.tagName,
         onProgress: (bytes, length) {
           if (!mounted) return;
           setState(() {
@@ -64,17 +91,17 @@ class _UpdateSheetState extends State<_UpdateSheet> {
       );
       if (!mounted) return;
       await widget.service.installApk(path!);
-      if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        busy = false;
         error = path == null
             ? (e is FormatException
                   ? e.message
                   : 'Download interrupted. Check your connection and try again.')
             : 'Could not open the Android installer. Try again or download the APK in your browser.';
       });
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -151,6 +178,13 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                       : '${(progress * 100).floor()}%  ·  ${mb(received)} / ${mb(total)}',
                 ),
               ] else ...[
+                if (path != null) ...[
+                  Text(
+                    'Downloaded · Ready to install',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (error != null) ...[
                   Text(error!, style: const TextStyle(color: red)),
                   TextButton(
@@ -161,7 +195,11 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 FilledButton.icon(
                   onPressed: downloadAndInstall,
                   icon: const Icon(Icons.system_update),
-                  label: Text(error == null ? 'Download & Install' : 'Retry'),
+                  label: Text(
+                    path == null
+                        ? (error == null ? 'Download & Install' : 'Retry')
+                        : (error == null ? 'Install Update' : 'Retry Install'),
+                  ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),

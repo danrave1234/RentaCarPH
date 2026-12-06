@@ -40,6 +40,8 @@ class AppUpdateService {
     'ph.rentacar.rentacarph_mobile/updater',
   );
   static const _timeout = Duration(seconds: 30);
+  static const _apkName = 'RentaCarPH-update.apk';
+  static const _metadataName = 'RentaCarPH-update.meta.json';
   static final _tagPattern = RegExp(r'^[vV]?(\d+\.\d+\.\d+)(?:\+[\w.-]+)?$');
 
   final http.Client Function() _createClient;
@@ -110,6 +112,7 @@ class AppUpdateService {
         installed,
         _parseRelease(release, installed),
       );
+      if (!result.hasUpdate) await _clearCachedApk();
       _expires = DateTime.now().add(const Duration(minutes: 15));
       if (!_disposed) latestResult.value = result;
       return result;
@@ -187,16 +190,101 @@ class AppUpdateService {
     }
   }
 
+  Future<void> _clearCachedApk() async {
+    try {
+      final directory = await _temporaryDirectory();
+      if (_downloading) return;
+      for (final name in [_metadataName, _apkName]) {
+        try {
+          await File('${directory.path}/$name').delete();
+        } on FileSystemException {
+          // The cache file may already be absent.
+        }
+      }
+    } on Exception {
+      // Cache cleanup should not prevent a successful update check.
+    }
+  }
+
+  Future<String?> cachedApkPath(AppUpdateInfo update) async {
+    try {
+      final directory = await _temporaryDirectory();
+      final cachedBytes = await _cachedApkSize(
+        directory,
+        update.downloadUrl,
+        update.sizeBytes,
+        update.version,
+        update.tagName,
+      );
+      return cachedBytes == null ? null : '${directory.path}/$_apkName';
+    } on Exception {
+      return null;
+    }
+  }
+
+  static Future<int?> _cachedApkSize(
+    Directory directory,
+    String url,
+    int expectedSize,
+    String? version,
+    String? tagName,
+  ) async {
+    try {
+      final metadata = jsonDecode(
+        await File('${directory.path}/$_metadataName').readAsString(),
+      );
+      if (metadata is! Map<String, dynamic> ||
+          metadata['downloadUrl'] != url ||
+          (version != null &&
+              metadata['version'] != null &&
+              metadata['version'] != version) ||
+          (tagName != null &&
+              metadata['tagName'] != null &&
+              metadata['tagName'] != tagName)) {
+        return null;
+      }
+      final bytes = await File('${directory.path}/$_apkName').length();
+      return bytes > 0 &&
+              metadata['sizeBytes'] is int &&
+              bytes == metadata['sizeBytes'] &&
+              (expectedSize <= 0 || bytes == expectedSize)
+          ? bytes
+          : null;
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<String> downloadApk(
     String url, {
     required void Function(int received, int total) onProgress,
     int expectedSize = 0,
+    String? version,
+    String? tagName,
   }) async {
     if (_downloading) throw StateError('An update is already downloading.');
-    final client = _createClient();
+    _releaseUri(Uri.parse(url));
     _downloading = true;
+    http.Client? client;
     File? partial;
     try {
+      final directory = await _temporaryDirectory();
+      final path = '${directory.path}/$_apkName';
+      final cachedBytes = await _cachedApkSize(
+        directory,
+        url,
+        expectedSize,
+        version,
+        tagName,
+      );
+      if (cachedBytes != null) {
+        onProgress(cachedBytes, cachedBytes);
+        return path;
+      }
+
+      client = _createClient();
       final response = await _requestApk(client, url);
       if (response.statusCode != 200) {
         throw const FormatException(
@@ -205,8 +293,6 @@ class AppUpdateService {
       }
       final length = response.contentLength;
       final total = length ?? expectedSize;
-      final directory = await _temporaryDirectory();
-      final path = '${directory.path}/RentaCarPH-update.apk';
       partial = File('$path.part');
       final sink = partial.openWrite();
       var received = 0;
@@ -229,10 +315,22 @@ class AppUpdateService {
           'The APK download was incomplete. Please retry.',
         );
       }
-      return (await partial.rename(path)).path;
+      final metadata = File('${directory.path}/$_metadataName');
+      if (await metadata.exists()) await metadata.delete();
+      await partial.rename(path);
+      await metadata.writeAsString(
+        jsonEncode({
+          'downloadUrl': url,
+          'sizeBytes': received,
+          'version': version,
+          'tagName': tagName,
+        }),
+        flush: true,
+      );
+      return path;
     } finally {
-      client.close();
       try {
+        client?.close();
         if (partial != null && await partial.exists()) await partial.delete();
       } finally {
         _downloading = false;

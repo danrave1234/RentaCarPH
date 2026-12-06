@@ -114,18 +114,28 @@ void main() {
   );
 
   test('an older release with no assets still reports up to date', () async {
+    final dir = await Directory.systemTemp.createTemp('rentacar-update-');
+    addTearDown(() => dir.delete(recursive: true));
+    final apk = await File('${dir.path}/RentaCarPH-update.apk').create();
+    final metadata = await File('${dir.path}/RentaCarPH-update.meta.json')
+        .create();
     final service = AppUpdateService(
+      temporaryDirectory: () async => dir,
       createClient: () => MockClient(
         (_) async => http.Response('{"tag_name":"v1.0.0","assets":[]}', 200),
       ),
     );
     expect((await service.checkForUpdate()).hasUpdate, isFalse);
+    expect(await apk.exists(), isFalse);
+    expect(await metadata.exists(), isFalse);
   });
 
   test(
     'rejects unsafe APK links in releases and before each download hop',
     () async {
       const initial = 'https://github.com/releases/mobile.apk';
+      final dir = await Directory.systemTemp.createTemp('rentacar-update-');
+      addTearDown(() => dir.delete(recursive: true));
       for (final bad in [
         'http://github.com/mobile.apk',
         'https://github.com.example.test/mobile.apk',
@@ -133,6 +143,7 @@ void main() {
       ]) {
         final requests = <String>[];
         final service = AppUpdateService(
+          temporaryDirectory: () async => dir,
           createClient: () => MockClient((request) async {
             requests.add(request.url.toString());
             if (requests.last == AppUpdateService.latestReleaseApi) {
@@ -232,5 +243,120 @@ void main() {
     expect(progress, [0, 1, 3]);
     expect(File(path).uri.pathSegments.last, 'RentaCarPH-update.apk');
     expect(await File(path).readAsBytes(), [1, 2, 3]);
+  });
+
+  group('APK cache', () {
+    const url = 'https://github.com/example/mobile.apk';
+    const update = AppUpdateInfo(
+      version: '1.2.3',
+      tagName: 'v1.2.3',
+      title: '',
+      notes: '',
+      downloadUrl: url,
+      sizeBytes: 3,
+      publishedAt: null,
+    );
+    late Directory dir;
+    late File metadata;
+    late int requests;
+
+    AppUpdateService createService() {
+      final service = AppUpdateService(
+        temporaryDirectory: () async => dir,
+        createClient: () => MockClient((_) async {
+          requests++;
+          return http.Response.bytes([1, 2, 3], 200);
+        }),
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    Future<String> download(AppUpdateService service) => service.downloadApk(
+      url,
+      expectedSize: update.sizeBytes,
+      version: update.version,
+      tagName: update.tagName,
+      onProgress: (_, _) {},
+    );
+
+    setUp(() async {
+      dir = await Directory.systemTemp.createTemp('rentacar-cache-');
+      addTearDown(() => dir.delete(recursive: true));
+      metadata = File('${dir.path}/RentaCarPH-update.meta.json');
+      requests = 0;
+    });
+
+    test(
+      'reuses the APK without HTTP requests across service instances',
+      () async {
+        final service = createService();
+        final path = await download(service);
+        final progress = <(int, int)>[];
+        expect(jsonDecode(await metadata.readAsString()), {
+          'downloadUrl': url,
+          'sizeBytes': 3,
+          'version': update.version,
+          'tagName': update.tagName,
+        });
+        expect(await download(service), path);
+
+        final reopened = createService();
+        expect(await reopened.cachedApkPath(update), path);
+        expect(
+          await reopened.downloadApk(
+            url,
+            expectedSize: update.sizeBytes,
+            version: update.version,
+            tagName: update.tagName,
+            onProgress: (received, total) => progress.add((received, total)),
+          ),
+          path,
+        );
+        expect(progress, [(3, 3)]);
+        expect(requests, 1);
+      },
+    );
+
+    for (final (field, value) in [
+      ('downloadUrl', 'https://github.com/example/old.apk'),
+      ('version', '1.2.2'),
+      ('tagName', 'v1.2.3+1'),
+      ('sizeBytes', 2),
+    ]) {
+      test('redownloads when cached $field differs', () async {
+        final service = createService();
+        final path = await download(service);
+        final json = jsonDecode(await metadata.readAsString()) as Map;
+        await metadata.writeAsString(jsonEncode(json..[field] = value));
+
+        expect(await service.cachedApkPath(update), isNull);
+        expect(await download(service), path);
+        expect(await service.cachedApkPath(update), path);
+        expect(requests, 2);
+      });
+    }
+
+    test('redownloads when the APK on disk has been truncated', () async {
+      final service = createService();
+      final path = await download(service);
+      await File(path).writeAsBytes([1]);
+
+      expect(await service.cachedApkPath(update), isNull);
+      expect(await download(service), path);
+      expect(await File(path).readAsBytes(), [1, 2, 3]);
+      expect(requests, 2);
+    });
+
+    test('redownloads when the sidecar is missing', () async {
+      final service = createService();
+      final path = await download(service);
+      await metadata.delete();
+
+      expect(await service.cachedApkPath(update), isNull);
+      expect(await download(service), path);
+      expect(await service.cachedApkPath(update), path);
+      expect(requests, 2);
+    });
   });
 }
