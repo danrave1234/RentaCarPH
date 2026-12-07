@@ -3,12 +3,35 @@ import 'profile_model.dart';
 class Conversation {
   final String id, name, lastMessage;
   final String? logoUrl, ownerAvatarUrl;
+  final bool hasUnread;
+
+  const Conversation._({
+    required this.id,
+    required this.name,
+    required this.lastMessage,
+    this.logoUrl,
+    this.ownerAvatarUrl,
+    this.hasUnread = false,
+  });
+
   Conversation.fromJson(Json row)
     : id = row['id'],
       name = row['vendors']?['business_name'] ?? 'Rental partner',
       logoUrl = row['vendors']?['logo_url'],
       ownerAvatarUrl = row['vendors']?['owner']?['avatar_url'],
-      lastMessage = row['last_message_text'] ?? 'Start a conversation';
+      lastMessage = row['last_message_text'] ?? 'Start a conversation',
+      hasUnread =
+          ((row['unread'] as List?)?.isNotEmpty ?? false) ||
+          row['has_unread'] == true;
+
+  Conversation copyWith({bool? hasUnread}) => Conversation._(
+    id: id,
+    name: name,
+    lastMessage: lastMessage,
+    logoUrl: logoUrl,
+    ownerAvatarUrl: ownerAvatarUrl,
+    hasUnread: hasUnread ?? this.hasUnread,
+  );
 }
 
 class ChatVehicleContext {

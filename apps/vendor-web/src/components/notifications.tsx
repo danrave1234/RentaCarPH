@@ -16,10 +16,11 @@ export function NoticeFeed({
   compact?: boolean;
 }) {
   const { markNoticesRead } = useLive();
-  if (!rows.length) return <Empty icon={Bell} title="No notifications" />;
+  const visibleRows = rows.filter((n) => noticeGroup(n.category) !== "messages");
+  if (!visibleRows.length) return <Empty icon={Bell} title="No notifications" />;
   return (
     <div className={"notice-feed" + (compact ? " compact" : "")}>
-      {rows.map((n) => {
+      {visibleRows.map((n) => {
         const Icon = noticeCategories.find((c) => c.key === noticeGroup(n.category))?.icon ?? Bell;
         return (
           <article key={n.id} className={"notice" + (!n.is_read ? " unread" : "")}>
@@ -55,24 +56,28 @@ export function NoticeFeed({
 export function Notifications() {
   const { notices, markNoticesRead } = useLive();
   const [filter, setFilter] = useState("all");
-  const allRead = !!notices.data?.length && notices.data.every((n) => n.is_read);
+  const visibleNotices = {
+    ...notices,
+    data: notices.data?.filter((n) => noticeGroup(n.category) !== "messages"),
+  };
+  const allRead = !!visibleNotices.data?.length && visibleNotices.data.every((n) => n.is_read);
   return (
     <div className="page-stack">
       <div className="page-heading">
         <div>
           <h2>Notification center</h2>
-          <p>Updates for your bookings, payments, vehicles, and messages.</p>
+          <p>Updates for your bookings, payments, and vehicles.</p>
         </div>
         <button
           className="btn"
-          disabled={!notices.data?.length || allRead}
+          disabled={!visibleNotices.data?.length || allRead}
           onClick={() => void markNoticesRead()}
         >
           <CheckCheck size={17} />
           <span aria-live="polite">{allRead ? "All marked as read" : "Mark All as Read"}</span>
         </button>
       </div>
-      <DataView resource={notices} skeleton={<FeedSkeleton rows={5} />}>
+      <DataView resource={visibleNotices} skeleton={<FeedSkeleton rows={5} />}>
         {(rows) => (
           <>
             <div className="tabs">

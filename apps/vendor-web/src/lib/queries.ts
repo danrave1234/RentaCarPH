@@ -65,6 +65,7 @@ export const getNotifications = (id: string) =>
       .from("notifications")
       .select("*")
       .eq("user_id", id)
+      .neq("category", "message")
       .order("created_at", { ascending: false })
       .order("id")
       .range(a, b),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/cache/query_cache.dart';
@@ -11,7 +13,7 @@ class ChatNotificationRepository {
   final QueryCache cache;
   ChatNotificationRepository(this.db, this.cache);
 
-  List<T> _mapUniqueRows<T>(List<Json> rows, T Function(Json) fromJson) {
+  List<T> _mapUniqueRows<T>(Iterable<Json> rows, T Function(Json) fromJson) {
     final seen = <Object?>{};
     return [
       for (final row in rows)
@@ -30,22 +32,28 @@ class ChatNotificationRepository {
     });
   });
 
+  List<RenterNotification> _notificationRows(List<Json> rows) => _mapUniqueRows(
+    rows.where(
+      (row) => !const {
+        'message',
+        'messages',
+        'chat',
+      }.contains(((row['category'] as String?) ?? '').toLowerCase()),
+    ),
+    RenterNotification.fromJson,
+  );
+
   Stream<List<RenterNotification>> notifications() {
     final uid = db.uid;
-    return _watch(
-      'notifications:$uid',
-      () async {
-        final rows = await db.client
-            .from('notifications')
-            .select()
-            .eq('user_id', uid)
-            .order('created_at', ascending: false);
-        return _mapUniqueRows(rows, RenterNotification.fromJson);
-      },
-      () => db
-          .watch('notifications', 'user_id', uid)
-          .map((rows) => _mapUniqueRows(rows, RenterNotification.fromJson)),
-    );
+    return _watch('notifications:$uid', () async {
+      final rows = await db.client
+          .from('notifications')
+          .select()
+          .eq('user_id', uid)
+          .neq('category', 'message')
+          .order('created_at', ascending: false);
+      return _notificationRows(rows);
+    }, () => db.watch('notifications', 'user_id', uid).map(_notificationRows));
   }
 
   Future<void> markRead(String id) async {
@@ -65,9 +73,13 @@ class ChatNotificationRepository {
         .from('conversations')
         .select(
           'id,last_message_text,vendors(id,business_name,logo_url,'
-          'verification_status,owner:profiles!vendors_owner_user_id_fkey(avatar_url))',
+          'verification_status,owner:profiles!vendors_owner_user_id_fkey(avatar_url)),'
+          'unread:messages(id)',
         )
         .eq('renter_id', uid)
+        .eq('unread.is_read', false)
+        .neq('unread.sender_id', uid)
+        .limit(1, referencedTable: 'unread')
         .order('last_message_at', ascending: false);
     return _mapUniqueRows(rows, Conversation.fromJson);
   }, force: force);
@@ -82,6 +94,23 @@ class ChatNotificationRepository {
           .asyncMap((_) => _loadConversations(uid, force: true)),
     );
   }
+
+  bool get cachedHasUnreadMessages {
+    final key = 'conversations:${db.uid}';
+    final rows =
+        cache.peekStream<List<Conversation>>(key) ??
+        cache.peek<List<Conversation>>(key);
+    return rows?.any((room) => room.hasUnread) ?? false;
+  }
+
+  Stream<bool> hasUnreadMessages() => conversations()
+      .map((rows) => rows.any((room) => room.hasUnread))
+      .transform(
+        StreamTransformer<bool, bool>.fromHandlers(
+          handleError: (error, stack, sink) => sink.add(false),
+        ),
+      )
+      .distinct();
 
   Future<void> refreshConversations() async {
     final uid = db.uid;
@@ -225,12 +254,24 @@ class ChatNotificationRepository {
   }
 
   Future<void> markConversationRead(String room) async {
+    final uid = db.uid;
     await db.client
         .from('messages')
         .update({'is_read': true})
         .eq('conversation_id', room)
-        .neq('sender_id', db.uid)
+        .neq('sender_id', uid)
         .eq('is_read', false);
+    final key = 'conversations:$uid';
+    cache.updateStream<List<Conversation>>(
+      key,
+      (rows) => [
+        for (final conversation in rows)
+          conversation.id == room
+              ? conversation.copyWith(hasUnread: false)
+              : conversation,
+      ],
+    );
+    cache.invalidate(key);
   }
 
   Future<void> _sendMessage(

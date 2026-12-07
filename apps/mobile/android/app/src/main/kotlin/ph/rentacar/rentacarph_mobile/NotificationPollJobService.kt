@@ -182,7 +182,7 @@ class NotificationPollJobService : JobService() {
         val filter = if (cursor.id == null) "&created_at=gt.$timestamp"
             else "&or=(created_at.gt.$timestamp,and(created_at.eq.$timestamp,id.gt.${encode(cursor.id)}))"
         val path = "/rest/v1/notifications?user_id=eq.${encode(uid)}&is_read=eq.false" +
-            "$filter&order=created_at.asc,id.asc&limit=10"
+            "$filter&order=created_at.asc,id.asc&limit=10&category=neq.message"
         var response = request(credentials, path)
         if (response.first == 401 && credentials.refreshToken.isNotEmpty() && !sync.foreground) {
             val refresh = request(
@@ -213,6 +213,13 @@ class NotificationPollJobService : JobService() {
                 val latest = sync.cursor(this, uid) ?: return
                 val order = Instant.parse(created).compareTo(Instant.parse(latest.iso))
                 if (order < 0 || (order == 0 && (latest.id == null || id <= latest.id))) {
+                    return@synchronized
+                }
+                val category = row.optString("category")
+                if (category.equals("message", ignoreCase = true) ||
+                    category.equals("messages", ignoreCase = true) ||
+                    category.equals("chat", ignoreCase = true)) {
+                    sync.advance(this, uid, BackgroundNotificationSync.Cursor(created, id))
                     return@synchronized
                 }
                 val title = row.getString("title")

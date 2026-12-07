@@ -1,10 +1,9 @@
-import { CalendarDays, CarFront, CreditCard, MessageCircle } from "lucide-react";
+import { CalendarDays, CarFront, CreditCard } from "lucide-react";
 
 export const noticeCategories = [
   { key: "reservations", name: "Reservations", icon: CalendarDays },
   { key: "payments", name: "Payments", icon: CreditCard },
   { key: "vehicle_schedule", name: "Vehicle Schedule", icon: CarFront },
-  { key: "messages", name: "Messages", icon: MessageCircle },
 ] as const;
 
 export function noticeGroup(category: string) {

@@ -1,7 +1,7 @@
 # RentaCarPH — Capstone System Architecture, Defense Guide & Future Roadmap
 
 > **Project**: RentaCarPH — Multi-Vendor Car Rental Platform for Cebu City, Philippines  
-> **Release Baseline**: Mobile App `v1.0.15` (Android), Vendor Web Portal, Admin Web Portal, Public Showcase Web, Supabase PostgreSQL + Realtime + Storage + Edge Functions
+> **Release Baseline**: Mobile App `v1.0.16` (Android), Vendor Web Portal, Admin Web Portal, Public Showcase Web, Supabase PostgreSQL + Realtime + Storage + Edge Functions
 
 ---
 
@@ -20,7 +20,7 @@
   - **Pickup & Return Vehicle Handover Checklist** (`booking_handovers`): timestamped walkaround photos (`handover-photos` private bucket), fuel level (`Empty`–`Full`), odometer reading (`km`), condition notes, and renter acknowledgment.
   - **QR Pickup Pass** (`RENTACARPH:<booking_id>:<handover_code>`) and **Downloadable Official Cebu Rental Agreement & Receipt PDF** generated on-device.
 - **Shopee-Style Real-Time Messaging & Notifications**:
-  - Pinned **Booked Vehicle**, **Inquiring About This Vehicle** (persisted via `conversations.inquired_vehicle_id`), or **Direct Chat** context cards; Enter-to-send; private photo attachments (`chat-attachments`); unread badges; and ID-deduplicated Realtime streams.
+  - Pinned **Booked Vehicle**, **Inquiring About This Vehicle** (persisted via `conversations.inquired_vehicle_id`), or **Direct Chat** context cards; Enter-to-send; private photo attachments (`chat-attachments`); dedicated Messages icon unread badges & conversation unread indicators (kept separate from Notifications so chat never clutters booking/system alerts); and ID-deduplicated Realtime streams.
   - **Closed-App Android Background Notification Sync** (`NotificationPollJobService` via Android `JobScheduler` + persisted `lastNotifiedAt` catch-up) plus verified **zero-redownload in-app APK updater** (`RentaCarPH-update.meta.json`).
 
 ### B. Vendor Web Portal (`apps/vendor-web`, Next.js)

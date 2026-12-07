@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
@@ -29,6 +32,7 @@ import 'package:rentacarph_mobile/router/app_router.dart';
 import 'package:rentacarph_mobile/ui/features/notifications/notifications_screen.dart';
 import 'package:rentacarph_mobile/ui/features/settings/settings_screen.dart';
 import 'package:rentacarph_mobile/ui/view_models/renter_view_models.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'fixtures/vehicle.dart';
 
@@ -64,6 +68,10 @@ class _Chat extends Fake implements ChatNotificationRepository {
   Stream<List<RenterNotification>> notifications() => events.stream;
   @override
   Stream<List<Conversation>> conversations() => Stream.value([]);
+  @override
+  bool get cachedHasUnreadMessages => false;
+  @override
+  Stream<bool> hasUnreadMessages() => const Stream.empty();
 }
 
 RenterNotification get _unread => RenterNotification.fromJson({
@@ -99,6 +107,25 @@ class _Auth extends Fake implements AuthRepository {
 }
 
 class _Db extends Fake implements SupabaseService {}
+
+class _ChatDb extends SupabaseService {
+  _ChatDb(super.client);
+
+  final conversationChanges = StreamController<List<Json>>.broadcast();
+
+  @override
+  String get uid => 'renter';
+
+  @override
+  Stream<List<Json>> watch(
+    String table,
+    String column,
+    String value, {
+    String order = 'created_at',
+  }) => table == 'conversations'
+      ? conversationChanges.stream
+      : const Stream.empty();
+}
 
 class _Vehicles extends VehicleRepository {
   _Vehicles(QueryCache cache, this.ranges) : super(_Db(), cache);
@@ -206,6 +233,7 @@ void main() {
   Future<GoRouter> pumpTabs(
     WidgetTester tester, {
     _Auth? auth,
+    ChatNotificationRepository? chatRepository,
     List<BookedDateRange> ranges = const [],
   }) async {
     final session = _Session(),
@@ -227,7 +255,9 @@ void main() {
           ChangeNotifierProvider(create: (_) => BrowseViewModel(vehicles)),
           Provider<AuthRepository>.value(value: auth ?? _Auth()),
           Provider<BookingRepository>.value(value: _Bookings()),
-          Provider<ChatNotificationRepository>.value(value: chat),
+          Provider<ChatNotificationRepository>.value(
+            value: chatRepository ?? chat,
+          ),
           Provider<AppUpdateService>.value(value: updates),
         ],
         child: MaterialApp.router(routerConfig: router),
@@ -300,7 +330,8 @@ void main() {
         }),
       ]);
       await tester.pumpAndSettle();
-      expect(badge('Messages').isLabelVisible, isTrue);
+      expect(badge().isLabelVisible, isFalse);
+      expect(badge('Messages').isLabelVisible, isFalse);
       updates.latestResult.value = _available;
       chat.events.add([]);
       await tester.pumpAndSettle();
@@ -332,6 +363,101 @@ void main() {
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/profile');
       }
+    },
+  );
+
+  testWidgets(
+    'incoming unread messages only badge Messages and the unread conversation',
+    (tester) async {
+      var unread = false;
+      final reload = Completer<void>();
+      var holdReload = false;
+      final cache = QueryCache();
+      late final SupabaseClient client;
+      late http.Request readRequest;
+      await tester.runAsync(() async {
+        client = SupabaseClient(
+          'https://example.test',
+          'test-key',
+          httpClient: MockClient((request) async {
+            switch (request.url.path) {
+              case '/rest/v1/notifications':
+                return http.Response('[]', 200, request: request);
+              case '/rest/v1/conversations':
+                if (holdReload) await reload.future;
+                return http.Response(
+                  jsonEncode([
+                    {
+                      'id': 'room',
+                      'vendors': {'business_name': 'Cebu Rentals'},
+                      'last_message_text': 'The car is ready',
+                      'unread': [
+                        if (unread) {'id': 'incoming-message'},
+                      ],
+                    },
+                  ]),
+                  200,
+                  request: request,
+                );
+              case '/rest/v1/messages':
+                readRequest = request;
+                unread = false;
+                holdReload = true;
+                return http.Response('', 204, request: request);
+              default:
+                fail('Unexpected request to ${request.url}');
+            }
+          }),
+        );
+      });
+      final db = _ChatDb(client);
+      final repo = ChatNotificationRepository(db, cache);
+      addTearDown(() async {
+        cache.clear();
+        await db.conversationChanges.close();
+        await client.dispose();
+      });
+      await pumpTabs(tester, chatRepository: repo);
+
+      Badge badge(Finder parent) => tester.widget<Badge>(
+        find.descendant(of: parent, matching: find.byType(Badge)),
+      );
+      final messages = find.byTooltip('Messages');
+      final notifications = find.byTooltip('Notifications');
+      expect(badge(messages).isLabelVisible, isFalse);
+      expect(db.conversationChanges.hasListener, isTrue);
+      unread = true;
+      db.conversationChanges.add([]);
+      await tester.pumpAndSettle();
+      expect(badge(messages).isLabelVisible, isTrue);
+      expect(badge(notifications).isLabelVisible, isFalse);
+
+      await tester.tap(messages);
+      await tester.pumpAndSettle();
+      final name = find.text('Cebu Rentals');
+      final preview = find.text('The car is ready');
+      final tile = find.ancestor(of: name, matching: find.byType(ListTile));
+      expect(badge(tile).isLabelVisible, isTrue);
+      expect(tester.widget<Text>(name).style?.fontWeight, FontWeight.bold);
+      expect(tester.widget<Text>(preview).style?.fontWeight, FontWeight.bold);
+
+      final markRead = repo.markConversationRead('room');
+      await tester.pumpAndSettle();
+      await markRead;
+      expect(readRequest.method, 'PATCH');
+      expect(readRequest.url.queryParameters, {
+        'conversation_id': 'eq.room',
+        'sender_id': 'neq.renter',
+        'is_read': 'eq.false',
+      });
+      expect(jsonDecode(readRequest.body), {'is_read': true});
+      expect(badge(messages).isLabelVisible, isFalse);
+      expect(badge(notifications).isLabelVisible, isFalse);
+      expect(badge(tile).isLabelVisible, isFalse);
+      expect(tester.widget<Text>(name).style?.fontWeight, isNull);
+      expect(tester.widget<Text>(preview).style?.fontWeight, isNull);
+      reload.complete();
+      await tester.pumpAndSettle();
     },
   );
 

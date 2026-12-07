@@ -47,14 +47,24 @@ class ConversationsScreen extends StatelessWidget {
               separatorBuilder: (_, _) => const Divider(),
               itemBuilder: (_, i) {
                 final room = rows[i];
+                final unreadStyle = room.hasUnread
+                    ? const TextStyle(fontWeight: FontWeight.bold)
+                    : null;
                 return ListTile(
-                  leading: VendorAvatar(
-                    logoUrl: room.logoUrl,
-                    ownerAvatarUrl: room.ownerAvatarUrl,
+                  leading: Semantics(
+                    label: room.hasUnread ? 'Unread conversation' : null,
+                    child: Badge(
+                      isLabelVisible: room.hasUnread,
+                      child: VendorAvatar(
+                        logoUrl: room.logoUrl,
+                        ownerAvatarUrl: room.ownerAvatarUrl,
+                      ),
+                    ),
                   ),
-                  title: Text(room.name),
+                  title: Text(room.name, style: unreadStyle),
                   subtitle: Text(
                     room.lastMessage,
+                    style: unreadStyle,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),

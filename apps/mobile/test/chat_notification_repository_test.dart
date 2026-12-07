@@ -252,10 +252,15 @@ void main() {
     expect(query['renter_id'], 'eq.renter');
     expect(query['order'], startsWith('last_message_at.desc'));
     expect(query['select'], contains('vendors('));
+    expect(query['select'], contains('unread:messages(id)'));
+    expect(query['unread.is_read'], 'eq.false');
+    expect(query['unread.sender_id'], 'neq.renter');
+    expect(query['unread.limit'], '1');
     expect(db.changes.hasListener, isFalse);
     firstRows.complete([row, row]);
     expect(await initial, isTrue);
     expect(events.current.single.name, 'Cebu Rentals');
+    expect(events.current.single.hasUnread, isFalse);
     await Future<void>.delayed(Duration.zero);
     final next = events.moveNext();
     db.changes.addError(StateError('Realtime timed out'));
@@ -263,6 +268,14 @@ void main() {
     expect(await next, isTrue);
     expect(events.current.single.lastMessage, 'Reply');
   });
+
+  test(
+    'unread badge falls back to false after a conversation load error',
+    () async {
+      respond = (_) => {'code': '42501', 'message': 'Request failed'};
+      expect(await repo.hasUnreadMessages().first, isFalse);
+    },
+  );
 
   test(
     'messages deduplicate REST and Realtime rows in newest-first order',
@@ -402,29 +415,40 @@ void main() {
     },
   );
 
-  test(
-    'notifications load before Realtime and retain updates after a timeout',
-    () async {
-      final row = {...message, 'title': 'New message', 'is_read': false};
-      respond = (request) {
-        expect(request.url.path, '/rest/v1/notifications');
-        expect(request.url.queryParameters['user_id'], 'eq.renter');
-        expect(db.changes.hasListener, isFalse);
-        return [row, row];
-      };
-      final events = StreamIterator(repo.notifications());
-      addTearDown(events.cancel);
-      expect(await events.moveNext(), isTrue);
-      expect(events.current.single.read, isFalse);
-      await Future<void>.delayed(Duration.zero);
-      final next = events.moveNext();
-      db.changes.addError(StateError('Realtime timed out'));
-      db.changes.add([
-        {...row, 'is_read': true},
-        row,
-      ]);
-      expect(await next, isTrue);
-      expect(events.current.single.read, isTrue);
-    },
-  );
+  test('notifications exclude chat categories before and after Realtime reconnects', () async {
+    final row = {
+      ...message,
+      'id': 'reminder',
+      'title': 'Booking reminder',
+      'category': 'booking',
+      'is_read': false,
+    };
+    final chatRows = [
+      for (final category in ['message', 'MeSsAgE', 'messages', 'CHAT'])
+        {...row, 'id': category, 'category': category},
+    ];
+    respond = (request) {
+      expect(request.url.path, '/rest/v1/notifications');
+      expect(request.url.queryParameters['user_id'], 'eq.renter');
+      expect(request.url.queryParameters['category'], 'neq.message');
+      expect(db.changes.hasListener, isFalse);
+      return [...chatRows, row, row];
+    };
+    final events = StreamIterator(repo.notifications());
+    addTearDown(events.cancel);
+    expect(await events.moveNext(), isTrue);
+    expect(events.current.single.id, 'reminder');
+    expect(events.current.single.read, isFalse);
+    await Future<void>.delayed(Duration.zero);
+    final next = events.moveNext();
+    db.changes.addError(StateError('Realtime timed out'));
+    db.changes.add([
+      ...chatRows,
+      {...row, 'is_read': true},
+      row,
+    ]);
+    expect(await next, isTrue);
+    expect(events.current.single.id, 'reminder');
+    expect(events.current.single.read, isTrue);
+  });
 }

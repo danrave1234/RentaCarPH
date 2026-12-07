@@ -29,15 +29,18 @@ export function alertDestination(alert: Tables<"notifications"> & { related_id?:
 
 export function useAdminNotifications(adminId: string) {
   const load = useCallback(
-    () =>
-      collect(() =>
+    async () => {
+      const rows = await collect(() =>
         client()
           .from("notifications")
           .select("*")
           .eq("user_id", adminId)
+          .neq("category", "message")
           .order("created_at", { ascending: false })
           .order("id"),
-      ),
+      );
+      return rows.filter((n) => !/^(message|messages|chat)$/i.test(n.category));
+    },
     [adminId],
   );
   const source = useResource(load, "notifications:" + adminId);

@@ -8,6 +8,12 @@ import 'package:rentacarph_mobile/data/services/app_update_service.dart';
 class EmptyInbox extends Fake implements ChatNotificationRepository {
   @override
   Stream<List<RenterNotification>> notifications() => const Stream.empty();
+
+  @override
+  bool get cachedHasUnreadMessages => false;
+
+  @override
+  Stream<bool> hasUnreadMessages() => const Stream.empty();
 }
 
 List<SingleChildWidget> headerActionProviders({EmptyInbox? chat}) => [

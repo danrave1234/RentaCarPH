@@ -87,7 +87,9 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [marked, setMarked] = useState<Set<string>>(() => new Set());
   const notices = {
     ...storedNotices,
-    data: marked.size ? storedNotices.data?.map((n) => marked.has(n.id) ? { ...n, is_read: true } : n) : storedNotices.data,
+    data: storedNotices.data
+      ?.filter((row) => noticeGroup(String(row.category)) !== "messages")
+      .map((n) => marked.has(n.id) ? { ...n, is_read: true } : n),
   };
   useEffect(() => {
     const rows = storedNotices.data;
@@ -129,9 +131,11 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
         "postgres_changes",
         { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + user.id },
         (payload) => {
+          const row = payload.eventType === "DELETE" ? payload.old : payload.new;
+          const group = noticeGroup(String(row.category));
+          if (group === "messages") return;
           refresh("notifications", "bookings", "payments", "vehicles", "booking_extensions");
-          if (payload.eventType !== "INSERT" || payload.new.is_read ||
-            alerts?.[noticeGroup(String(payload.new.category))] === false) return;
+          if (payload.eventType !== "INSERT" || payload.new.is_read || alerts?.[group] === false) return;
           const n = payload.new as Tables<"notifications">;
           setPopup(n.title);
           if (document.visibilityState !== "visible" && "Notification" in window &&
