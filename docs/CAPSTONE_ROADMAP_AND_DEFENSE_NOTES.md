@@ -1,7 +1,7 @@
 # RentaCarPH — Capstone System Architecture, Defense Guide & Future Roadmap
 
 > **Project**: RentaCarPH — Multi-Vendor Car Rental Platform for Cebu City, Philippines  
-> **Release Baseline**: Mobile App `v1.0.16` (Android), Vendor Web Portal, Admin Web Portal, Public Showcase Web, Supabase PostgreSQL + Realtime + Storage + Edge Functions
+> **Release Baseline**: Mobile App `v1.0.17` (Android), Vendor Web Portal, Admin Web Portal, Public Showcase Web, Supabase PostgreSQL + Realtime + Storage + Edge Functions
 
 ---
 
@@ -11,11 +11,11 @@
 - **Authentication & KYC Verification**: Email/password registration with full Cebu street address, password recovery deep-linking, interactive 1:1 (512×512) avatar cropping, and private Driver's License + Valid ID upload (`kyc-documents` bucket) with admin approval gating before booking.
 - **Discovery, Date Availability & Favorites**:
   - Cebu City fleet browsing with 11 vehicle categories, price/transmission/fuel/seat filters, **Trip Dates vs. Any Dates** availability toggle (excluding confirmed bookings, active 30-minute pending holds, and vendor maintenance blackouts), **Saved/Favorite Vehicles** (`favorite_vehicles`), and **Google Maps** pickup-point linkage with direct Google Maps / Waze navigation.
-  - **Vehicle Details**: Fullscreen pinch-to-zoom photo gallery, live booked/blackout availability strip, verified Rental Partner profile sheet, and customer reviews displaying official **Vendor Responses**.
+  - **Vehicle Details**: Fullscreen pinch-to-zoom photo gallery, live booked/blackout availability strip, and verified Rental Partner profile sheet *(Customer Reviews scheduled for upcoming milestone)*.
 - **Conflict-Safe Booking, Checkout & Lifecycle**:
   - Availability calendar in Cebu time (`Asia/Manila`) disabling booked and blackout dates, auto-shifting conflicting defaults, and blocking overlapping selections.
   - Atomic booking & payment draft creation (`create_booking_and_payment_draft`) backed by PostgreSQL `btree_gist` exclusion constraints (`bookings_no_overlap`) and automatic **30-minute `pg_cron` expiry** of abandoned `pending` checkouts.
-  - **Renter Self-Cancellation** (`renter_cancel_booking`) for pending and pre-pickup confirmed bookings, **Rental Extensions**, **Incident Reporting** with private evidence uploads, and **Post-Rental Reviews**.
+  - **Renter Self-Cancellation** (`renter_cancel_booking`) for pending and pre-pickup confirmed bookings and **Rental Extensions** *(Incident Reporting & Post-Rental Reviews scheduled for upcoming milestone)*.
 - **Handover Trust & Digital Documentation**:
   - **Pickup & Return Vehicle Handover Checklist** (`booking_handovers`): timestamped walkaround photos (`handover-photos` private bucket), fuel level (`Empty`–`Full`), odometer reading (`km`), condition notes, and renter acknowledgment.
   - **QR Pickup Pass** (`RENTACARPH:<booking_id>:<handover_code>`) and **Downloadable Official Cebu Rental Agreement & Receipt PDF** generated on-device.
@@ -25,8 +25,8 @@
 
 ### B. Vendor Web Portal (`apps/vendor-web`, Next.js)
 - **Fleet & Availability Operations**: Full CRUD with client-side photo optimization/resizing, Cebu geocoded pickup map, **Fleet Schedule Calendar**, and per-vehicle **Maintenance / Offline Blackout Dates** (`vehicle_blackouts`).
-- **Reservation Lifecycle & Handover**: Live reservation management, **Renter Pickup Pass / Handover Code Verification** (`verify_booking_handover_code`), **Pickup & Return Inspection Checklist** (up to 4 walkaround photos, fuel, odometer, notes), **Printable Official Rental Agreement & Receipt**, extension approvals, and incident tracking.
-- **Customer Engagement**: Shopee-style **Booked Vehicle** and **Inquired Vehicle** chat cards with photo attachments, **Customer Reviews & Vendor Replies** (`/reviews` via `vendor_reply_to_review`), and **Browser Push Alerts** (`/sw.js`).
+- **Reservation Lifecycle & Handover**: Live reservation management, **Renter Pickup Pass / Handover Code Verification** (`verify_booking_handover_code`), **Pickup & Return Inspection Checklist** (up to 4 walkaround photos, fuel, odometer, notes), **Printable Official Rental Agreement & Receipt**, and extension approvals *(Reports, Incident Reports & Customer Reviews scheduled for upcoming milestone)*.
+- **Customer Engagement**: Shopee-style **Booked Vehicle** and **Inquired Vehicle** chat cards with photo attachments and **Browser Push Alerts** (`/sw.js`).
 
 ### C. Admin Web Portal (`apps/admin-web`, Next.js) & Showcase (`apps/showcase-web`)
 - **Governance & Compliance**: Renter KYC & Vendor business permit/OR-CR verification with avatars/photos, reservation/transaction oversight, refund controls, incident resolution, and activity audit logs.

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../core/theme/app_theme.dart';
+import '../core/widgets/under_construction.dart';
 import '../core/widgets/update_dialog.dart';
 import '../data/models/booking_model.dart';
 import '../data/models/chat_model.dart';
@@ -137,6 +138,21 @@ GoRouter renterRouter(
           ),
           GoRoute(path: '/map', builder: (_, _) => const MapLinkageScreen()),
           GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+          GoRoute(
+            path: '/reports',
+            builder: (_, _) =>
+                const UnderConstructionScreen(title: 'Reports & Analytics'),
+          ),
+          GoRoute(
+            path: '/incidents',
+            builder: (_, _) =>
+                const UnderConstructionScreen(title: 'Incident Reports'),
+          ),
+          GoRoute(
+            path: '/reviews',
+            builder: (_, _) =>
+                const UnderConstructionScreen(title: 'Customer Reviews'),
+          ),
           GoRoute(
             path: '/vehicles/:id',
             builder: (_, s) => VehicleDetailScreen(

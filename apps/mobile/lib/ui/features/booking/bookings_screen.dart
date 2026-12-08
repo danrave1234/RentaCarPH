@@ -1,6 +1,8 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/config/module_status.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/attachment_picker.dart';
 import '../../../core/widgets/common.dart';
@@ -241,12 +243,24 @@ class _BookingCard extends StatelessWidget {
                   child: const Text('Cancel Booking'),
                 ),
               OutlinedButton(
-                onPressed: () => action(context, 'Report Incident'),
+                onPressed: () {
+                  if (ModuleStatus.incidentsUnderConstruction) {
+                    context.push('/incidents');
+                  } else {
+                    action(context, 'Report Incident');
+                  }
+                },
                 child: const Text('Report Incident'),
               ),
               if (b.status == 'completed')
                 OutlinedButton(
-                  onPressed: () => action(context, 'Write Review'),
+                  onPressed: () {
+                    if (ModuleStatus.reviewsUnderConstruction) {
+                      context.push('/reviews');
+                    } else {
+                      action(context, 'Write Review');
+                    }
+                  },
                   child: const Text('Write Review'),
                 ),
             ],
