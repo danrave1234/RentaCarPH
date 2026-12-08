@@ -259,6 +259,15 @@
   top: 0.8rem;
   right: 0.8rem;
 }
+.vehicle-photo-picker {
+  position: absolute;
+  left: 0.8rem;
+  bottom: 0.8rem;
+}
+.vehicle-photo-picker .icon-btn {
+  width: 2.75rem;
+  height: 2.75rem;
+}
 .vehicle-body {
   padding: 1rem;
 }
@@ -503,6 +512,45 @@
 }
 .avatar-crop-zoom input[type="range"]:enabled {
   cursor: pointer;
+}
+.photo-dropzone,
+.compliance-box {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border-radius: 0.85rem;
+}
+.photo-dropzone {
+  border: 2px dashed #dba6a8;
+  background: #fff7f7;
+}
+.photo-dropzone.is-dragging {
+  border-color: var(--red);
+  background: #fce7e7;
+}
+.photo-dropzone p {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.photo-dropzone button,
+.compliance-box button {
+  justify-self: start;
+}
+.compliance-box {
+  border: 1px solid var(--line);
+  background: #f7f7f8;
+}
+.compliance-box h3 {
+  color: var(--muted);
+}
+.photo-cover-badge {
+  justify-self: start;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.35rem;
+  background: var(--rose);
+  color: #a51019;
+  font-size: 0.75rem;
+  font-weight: 650;
 }
 .preview-grid {
   display: grid;

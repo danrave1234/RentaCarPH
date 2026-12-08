@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Search } from "lucide-react";
+import { ImagePlus, Search } from "lucide-react";
 import {
   CEBU_CENTER,
   FUEL_TYPES,
@@ -13,7 +13,15 @@ import {
 } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
 import { type Vehicle } from "@/lib/queries";
-import { documentAccept, isDefinitiveWriteRejection, isPhotoFile, photoAccept, submitDocument, uploadFile } from "@/lib/storage";
+import {
+  isDefinitiveWriteRejection,
+  isPhotoFile,
+  photoAccept,
+  removeUploadedVehiclePhotos,
+  resolveVehiclePhotoUrl,
+  submitDocument,
+  uploadVehiclePhotos,
+} from "@/lib/storage";
 import { useAccount } from "./session";
 import { Alert, Field, Modal, useAction } from "./ui";
 import { useLive } from "./live-data";
@@ -44,18 +52,20 @@ export function VehicleForm({
   const [lookup, setLookup] = useState<"idle" | "searching" | "resolving" | "no-match" | "unresolved">("idle");
   const [savedId, setSavedId] = useState("");
   const [document, setDocument] = useState<File | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
   const [savedPhotos, setSavedPhotos] = useState(() => (vehicle?.images ?? []).map((src, id) => ({ src, id })));
   const [photos, setPhotos] = useState<{ id: number; file: File }[]>([]);
   const nextPhotoId = useRef(0);
   const [photoError, setPhotoError] = useState("");
+  const [draggingPhotos, setDraggingPhotos] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const alertRef = useRef<HTMLDivElement>(null);
-  const formError = photoError || error;
 
   useEffect(() => () => lookupRequest.current?.abort(), []);
   useEffect(() => {
-    if (formError) alertRef.current?.scrollIntoView({ block: "nearest" });
-  }, [formError]);
+    if (error) alertRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
 
   function startLookup() {
     lookupRequest.current?.abort();
@@ -91,6 +101,18 @@ export function VehicleForm({
     if (matches.length > 1) setResults(matches);
     setLookup(first ? "idle" : "no-match");
   }
+  function addPhotos(files: FileList | null) {
+    if (busy || !files?.length) return;
+    const added: typeof photos = [];
+    let invalidFile: File | undefined;
+    for (const file of Array.from(files)) {
+      if (isPhotoFile(file) && file.size > 0) added.push({ id: nextPhotoId.current++, file });
+      else invalidFile ??= file;
+    }
+    setPhotoError(invalidFile ? `Choose a nonempty image file in place of “${invalidFile.name}”.` : "");
+    setPhotos((current) => [...current, ...added]);
+  }
+
   function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
@@ -102,17 +124,11 @@ export function VehicleForm({
       setPhotoError("");
       let id = savedId;
       if (!id) {
-        const paths: string[] = [];
-        const bucket = supabase.storage.from("vehicle-images");
+        let newUrls: string[] = [];
         if (photos.length) {
           setUploadingPhotos(true);
           try {
-            for (const photo of photos) {
-              paths.push(await uploadFile("vehicle-images", user.id, photo.file));
-            }
-          } catch (uploadError) {
-            if (paths.length) await bucket.remove(paths);
-            throw uploadError;
+            newUrls = await uploadVehiclePhotos(user.id, photos.map(({ file }) => file));
           } finally {
             setUploadingPhotos(false);
           }
@@ -134,10 +150,7 @@ export function VehicleForm({
           lat: pin.lat,
           lng: pin.lng,
           description: input("description") || null,
-          images: [
-            ...paths.map((path) => bucket.getPublicUrl(path).data.publicUrl),
-            ...savedPhotos.map(({ src }) => src),
-          ],
+          images: [...newUrls, ...savedPhotos.map(({ src }) => src)],
         };
         const result = vehicle
           ? await supabase
@@ -149,8 +162,8 @@ export function VehicleForm({
               .single()
           : await supabase.from("vehicles").insert(payload).select("id").single();
         if (result.error) {
-          if (paths.length && isDefinitiveWriteRejection(result.error, result.status)) {
-            await bucket.remove(paths);
+          if (isDefinitiveWriteRejection(result.error, result.status)) {
+            await removeUploadedVehiclePhotos(newUrls);
           }
           if (result.error.code === "23505" || result.error.message.includes("vehicles_plate_number_key")) {
             throw new Error(`Plate number ${plate} is already registered. Please use a unique plate number.`);
@@ -173,6 +186,59 @@ export function VehicleForm({
       <form onSubmit={save} className="form-stack">
         {!savedId && (
           <>
+            <section
+              className={draggingPhotos ? "photo-dropzone is-dragging" : "photo-dropzone"}
+              aria-label="Vehicle Listing Photos"
+              onDragOver={(e) => {
+                if (!e.dataTransfer.types.includes("Files")) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = busy ? "none" : "copy";
+                setDraggingPhotos(!busy);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDraggingPhotos(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDraggingPhotos(false);
+                addPhotos(e.dataTransfer.files);
+              }}
+            >
+              <h3>Vehicle Listing Photos</h3>
+              <p>Drag photos here or select files. The first photo appears on the vehicle card.</p>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept={photoAccept}
+                multiple
+                hidden
+                disabled={busy}
+                onChange={(e) => {
+                  addPhotos(e.currentTarget.files);
+                  e.currentTarget.value = "";
+                }}
+              />
+              <button type="button" className="btn primary self-start" disabled={busy}
+                onClick={() => photoInputRef.current?.click()}>
+                <ImagePlus size={18} aria-hidden="true" /> Select vehicle photos
+              </button>
+              {photoError && <Alert>{photoError}</Alert>}
+              {(photos.length > 0 || savedPhotos.length > 0) && (
+                <div className="preview-grid">
+                  {photos.map(({ id, file }, index) => (
+                    <FilePreview key={id} file={file} image cover={index === 0} disabled={busy}
+                      onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))}
+                    />
+                  ))}
+                  {savedPhotos.map(({ id, src }, index) => (
+                    <FilePreview key={`saved-${id}`} src={resolveVehiclePhotoUrl(src)} label={`Saved photo ${id + 1}`}
+                      cover={photos.length === 0 && index === 0} disabled={busy}
+                      onRemove={() => setSavedPhotos((current) => current.filter((photo) => photo.id !== id))}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
             <h3>Vehicle information</h3>
             <div className="form-grid">
               <Field label="Plate number">
@@ -248,43 +314,6 @@ export function VehicleForm({
               <Field wide label="Description">
                 <textarea name="description" defaultValue={vehicle?.description ?? ""} rows={3} />
               </Field>
-              <Field wide label="Vehicle photos">
-                <input type="file" accept={photoAccept} multiple disabled={busy}
-                  onChange={(e) => {
-                    const added: typeof photos = [];
-                    let invalidFile: File | undefined;
-                    for (const file of Array.from(e.target.files ?? [])) {
-                      if (isPhotoFile(file)) added.push({ id: nextPhotoId.current++, file });
-                      else invalidFile ??= file;
-                    }
-                    setPhotoError(invalidFile ? `“${invalidFile.name}” is not an image. Choose a photo file.` : "");
-                    setPhotos((current) => [...current, ...added]);
-                    e.target.value = "";
-                  }}
-                />
-              </Field>
-              {(savedPhotos.length > 0 || photos.length > 0) && (
-                <small className="wide" role="status">
-                  {savedPhotos.length > 0 && `${savedPhotos.length} saved ${savedPhotos.length === 1 ? "photo" : "photos"}`}
-                  {savedPhotos.length > 0 && photos.length > 0 && " · "}
-                  {photos.length === 1 && "1 photo selected"}
-                  {photos.length > 1 && `${photos.length} photos ready to upload`}
-                </small>
-              )}
-              {(savedPhotos.length > 0 || photos.length > 0) && (
-                <div className="wide preview-grid">
-                  {savedPhotos.map(({ id, src }) => (
-                    <FilePreview key={`saved-${id}`} src={src} label={`Saved photo ${id + 1}`} disabled={busy}
-                      onRemove={() => setSavedPhotos((current) => current.filter((photo) => photo.id !== id))}
-                    />
-                  ))}
-                  {photos.map(({ id, file }) => (
-                    <FilePreview key={id} file={file} image disabled={busy}
-                      onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))}
-                    />
-                  ))}
-                </div>
-              )}
             </div>
             <h3>Pickup location</h3>
             <Field label="Pickup address">
@@ -340,16 +369,28 @@ export function VehicleForm({
         {savedId && (
           <p className="success">Vehicle saved. Finish submitting the OR/CR document below.</p>
         )}
-        <Field label="OR/CR document (JPEG, PNG, or PDF)">
+        <section className="compliance-box" aria-label="OR/CR Verification Document">
+          <h3>OR/CR Verification Document (Optional — Admin review only, not shown on vehicle card)</h3>
           <input
+            ref={documentInputRef}
             type="file"
-            accept={documentAccept}
+            accept={`${photoAccept},application/pdf,.pdf`}
+            hidden
             disabled={busy}
-            onChange={(e) => setDocument(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              if (file) setDocument(file);
+              e.currentTarget.value = "";
+            }}
           />
-        </Field>
-        {document && <FilePreview file={document} />}
-        {formError && <div ref={alertRef}><Alert>{formError}</Alert></div>}
+          <button type="button" className="btn self-start" disabled={busy}
+            onClick={() => documentInputRef.current?.click()}>
+            Attach OR/CR file
+          </button>
+          {document && <FilePreview file={document} image={isPhotoFile(document)} disabled={busy}
+            onRemove={() => setDocument(null)} />}
+        </section>
+        {error && <div ref={alertRef}><Alert>{error}</Alert></div>}
         <div className="actions modal-actions">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Close

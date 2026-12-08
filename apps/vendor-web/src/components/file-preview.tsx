@@ -12,12 +12,13 @@ function fileSize(bytes: number) {
 type FilePreviewProps = {
   onRemove?: () => void;
   disabled?: boolean;
+  cover?: boolean;
 } & (
   | { file: File; image?: boolean; src?: never; label?: never }
   | { file?: never; image?: never; src: string; label: string }
 );
 
-export function FilePreview({ file, image, src, label, onRemove, disabled }: FilePreviewProps) {
+export function FilePreview({ file, image, src, label, onRemove, disabled, cover }: FilePreviewProps) {
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   useEffect(() => {
     if (!file) return;
@@ -39,6 +40,7 @@ export function FilePreview({ file, image, src, label, onRemove, disabled }: Fil
         )}
       </div>
       <div className="preview-caption">
+        {cover && <span className="photo-cover-badge">Cover photo</span>}
         <strong>{name}</strong>
         {file && <small>{isPdf && "PDF · "}{fileSize(file.size)}</small>}
         {isPdf && url && (

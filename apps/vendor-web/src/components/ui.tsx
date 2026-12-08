@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, CarFront, Inbox, X } from "lucide-react";
 import { getStatusTone, formatStatusLabel } from "@rentacarph/shared";
 import type { LucideIcon } from "lucide-react";
+import { resolveVehiclePhotoUrl } from "@/lib/storage";
 import { errorText } from "./session";
 
 import { FeedSkeleton, SkeletonBar } from "@rentacarph/shared/skeletons";
@@ -121,10 +122,11 @@ export function VehiclePhoto({
   large?: boolean;
 }) {
   const [broken, setBroken] = useState("");
+  const src = url ? resolveVehiclePhotoUrl(url) : "";
   return (
     <span className={large ? "fleet-photo" : "vehicle-thumb"}>
-      {url && url !== broken ? (
-        <img src={url} alt={name} loading="lazy" onError={() => setBroken(url)} />
+      {src && src !== broken ? (
+        <img src={src} alt={name} loading="lazy" onError={() => setBroken(src)} />
       ) : (
         <CarFront aria-label={name} />
       )}

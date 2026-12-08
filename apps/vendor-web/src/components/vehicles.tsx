@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { CarFront, Fuel, MapPin, Pencil, Plus, Search, Settings2, Trash2, Users } from "lucide-react";
+import { useRef, useState } from "react";
+import { Camera, CarFront, Fuel, MapPin, Pencil, Plus, Search, Settings2, Trash2, Users } from "lucide-react";
 import { formatPHP } from "@rentacarph/shared";
 import { getVehicles, vehicleName, type Vehicle } from "@/lib/queries";
+import { isDefinitiveWriteRejection, photoAccept, removeUploadedVehiclePhotos, uploadVehiclePhotos } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount } from "./session";
 import { DataView, useLive, useRows } from "./live-data";
@@ -18,8 +19,41 @@ const options = [
 ];
 const availabilityKey = (status: string) => status === "in_maintenance" ? "maintenance" : status;
 
+function VehiclePhotoPicker({ hasPhotos, uploading, disabled, onSelect }: {
+  hasPhotos: boolean;
+  uploading: boolean;
+  disabled: boolean;
+  onSelect: (files: File[]) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const label = uploading ? "Uploading…" : hasPhotos ? "Change photo" : "Add photo";
+  return (
+    <div className="vehicle-photo-picker">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={photoAccept}
+        multiple
+        hidden
+        disabled={disabled}
+        onChange={(e) => {
+          const files = Array.from(e.currentTarget.files ?? []);
+          e.currentTarget.value = "";
+          if (files.length) onSelect(files);
+        }}
+      />
+      <button type="button" className={hasPhotos && !uploading ? "icon-btn" : "btn"}
+        title={label} aria-label={label} disabled={disabled} onClick={() => inputRef.current?.click()}>
+        <Camera size={17} aria-hidden="true" />
+        {(!hasPhotos || uploading) && <span>{label}</span>}
+      </button>
+      <span className="sr-only" role="status">{uploading ? "Uploading…" : ""}</span>
+    </div>
+  );
+}
+
 export function Vehicles() {
-  const { vendor } = useAccount();
+  const { user, vendor } = useAccount();
   const vehicles = useRows(getVehicles, vendor.id, "vehicles");
   const { refresh } = useLive();
   const [editing, setEditing] = useState<Vehicle | "new" | null>(null);
@@ -28,6 +62,7 @@ export function Vehicles() {
   const [availability, setAvailability] = useState("all");
   const [calendar, setCalendar] = useState(false);
   const [block, setBlock] = useState<{ vehicleId: string; startDay?: number }>();
+  const [uploadingVehicleId, setUploadingVehicleId] = useState("");
   const term = query.trim().toLowerCase();
   const { busy, error, run } = useAction();
   async function setStatus(v: Vehicle, status: string) {
@@ -44,6 +79,32 @@ export function Vehicles() {
       result = await update("in_maintenance");
     if (result.error) throw result.error;
     refresh("vehicles");
+  }
+
+  function addVehiclePhotos(vehicle: Vehicle, files: File[]) {
+    void run(async () => {
+      setUploadingVehicleId(vehicle.id);
+      try {
+        const newUrls = await uploadVehiclePhotos(user.id, files);
+        // The card can still show an older snapshot while the fleet refreshes.
+        const { data, error } = await supabase.from("vehicles").select("images")
+          .eq("id", vehicle.id).eq("vendor_id", vendor.id).single();
+        if (error) {
+          await removeUploadedVehiclePhotos(newUrls);
+          throw error;
+        }
+        const result = await supabase.from("vehicles")
+          .update({ images: [...newUrls, ...data.images] })
+          .eq("id", vehicle.id).eq("vendor_id", vendor.id).select("id").single();
+        if (result.error) {
+          if (isDefinitiveWriteRejection(result.error, result.status)) await removeUploadedVehiclePhotos(newUrls);
+          throw result.error;
+        }
+        refresh("vehicles");
+      } finally {
+        setUploadingVehicleId("");
+      }
+    });
   }
   return (
     <div className="page-stack">
@@ -94,6 +155,8 @@ export function Vehicles() {
                 <article className="card vehicle-card" key={v.id}>
                   <div className="vehicle-cover">
                     <VehiclePhoto url={v.images[0]} name={vehicleName(v)} large />
+                    <VehiclePhotoPicker hasPhotos={v.images.length > 0} uploading={uploadingVehicleId === v.id}
+                      disabled={busy} onSelect={(files) => addVehiclePhotos(v, files)} />
                     <Status
                       value={v.status}
                       label={
@@ -153,6 +216,7 @@ export function Vehicles() {
                         className="icon-btn"
                         aria-label={"Edit " + v.plate_number}
                         title="Edit vehicle"
+                        disabled={uploadingVehicleId === v.id}
                         onClick={() => setEditing(v)}
                       >
                         <Pencil size={16} />
@@ -161,6 +225,7 @@ export function Vehicles() {
                         className="icon-btn danger"
                         aria-label={"Delete " + v.plate_number}
                         title="Delete vehicle"
+                        disabled={uploadingVehicleId === v.id}
                         onClick={() => setDeleting(v)}
                       >
                         <Trash2 size={16} />

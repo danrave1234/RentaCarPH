@@ -12,6 +12,10 @@ declare
   rec      record;
 begin
   perform pg_advisory_xact_lock(76412026);
+  delete from public.booking_handovers where id is not null;
+  delete from public.vehicle_blackouts where id is not null;
+  delete from public.favorite_vehicles where user_id is not null;
+  delete from public.push_subscriptions where id is not null;
   delete from public.messages where id is not null;
   delete from public.conversations where id is not null;
   delete from public.notifications where id is not null;

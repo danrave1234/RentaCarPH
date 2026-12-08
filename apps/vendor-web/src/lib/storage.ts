@@ -1,25 +1,29 @@
 import { supabase } from "./supabase";
 
 export const documentAccept = "image/jpeg,image/png,application/pdf";
-export const photoAccept = "image/*,.jpg,.jpeg,.png,.webp";
+export const photoAccept = "image/*,.jpg,.jpeg,.jfif,.png,.webp,.avif,.bmp,.gif";
 type Bucket = "avatars" | "vehicle-images" | "kyc-documents" | "incident-evidence";
 export type AttachmentBucket = "chat-attachments" | "handover-photos";
-const photoMimeTypes = ["image/jpeg", "image/png", "image/webp"];
+const documentImageMimeTypes = ["image/jpeg", "image/png"];
+const photoMimeTypes = [...documentImageMimeTypes, "image/webp"];
 const maxOriginalPhotoBytes = 2 * 1024 * 1024;
+const maxUploadPhotoBytes = 10 * 1024 * 1024;
 const maxPhotoDimension = 1600;
 
 export function isPhotoFile(file: File) {
   return file.type.startsWith("image/") ||
-    (file.type === "" && /\.(jpe?g|png|webp)$/i.test(file.name));
+    (file.type === "" && /\.(jpe?g|jfif|png|webp|avif|bmp|gif)$/i.test(file.name));
 }
 
-export async function preparePhotoFile(file: File): Promise<File> {
+export async function preparePhotoFile(file: File, allowedOriginalTypes = photoMimeTypes): Promise<File> {
   if (!isPhotoFile(file)) throw new Error(`“${file.name}” is not an image. Choose a photo file.`);
   if (!file.size) throw new Error(`“${file.name}” is empty. Choose another photo file.`);
-  if (file.size <= maxOriginalPhotoBytes && photoMimeTypes.includes(file.type)) return file;
+  const canKeepOriginal = allowedOriginalTypes.includes(file.type);
+  if (file.size <= maxOriginalPhotoBytes && canKeepOriginal) return file;
 
   const extension = file.name.split(".").pop()?.toLowerCase();
-  const source = file.type ? file : file.slice(0, file.size, `image/${extension === "jpg" ? "jpeg" : extension}`);
+  const subtype = extension === "jpg" || extension === "jfif" ? "jpeg" : extension;
+  const source = file.type ? file : file.slice(0, file.size, `image/${subtype}`);
   const url = URL.createObjectURL(source);
   try {
     const image = new Image();
@@ -35,12 +39,13 @@ export async function preparePhotoFile(file: File): Promise<File> {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-    if (!jpeg || jpeg.type !== "image/jpeg" || !jpeg.size || jpeg.size > 10 * 1024 * 1024) {
+    if (!jpeg || jpeg.type !== "image/jpeg" || !jpeg.size || jpeg.size > maxUploadPhotoBytes) {
       throw new Error("Could not produce a JPEG within the upload limit.");
     }
     const name = file.name.replace(/\.[^.]+$/, "") || "photo";
     return new File([jpeg], `${name}.jpg`, { type: jpeg.type });
   } catch (cause) {
+    if (canKeepOriginal && file.size <= maxUploadPhotoBytes) return file;
     throw new Error(`Could not open or convert “${file.name}” in this browser. Try a JPEG, PNG, or WebP photo.`, { cause });
   } finally {
     URL.revokeObjectURL(url);
@@ -78,6 +83,34 @@ export async function uploadFile(bucket: Bucket, userId: string, file: File) {
   return path;
 }
 
+export function resolveVehiclePhotoUrl(url: string) {
+  if (/^(https?:\/\/|\/)/i.test(url)) return url;
+  return supabase.storage.from("vehicle-images").getPublicUrl(url).data.publicUrl;
+}
+
+export async function uploadVehiclePhotos(userId: string, files: File[]): Promise<string[]> {
+  const bucket = supabase.storage.from("vehicle-images");
+  const paths: string[] = [];
+  try {
+    for (const file of files) {
+      paths.push(await uploadFile("vehicle-images", userId, file));
+    }
+    return paths.map((path) => bucket.getPublicUrl(path).data.publicUrl);
+  } catch (error) {
+    if (paths.length) await bucket.remove(paths).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function removeUploadedVehiclePhotos(urls: string[]) {
+  if (!urls.length) return;
+  const bucket = supabase.storage.from("vehicle-images");
+  const prefix = bucket.getPublicUrl("").data.publicUrl;
+  const paths = urls.filter((url) => url.startsWith(prefix))
+    .map((url) => decodeURIComponent(url.slice(prefix.length)));
+  if (paths.length) await bucket.remove(paths).catch(() => undefined);
+}
+
 export async function saveVendorLogo(userId: string, vendorId: string, file: File) {
   const path = await uploadFile("avatars", userId, file);
   const publicUrl = supabase.storage.from("avatars").getPublicUrl(path).data.publicUrl;
@@ -101,12 +134,15 @@ export async function submitDocument(
   docType: string,
   vehicleId?: string,
 ) {
-  const path = await uploadFile("kyc-documents", userId, file);
+  const prepared = file.type !== "application/pdf" && isPhotoFile(file)
+    ? await preparePhotoFile(file, documentImageMimeTypes)
+    : file;
+  const path = await uploadFile("kyc-documents", userId, prepared);
   const { error, status } = await supabase.rpc("submit_kyc_document", {
     p_doc_type: docType,
     p_file_path: path,
-    p_file_name: file.name,
-    p_mime_type: file.type,
+    p_file_name: prepared.name,
+    p_mime_type: prepared.type,
     p_vendor_id: vendorId,
     p_vehicle_id: vehicleId,
   });
