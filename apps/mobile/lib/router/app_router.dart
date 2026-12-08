@@ -264,11 +264,7 @@ class _TabsState extends State<_Tabs> {
 const _tabletWidth = 720.0;
 const _tabPaths = ['/home', '/browse', '/bookings', '/payments', '/profile'];
 const _items = [
-  BottomNavigationBarItem(
-    icon: Icon(TablerIcons.home),
-    activeIcon: Icon(TablerIcons.home_filled),
-    label: 'Home',
-  ),
+  BottomNavigationBarItem(icon: Icon(TablerIcons.home), label: 'Home'),
   BottomNavigationBarItem(
     icon: Icon(TablerIcons.car),
     activeIcon: Icon(TablerIcons.car),

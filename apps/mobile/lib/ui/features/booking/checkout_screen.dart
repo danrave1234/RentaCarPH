@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/payment_method_logo.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
@@ -241,15 +242,18 @@ class _CheckoutForm extends StatelessWidget {
                         onTap: vm.preparing
                             ? null
                             : () => vm.selectMethod(item.key),
-                        leading: Icon(
+                        selected: method == item.key,
+                        selectedColor: ink,
+                        leading: PaymentMethodLogo(item.key),
+                        trailing: Icon(
                           method == item.key
                               ? TablerIcons.circle_dot
                               : TablerIcons.circle,
                           color: red,
                         ),
                         title: Text(item.value),
-                        trailing: item.key == 'gcash'
-                            ? const StatusPill('rejected', label: 'Recommended')
+                        subtitle: item.key == 'gcash'
+                            ? const Text('Recommended')
                             : null,
                       ),
                     ),

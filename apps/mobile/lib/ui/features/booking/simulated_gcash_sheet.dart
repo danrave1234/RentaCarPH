@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/widgets/common.dart';
+import '../../../core/widgets/payment_method_logo.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
@@ -133,13 +134,21 @@ class _SimulatedGCashSheetState extends State<SimulatedGCashSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 27,
-                    ),
+                  Row(
+                    children: [
+                      PaymentMethodLogo(widget.method),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          name,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 24,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const Text(
                     'Simulated checkout',

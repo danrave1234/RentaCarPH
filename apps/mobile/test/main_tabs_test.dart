@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:rentacarph_mobile/core/config/cebu_time.dart';
 import 'package:rentacarph_mobile/core/widgets/common.dart';
 import 'package:rentacarph_mobile/core/widgets/curved_crimson_header.dart';
 import 'package:rentacarph_mobile/core/widgets/header_actions.dart';
+import 'package:rentacarph_mobile/core/widgets/payment_method_logo.dart';
 import 'package:rentacarph_mobile/core/widgets/php_format.dart';
 import 'package:rentacarph_mobile/core/widgets/vehicle_card.dart';
 import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
@@ -475,6 +477,29 @@ void main() {
     expect(tester.getRect(list).bottom, tester.getRect(bar).top);
   });
 
+  testWidgets('Home keeps the same centered icon when selected', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    await pumpTabs(tester);
+
+    final bar = find.byType(BottomNavigationBar);
+    final home = find.descendant(
+      of: bar,
+      matching: find.byIcon(TablerIcons.home),
+    );
+    final selectedCenter = tester.getCenter(home);
+    await tester.tap(find.descendant(of: bar, matching: find.text('Browse')));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(home), selectedCenter);
+    await tester.tap(home);
+    await tester.pumpAndSettle();
+    expect(tester.widget<BottomNavigationBar>(bar).currentIndex, 0);
+    expect(tester.getCenter(home), selectedCenter);
+  });
+
   testWidgets('tabs adapt at 720 and 1000 and keep the current branch', (
     tester,
   ) async {
@@ -550,6 +575,27 @@ void main() {
     }
   });
 
+  testWidgets('Home shows trip controls and featured cars on a short phone', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 580));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await pumpTabs(tester);
+
+    final pickup = find.widgetWithText(DateSelector, 'Pickup');
+    final end = find.widgetWithText(DateSelector, 'Return');
+    expect(tester.getTopLeft(pickup).dy, tester.getTopLeft(end).dy);
+    expect(
+      tester.getCenter(find.text('Find vehicles')).dy,
+      tester.getCenter(find.text('Pickup map')).dy,
+    );
+    expect(find.text('Featured Cebu vehicles').hitTestable(), findsOneWidget);
+    expect(
+      find.byType(VehicleCard).hitTestable(at: const Alignment(0, -.75)),
+      findsWidgets,
+    );
+  });
+
   for (final tapButton in [true, false]) {
     testWidgets(
       'Home dates reach Checkout through the featured ${tapButton ? "button" : "card"}',
@@ -576,6 +622,21 @@ void main() {
         final dates = tester.widget<RentalDates>(find.byType(RentalDates));
         expect((dates.pickup, dates.end), (pickup, end));
         expect(find.text('Continue to payment'), findsOneWidget);
+        if (tapButton) {
+          for (final (label, asset) in [
+            ('GCash', 'payment-gcash.png'),
+            ('Maya', 'payment-maya.png'),
+            ('QR Ph', 'payment-qrph.png'),
+          ]) {
+            final option = find.widgetWithText(ListTile, label);
+            await tester.ensureVisible(option);
+            await tester.pumpAndSettle();
+            final image = tester.widget<Image>(
+              find.descendant(of: option, matching: find.byType(Image)),
+            );
+            expect((image.image as AssetImage).assetName, endsWith(asset));
+          }
+        }
       },
     );
   }
@@ -742,6 +803,13 @@ void main() {
     await tester.tap(find.text('P1'));
     await tester.pumpAndSettle();
     expect(find.text('Payment pending'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(PaymentMethodLogo),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Resume payment'));
     await tester.pumpAndSettle();
     expect(find.text('Confirm payment'), findsOneWidget);
@@ -759,12 +827,17 @@ void main() {
     router.go('/browse');
     await tester.pumpAndSettle();
 
-    for (final label in ['Hatchback', 'MPV', 'Motorcycle']) {
+    for (final (label, icon) in [
+      ('Hatchback', TablerIcons.car),
+      ('MPV', TablerIcons.caravan),
+      ('Motorcycle', TablerIcons.motorbike),
+    ]) {
       final chip = find.widgetWithText(ChoiceChip, label);
       await tester.ensureVisible(chip);
       await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(tester.widget<ChoiceChip>(chip).selected, isTrue, reason: label);
+      expect((tester.widget<ChoiceChip>(chip).avatar as Icon).icon, icon);
     }
   });
 

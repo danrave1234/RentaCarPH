@@ -52,11 +52,13 @@ class VehicleCard extends StatelessWidget {
   final Vehicle vehicle;
   final VoidCallback? beforeOpen;
   final bool filteredByDates;
+  final double photoHeight;
   const VehicleCard(
     this.vehicle, {
     super.key,
     this.beforeOpen,
     this.filteredByDates = true,
+    this.photoHeight = 180,
   });
   @override
   Widget build(BuildContext context) {
@@ -81,7 +83,7 @@ class VehicleCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                VehiclePhoto(v.images.firstOrNull),
+                VehiclePhoto(v.images.firstOrNull, height: photoHeight),
                 Positioned(
                   left: 12,
                   top: 12,

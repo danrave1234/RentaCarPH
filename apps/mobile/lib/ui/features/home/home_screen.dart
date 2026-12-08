@@ -68,7 +68,6 @@ class _HomeScreenState extends State<HomeScreen> {
         return HeaderScaffold(
           header: CurvedCrimsonHeader(
             'Hello, ${name == null || name.isEmpty ? 'Renter' : name}',
-            subtitle: 'Where will you drive in Cebu?',
             maxTextLines: 1,
             actions: const MainHeaderActions(),
           ),
@@ -91,18 +90,21 @@ class _HomeScreenState extends State<HomeScreen> {
     child: ResponsiveListView(
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
-        if (profile != null) ...[
-          Align(
-            alignment: Alignment.centerLeft,
-            child: StatusPill(
-              profile.status,
-              label: 'KYC · ${pretty(profile.status)}',
-            ),
-          ),
-          gap,
-        ],
-        const SectionTitle('Plan your rental'),
-        gap,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            const SectionTitle('Plan your rental'),
+            if (profile != null)
+              StatusPill(
+                profile.status,
+                label: 'KYC · ${pretty(profile.status)}',
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
         RentalDates(
           pickup,
           end,
@@ -112,75 +114,46 @@ class _HomeScreenState extends State<HomeScreen> {
             syncDates();
             load();
           }),
+          compact: true,
         ),
         const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: () {
-            context.read<BrowseViewModel>().dates(pickup, end);
-            context.go('/browse');
-          },
-          icon: const Icon(TablerIcons.search),
-          label: const Text('Find available vehicles'),
-        ),
-        gap,
-        InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () => context.push('/map'),
-          child: const Panel(
-            color: rose,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
             child: Row(
               children: [
-                Icon(TablerIcons.map, size: 35, color: red),
-                SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SectionTitle('Cebu Map Linkage'),
-                      Text('Track & locate Cebu pickup points on map'),
-                    ],
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () {
+                      context.read<BrowseViewModel>().dates(pickup, end);
+                      context.go('/browse');
+                    },
+                    icon: const Icon(TablerIcons.search, size: 18),
+                    label: const Text('Find vehicles'),
                   ),
                 ),
-                Icon(TablerIcons.chevron_right, color: red),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: () => context.push('/map'),
+                    icon: const Icon(TablerIcons.map, size: 18),
+                    label: const Text('Pickup map'),
+                  ),
+                ),
               ],
             ),
           ),
         ),
         gap,
-        LiveSection<List<Booking>>(
-          load: context.read<BookingRepository>().watchBookings,
-          skeleton: const BookingCardSkeleton(),
-          builder: (rows) {
-            final active = rows
-                .where(
-                  (b) =>
-                      b.confirmed &&
-                      (b.end.isAfter(DateTime.now()) || b.status == 'ongoing'),
-                )
-                .firstOrNull;
-            if (active == null) return const SizedBox.shrink();
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Panel(
-                child: Material(
-                  color: Colors.transparent,
-                  child: ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(TablerIcons.key, color: red),
-                    title: Text(active.vehicle?.title ?? active.reference),
-                    subtitle: Text(
-                      '${pretty(active.status)} · ${dateLabel(active.pickup)}',
-                    ),
-                    trailing: const Icon(TablerIcons.chevron_right),
-                    onTap: () => context.go('/bookings'),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
         const SectionTitle('Featured Cebu vehicles'),
-        gap,
+        const SizedBox(height: 8),
         FutureBuilder(
           future: featured,
           initialData: context.read<QueryCache>().peek<List<Vehicle>>(
@@ -206,7 +179,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.only(right: 12),
                         child: SizedBox(
                           width: 265,
-                          child: VehicleCard(car, beforeOpen: syncDates),
+                          child: VehicleCard(
+                            car,
+                            beforeOpen: syncDates,
+                            photoHeight: 125,
+                          ),
                         ),
                       ),
                   ],
@@ -219,6 +196,43 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             retry: () => setState(load),
           ),
+        ),
+        LiveSection<List<Booking>>(
+          load: context.read<BookingRepository>().watchBookings,
+          skeleton: const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: ShimmerBox(height: 52, radius: 14),
+          ),
+          builder: (rows) {
+            final active = rows
+                .where(
+                  (b) =>
+                      b.confirmed &&
+                      (b.end.isAfter(DateTime.now()) || b.status == 'ongoing'),
+                )
+                .firstOrNull;
+            if (active == null) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Panel(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: const Icon(TablerIcons.key, color: red),
+                    title: Text(active.vehicle?.title ?? active.reference),
+                    subtitle: Text(
+                      '${pretty(active.status)} · ${dateLabel(active.pickup)}',
+                    ),
+                    trailing: const Icon(TablerIcons.chevron_right),
+                    onTap: () => context.go('/bookings'),
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       ],
     ),

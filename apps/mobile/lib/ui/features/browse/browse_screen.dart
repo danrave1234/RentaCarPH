@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/cache/query_cache.dart';
@@ -14,6 +14,17 @@ import '../../../data/models/booking_model.dart';
 import '../../../data/models/vehicle_model.dart';
 import '../../../data/repositories/vehicle_repository.dart';
 import '../../view_models/renter_view_models.dart';
+
+IconData _categoryIcon(String? category) => switch (category) {
+  null => TablerIcons.layout_grid,
+  'SUV' || 'Crossover' => TablerIcons.car_suv,
+  'MPV' || 'Van' => TablerIcons.caravan,
+  'Pickup' => TablerIcons.truck,
+  'Minibus' => TablerIcons.bus,
+  'Luxury' => TablerIcons.diamond,
+  'Motorcycle' => TablerIcons.motorbike,
+  _ => TablerIcons.car,
+};
 
 class BrowseScreen extends StatelessWidget {
   const BrowseScreen({super.key});
@@ -43,13 +54,25 @@ class BrowseScreen extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   ChoiceChip(
+                    avatar: Icon(
+                      TablerIcons.calendar_event,
+                      size: 16,
+                      color: vm.filterByDates ? crimson : muted,
+                    ),
                     label: const Text('Trip dates'),
                     selected: vm.filterByDates,
+                    showCheckmark: false,
                     onSelected: (_) => vm.setFilterByDates(true),
                   ),
                   ChoiceChip(
+                    avatar: Icon(
+                      TablerIcons.calendar,
+                      size: 16,
+                      color: vm.filterByDates ? muted : crimson,
+                    ),
                     label: const Text('Any dates'),
                     selected: !vm.filterByDates,
+                    showCheckmark: false,
                     onSelected: (_) => vm.setFilterByDates(false),
                   ),
                   if (vm.filterByDates)
@@ -112,7 +135,9 @@ class BrowseScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 7),
                       child: FilterChip(
                         avatar: Icon(
-                          vm.savedOnly ? TablerIcons.heart_filled : TablerIcons.heart,
+                          vm.savedOnly
+                              ? TablerIcons.heart_filled
+                              : TablerIcons.heart,
                           size: 18,
                         ),
                         label: const Text('Saved'),
@@ -124,10 +149,14 @@ class BrowseScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 7),
                         child: ChoiceChip(
+                          avatar: Icon(
+                            _categoryIcon(c),
+                            size: 16,
+                            color: c == vm.category ? Colors.white : crimson,
+                          ),
                           label: Text(c ?? 'All Vehicles'),
                           selected: c == vm.category,
-                          showCheckmark: true,
-                          checkmarkColor: Colors.white,
+                          showCheckmark: false,
                           side: BorderSide(
                             color: c == vm.category
                                 ? crimson
@@ -258,16 +287,24 @@ class _FiltersState extends State<_Filters> {
     fuel = f.fuel;
   }
 
-  Widget number(String label, String initial, ValueChanged<String> changed) =>
-      TextFormField(
-        initialValue: initial,
-        keyboardType: TextInputType.number,
-        onChanged: changed,
-        decoration: InputDecoration(labelText: label),
-      );
+  Widget number(
+    String label,
+    String initial,
+    ValueChanged<String> changed, {
+    IconData? icon,
+  }) => TextFormField(
+    initialValue: initial,
+    keyboardType: TextInputType.number,
+    onChanged: changed,
+    decoration: InputDecoration(
+      labelText: label,
+      prefixIcon: icon == null ? null : Icon(icon, size: 20, color: crimson),
+    ),
+  );
+
   Widget options(
     String title,
-    List<String> items,
+    List<(String, IconData)> items,
     String? value,
     ValueChanged<String?> changed,
   ) => Column(
@@ -277,11 +314,17 @@ class _FiltersState extends State<_Filters> {
       Wrap(
         spacing: 8,
         children: [
-          for (final s in items)
+          for (final (label, icon) in items)
             ChoiceChip(
-              label: Text(s),
-              selected: s == value,
-              onSelected: (on) => setState(() => changed(on ? s : null)),
+              avatar: Icon(
+                icon,
+                size: 16,
+                color: label == value ? crimson : muted,
+              ),
+              label: Text(label),
+              selected: label == value,
+              showCheckmark: false,
+              onSelected: (on) => setState(() => changed(on ? label : null)),
             ),
         ],
       ),
@@ -300,6 +343,14 @@ class _FiltersState extends State<_Filters> {
       children: [
         const SectionTitle('Filter vehicles'),
         gap,
+        const Row(
+          children: [
+            Icon(TablerIcons.currency_peso, size: 18, color: crimson),
+            SizedBox(width: 6),
+            Text('Daily rate'),
+          ],
+        ),
+        const SizedBox(height: 8),
         Row(
           children: [
             Expanded(child: number('Min ₱ / day', min, (s) => min = s)),
@@ -308,16 +359,32 @@ class _FiltersState extends State<_Filters> {
           ],
         ),
         gap,
-        number('Minimum seats', seats, (s) => seats = s),
+        number(
+          'Minimum seats',
+          seats,
+          (s) => seats = s,
+          icon: TablerIcons.armchair,
+        ),
         gap,
         options(
           'Transmission',
-          ['Automatic', 'Manual'],
+          const [
+            ('Automatic', TablerIcons.automatic_gearbox),
+            ('Manual', TablerIcons.manual_gearbox),
+          ],
           transmission,
           (v) => transmission = v,
         ),
         gap,
-        options('Fuel type', ['Gasoline', 'Diesel'], fuel, (v) => fuel = v),
+        options(
+          'Fuel type',
+          const [
+            ('Gasoline', TablerIcons.gas_station),
+            ('Diesel', TablerIcons.droplet),
+          ],
+          fuel,
+          (v) => fuel = v,
+        ),
         gap,
         ActionButton('Apply filters', TablerIcons.check, () async {
           final a = double.tryParse(min),

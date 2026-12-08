@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
+import '../../../core/widgets/payment_method_logo.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
@@ -44,7 +45,16 @@ class PaymentsScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SectionTitle(php(p.amount)),
-                    Text(methodLabel(p.method)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          PaymentMethodLogo(p.method),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text(methodLabel(p.method))),
+                        ],
+                      ),
+                    ),
                     StatusPill(p.status),
                   ],
                 ),
@@ -117,9 +127,17 @@ class PaymentsScreen extends StatelessWidget {
                         ],
                       ),
                       Text(p.reference),
-                      Text(
-                        '${methodLabel(p.method)} · ${dateLabel(p.created)}',
-                        style: const TextStyle(color: muted),
+                      Row(
+                        children: [
+                          PaymentMethodLogo(p.method),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${methodLabel(p.method)} · ${dateLabel(p.created)}',
+                              style: const TextStyle(color: muted),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

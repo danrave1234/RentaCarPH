@@ -28,11 +28,17 @@ void notice(BuildContext context, String message) {
 class Panel extends StatelessWidget {
   final Widget child;
   final Color color;
-  const Panel({super.key, required this.child, this.color = Colors.white});
+  final EdgeInsetsGeometry padding;
+  const Panel({
+    super.key,
+    required this.child,
+    this.color = Colors.white,
+    this.padding = const EdgeInsets.all(16),
+  });
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(16),
+    padding: padding,
     decoration: BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(18),
@@ -243,15 +249,18 @@ class RentalDates extends StatelessWidget {
   final DateTime pickup, end;
   final void Function(DateTime, DateTime) changed;
   final SelectableDayPredicate? selectableDayPredicate;
+  final bool compact;
   const RentalDates(
     this.pickup,
     this.end,
     this.changed, {
     super.key,
     this.selectableDayPredicate,
+    this.compact = false,
   });
   @override
   Widget build(BuildContext context) => Panel(
+    padding: EdgeInsets.all(compact ? 10 : 16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -265,6 +274,7 @@ class RentalDates extends StatelessWidget {
             final startTile = DateSelector(
               label: 'Pickup',
               value: pickup,
+              compact: compact,
               selectableDayPredicate: selectableDayPredicate,
               onChanged: (date) => changed(
                 date,
@@ -274,11 +284,13 @@ class RentalDates extends StatelessWidget {
             final endTile = DateSelector(
               label: 'Return',
               value: end,
+              compact: compact,
               earliest: pickup.add(const Duration(minutes: 1)),
               selectableDayPredicate: selectableDayPredicate,
               onChanged: (date) => changed(pickup, date),
             );
-            if (constraints.maxWidth < 480) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            if (constraints.maxWidth < (compact ? 244 * scale : 480)) {
               return Column(
                 children: [startTile, const SizedBox(height: 8), endTile],
               );
@@ -305,6 +317,7 @@ class DateSelector extends StatelessWidget {
     required this.onChanged,
     this.earliest,
     this.selectableDayPredicate,
+    this.compact = false,
   });
 
   final String label;
@@ -312,6 +325,7 @@ class DateSelector extends StatelessWidget {
   final DateTime? earliest;
   final SelectableDayPredicate? selectableDayPredicate;
   final ValueChanged<DateTime> onChanged;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -340,19 +354,26 @@ class DateSelector extends StatelessWidget {
                 width: 1.4,
               ),
             ),
-            padding: const EdgeInsets.all(12),
+            padding: EdgeInsets.all(compact ? 8 : 12),
             child: Row(
               children: [
-                const CircleAvatar(
-                  radius: 17,
-                  backgroundColor: roseTint,
-                  child: Icon(
+                if (compact)
+                  const Icon(
                     TablerIcons.calendar_month,
+                    size: 17,
                     color: crimson,
-                    size: 20,
+                  )
+                else
+                  const CircleAvatar(
+                    radius: 17,
+                    backgroundColor: roseTint,
+                    child: Icon(
+                      TablerIcons.calendar_month,
+                      color: crimson,
+                      size: 20,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
+                SizedBox(width: compact ? 6 : 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -366,20 +387,25 @@ class DateSelector extends StatelessWidget {
                       ),
                       Text(
                         dateLabel(value),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: compact ? 12 : null,
+                        ),
                       ),
-                      const Text(
-                        'Tap to select',
-                        style: TextStyle(color: muted, fontSize: 12),
-                      ),
+                      if (!compact)
+                        const Text(
+                          'Tap to select',
+                          style: TextStyle(color: muted, fontSize: 12),
+                        ),
                     ],
                   ),
                 ),
-                const Icon(
-                  TablerIcons.calendar_event,
-                  size: 18,
-                  color: crimson,
-                ),
+                if (!compact)
+                  const Icon(
+                    TablerIcons.calendar_event,
+                    size: 18,
+                    color: crimson,
+                  ),
               ],
             ),
           ),

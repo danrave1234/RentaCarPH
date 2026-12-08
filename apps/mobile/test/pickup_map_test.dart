@@ -11,8 +11,10 @@ import 'package:rentacarph_mobile/core/cache/query_cache.dart';
 import 'package:rentacarph_mobile/core/config/module_status.dart';
 import 'package:rentacarph_mobile/core/widgets/under_construction.dart';
 import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
+import 'package:rentacarph_mobile/data/models/booking_model.dart';
 import 'package:rentacarph_mobile/data/models/profile_model.dart';
 import 'package:rentacarph_mobile/data/models/vehicle_model.dart';
+import 'package:rentacarph_mobile/data/repositories/booking_repository.dart';
 import 'package:rentacarph_mobile/data/repositories/vehicle_repository.dart';
 import 'package:rentacarph_mobile/data/services/google_maps_service.dart';
 import 'package:rentacarph_mobile/ui/features/map/map_linkage_screen.dart';
@@ -60,7 +62,10 @@ class _VehicleDetails extends Fake implements VehicleRepository {
   @override
   Stream<List<Vehicle>> watchFleet() => cache.watch(
     'fleet:live',
-    () => Stream.value([testVehicle('one'), testVehicle('two')]),
+    () => Stream.value([
+      testVehicle('one'),
+      Vehicle.fromJson({...testVehicleRow('two'), 'status': 'on_rental'}),
+    ]),
   );
   @override
   Future<Vehicle> detail(String id) async => Vehicle.fromJson({
@@ -89,6 +94,25 @@ class _RetryFleet extends Fake implements VehicleRepository {
     if (++attempts == 1) throw StateError('REST unavailable');
     yield <Vehicle>[];
   });
+}
+
+class _MapBookings extends Fake implements BookingRepository {
+  @override
+  Stream<List<Booking>> watchBookings() => Stream.value([
+    Booking.fromJson({
+      'id': 'rental-1',
+      'booking_ref': 'RCP-1',
+      'vehicle_id': 'two',
+      'vendor_id': 'vendor',
+      'status': 'ongoing',
+      'pickup_at': '2026-12-08T01:00:00Z',
+      'return_at': '2026-12-10T01:00:00Z',
+      'pickup_address': 'Cebu',
+      'return_address': 'Mactan',
+      'daily_rate_snapshot': 1800,
+      'total_amount': 3600,
+    }),
+  ]);
 }
 
 void main() {
@@ -120,6 +144,16 @@ void main() {
       await tester.pump();
       Set<Marker> markers() =>
           tester.widget<GoogleMap>(find.byType(GoogleMap)).markers;
+      Marker vehiclePin(String id) =>
+          markers().singleWhere((marker) => marker.markerId.value == id);
+      expect(
+        (vehiclePin('one').icon as AssetMapBitmap).assetName,
+        endsWith('map-vehicle-available.png'),
+      );
+      expect(
+        (vehiclePin('two').icon as AssetMapBitmap).assetName,
+        endsWith('map-vehicle-on-rental.png'),
+      );
       markers().singleWhere((m) => m.markerId.value == 'two').onTap!();
       await tester.pump();
       expect(
@@ -131,7 +165,68 @@ void main() {
         'two',
       );
       expect(find.text('Ayala Center'), findsOneWidget);
+      expect(
+        (vehiclePin('two').icon as AssetMapBitmap).assetName,
+        endsWith('map-vehicle-selected.png'),
+      );
+      expect(find.text('Fleet locations'), findsOneWidget);
+      expect(find.text('Pickup location'), findsOneWidget);
       expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.textContaining('Your rental period'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'shows booking dates and return directions for the renter’s car',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 800);
+      addTearDown(tester.view.reset);
+      final repo = _VehicleDetails();
+      addTearDown(repo.cache.clear);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<VehicleRepository>.value(value: repo),
+            Provider<BookingRepository>.value(value: _MapBookings()),
+            ...headerActionProviders(),
+          ],
+          child: const MaterialApp(home: MapLinkageScreen()),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.text('ABC-one · Toyota Vios one'));
+      await tester.pump();
+      expect(find.textContaining('Your rental period'), findsNothing);
+
+      final fleet = find.byWidgetPredicate(
+        (widget) =>
+            widget is ListView && widget.scrollDirection == Axis.horizontal,
+      );
+      await tester.drag(fleet, const Offset(-280, 0));
+      await tester.pump(const Duration(milliseconds: 350));
+      final rentedVehicle = find.widgetWithText(
+        OutlinedButton,
+        'ABC-two · Toyota Vios two',
+      );
+      expect(rentedVehicle.hitTestable(), findsOneWidget);
+      await tester.tap(rentedVehicle);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Your rental period (Cebu time)'), findsOneWidget);
+      expect(find.textContaining('Dec 8, 2026'), findsOneWidget);
+      final returnDirections = find.text('Return directions');
+      await tester.ensureVisible(returnDirections);
+      await tester.tap(returnDirections);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Mactan'),
+        ),
+        findsOneWidget,
+      );
     },
   );
 
