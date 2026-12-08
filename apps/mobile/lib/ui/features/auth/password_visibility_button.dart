@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 
 class PasswordVisibilityButton extends StatelessWidget {
   const PasswordVisibilityButton({
@@ -17,7 +18,7 @@ class PasswordVisibilityButton extends StatelessWidget {
     tooltip: hidden ? 'Show $fieldName' : 'Hide $fieldName',
     onPressed: onPressed,
     icon: Icon(
-      hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+      hidden ? TablerIcons.eye : TablerIcons.eye_off,
     ),
   );
 }

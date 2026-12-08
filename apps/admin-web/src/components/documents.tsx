@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect } from "react";
-import { ExternalLink, FileText } from "lucide-react";
+import { IconExternalLink as ExternalLink, IconFileText as FileText } from "@tabler/icons-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { checked, useResource } from "@/lib/data";
 import { client } from "@/lib/supabase";

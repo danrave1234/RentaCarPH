@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -201,7 +202,7 @@ void main() {
         Uint8List.fromList(utf8.encode('%PDF-1.7')),
       );
       await tapSheetAction(browse);
-      expect(find.byIcon(Icons.picture_as_pdf_outlined), findsOneWidget);
+      expect(find.byIcon(TablerIcons.file_type_pdf), findsOneWidget);
       expect(find.text('license.pdf'), findsOneWidget);
       expect(find.text('8 B'), findsOneWidget);
       expect(auth.submitted, isEmpty);

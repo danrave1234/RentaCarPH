@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/cache/query_cache.dart';
@@ -70,7 +71,7 @@ class BrowseScreen extends StatelessWidget {
                       initialValue: vm.text,
                       onChanged: vm.search,
                       decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
+                        prefixIcon: Icon(TablerIcons.search),
                         hintText: 'Search by brand, model, or type',
                       ),
                     ),
@@ -97,7 +98,7 @@ class BrowseScreen extends StatelessWidget {
                     },
                     icon: Badge(
                       isLabelVisible: vm.filters != anyFilters,
-                      child: const Icon(Icons.tune),
+                      child: const Icon(TablerIcons.adjustments_horizontal),
                     ),
                   ),
                 ],
@@ -111,7 +112,7 @@ class BrowseScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(right: 7),
                       child: FilterChip(
                         avatar: Icon(
-                          vm.savedOnly ? Icons.favorite : Icons.favorite_border,
+                          vm.savedOnly ? TablerIcons.heart_filled : TablerIcons.heart,
                           size: 18,
                         ),
                         label: const Text('Saved'),
@@ -184,7 +185,7 @@ class BrowseScreen extends StatelessWidget {
               vm.savedOnly
                   ? 'No saved vehicles match your search.'
                   : 'No vehicles match. Try different dates or filters.',
-              icon: vm.savedOnly ? Icons.favorite_border : Icons.search_off,
+              icon: vm.savedOnly ? TablerIcons.heart : TablerIcons.zoom_cancel,
               retry: vm.filters == anyFilters
                   ? null
                   : () => vm.apply(anyFilters),
@@ -318,7 +319,7 @@ class _FiltersState extends State<_Filters> {
         gap,
         options('Fuel type', ['Gasoline', 'Diesel'], fuel, (v) => fuel = v),
         gap,
-        ActionButton('Apply filters', Icons.check, () async {
+        ActionButton('Apply filters', TablerIcons.check, () async {
           final a = double.tryParse(min),
               b = double.tryParse(max),
               n = int.tryParse(seats);

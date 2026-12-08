@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
@@ -36,7 +37,7 @@ class UnderConstructionScreen extends StatelessWidget {
                     radius: 32,
                     backgroundColor: roseTint,
                     child: Icon(
-                      Icons.construction_rounded,
+                      TablerIcons.barrier_block,
                       color: crimson,
                       size: 30,
                     ),
@@ -94,7 +95,7 @@ class UnderConstructionCard extends StatelessWidget {
           children: [
             const CircleAvatar(
               backgroundColor: roseTint,
-              child: Icon(Icons.construction_rounded, color: crimson),
+              child: Icon(TablerIcons.barrier_block, color: crimson),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -138,7 +139,7 @@ class UnderConstructionCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (onTap != null) const Icon(Icons.chevron_right, color: muted),
+            if (onTap != null) const Icon(TablerIcons.chevron_right, color: muted),
           ],
         ),
       ),

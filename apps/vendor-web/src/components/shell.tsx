@@ -4,22 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Bell,
-  CalendarDays,
-  CarFront,
-  ChartNoAxesColumnIncreasing,
-  ChevronDown,
-  CircleAlert,
-  CreditCard,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessagesSquare,
-  Settings,
-  Star,
-  Store,
-  X,
-} from "lucide-react";
+  IconBell as Bell,
+  IconCalendarWeek as CalendarDays,
+  IconCar as CarFront,
+  IconChartBar as ChartNoAxesColumnIncreasing,
+  IconChevronDown as ChevronDown,
+  IconAlertCircle as CircleAlert,
+  IconCreditCard as CreditCard,
+  IconLayoutDashboard as LayoutDashboard,
+  IconLogout as LogOut,
+  IconMenu2 as Menu,
+  IconMessages as MessagesSquare,
+  IconSettings as Settings,
+  IconStar as Star,
+  IconBuildingStore as Store,
+  IconX as X,
+} from "@tabler/icons-react";
 import { formatRelativeTime } from "@rentacarph/shared";
 import { noticeDestination } from "@/lib/categories";
 import { useAccount, useSession } from "./session";

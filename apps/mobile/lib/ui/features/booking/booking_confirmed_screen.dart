@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -65,7 +66,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
           return ResponsiveListView(
             children: [
               Icon(
-                p.status == 'paid' ? Icons.check_circle : Icons.receipt_long,
+                p.status == 'paid' ? TablerIcons.circle_check_filled : TablerIcons.receipt,
                 color: p.status == 'paid' ? Colors.green : muted,
                 size: 60,
               ),
@@ -97,12 +98,12 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
               gap,
               OutlinedButton.icon(
                 onPressed: () => showQrPickupPassSheet(context, b),
-                icon: const Icon(Icons.qr_code),
+                icon: const Icon(TablerIcons.qrcode),
                 label: const Text('QR Pickup Pass'),
               ),
               ActionButton(
                 'Rental Agreement PDF',
-                Icons.picture_as_pdf_outlined,
+                TablerIcons.file_type_pdf,
                 () => RentalAgreementPdfService.open(
                   context,
                   context.read<BookingRepository>(),
@@ -113,7 +114,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
               if (v != null)
                 FilledButton.icon(
                   onPressed: () => directions(context, v),
-                  icon: const Icon(Icons.directions),
+                  icon: const Icon(TablerIcons.directions),
                   label: const Text('Get Directions'),
                 ),
               OutlinedButton.icon(
@@ -125,7 +126,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
                     openChat(context, b.vendorId, bookingId: b.id);
                   }
                 },
-                icon: const Icon(Icons.chat_bubble_outline),
+                icon: const Icon(TablerIcons.message_circle),
                 label: const Text('Message Vendor'),
               ),
               TextButton(

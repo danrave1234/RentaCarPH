@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +27,7 @@ class VehiclePhoto extends StatelessWidget {
   Widget build(BuildContext context) {
     final fallback = Center(
       child: Icon(
-        Icons.directions_car_filled_rounded,
+        TablerIcons.car_filled,
         size: (height * .44).clamp(22, 76),
         color: const Color(0xff9a7070),
       ),
@@ -115,9 +116,9 @@ class VehicleCard extends StatelessWidget {
                     spacing: 10,
                     runSpacing: 4,
                     children: [
-                      _spec(Icons.event_seat_outlined, '${v.seats} Seats'),
-                      _spec(Icons.tune, v.transmission),
-                      _spec(Icons.local_gas_station_outlined, v.fuel),
+                      _spec(TablerIcons.armchair, '${v.seats} Seats'),
+                      _spec(TablerIcons.adjustments_horizontal, v.transmission),
+                      _spec(TablerIcons.gas_station, v.fuel),
                     ],
                   ),
                   const Divider(height: 22),
@@ -198,7 +199,7 @@ class VehicleFavoriteButton extends StatelessWidget {
               if (context.mounted) notice(context, friendly(e));
             }
           },
-          icon: Icon(saved ? Icons.favorite : Icons.favorite_border),
+          icon: Icon(saved ? TablerIcons.heart_filled : TablerIcons.heart),
         );
       },
     );

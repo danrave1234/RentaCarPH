@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> showPhotoLightbox(
@@ -109,7 +110,7 @@ class _PhotoLightboxState extends State<_PhotoLightbox> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
+              icon: const Icon(TablerIcons.x),
             ),
           ),
           Positioned(

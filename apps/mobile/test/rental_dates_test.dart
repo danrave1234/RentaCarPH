@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rentacarph_mobile/core/widgets/common.dart';
 import 'package:rentacarph_mobile/core/widgets/php_format.dart';
@@ -22,8 +23,8 @@ void main() {
       for (final cue in [
         find.text('Tap to select'),
         find.text(dateLabel(value)),
-        find.byIcon(Icons.calendar_month_outlined),
-        find.byIcon(Icons.edit_calendar_outlined),
+        find.byIcon(TablerIcons.calendar_month),
+        find.byIcon(TablerIcons.calendar_event),
       ]) {
         expect(find.descendant(of: tile, matching: cue), findsOneWidget);
       }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BadgeCheck, Building2, FileText, Pencil, Store, Upload } from "lucide-react";
+import { IconRosetteDiscountCheck as BadgeCheck, IconBuildingCommunity as Building2, IconFileText as FileText, IconPencil as Pencil, IconBuildingStore as Store, IconUpload as Upload } from "@tabler/icons-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getDocuments } from "@/lib/queries";
 import { documentAccept, photoAccept, saveVendorLogo, submitDocument, viewPrivateFile } from "@/lib/storage";

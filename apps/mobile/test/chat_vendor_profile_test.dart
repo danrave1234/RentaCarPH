@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -237,11 +238,11 @@ void main() {
       expect(find.text('ABC 123 · RCP-42'), findsOneWidget);
       expect(find.textContaining('Dec 10, 2026'), findsOneWidget);
       expect(find.textContaining('Dec 12, 2026'), findsOneWidget);
-      expect(find.byIcon(Icons.directions_car_filled_rounded), findsOneWidget);
+      expect(find.byIcon(TablerIcons.car_filled), findsOneWidget);
       final list = tester.widget<ListView>(find.byType(ListView));
       list.controller!.jumpTo(600);
       await tester.pumpAndSettle();
-      final send = find.widgetWithIcon(IconButton, Icons.send);
+      final send = find.widgetWithIcon(IconButton, TablerIcons.send);
       await tester.enterText(find.byType(TextField), 'See you soon');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump();

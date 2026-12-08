@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -44,7 +45,7 @@ class _SignInScreenState extends State<SignInScreen> {
             onPressed: () => Navigator.pop(dialog),
             child: const Text('Cancel'),
           ),
-          ActionButton('Send reset link', Icons.mail_outline, () async {
+          ActionButton('Send reset link', TablerIcons.mail, () async {
             if (!address.contains('@')) {
               throw const FormatException('Enter your email address.');
             }
@@ -86,7 +87,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       autofillHints: const [AutofillHints.username],
                       decoration: const InputDecoration(
                         labelText: 'Email Address',
-                        prefixIcon: Icon(Icons.mail_outline),
+                        prefixIcon: Icon(TablerIcons.mail),
                       ),
                       validator: (s) => s != null && s.trim().contains('@')
                           ? null
@@ -99,7 +100,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       autofillHints: const [AutofillHints.password],
                       decoration: InputDecoration(
                         labelText: 'Password',
-                        prefixIcon: const Icon(Icons.lock_outline),
+                        prefixIcon: const Icon(TablerIcons.lock),
                         suffixIcon: PasswordVisibilityButton(
                           hidden: hidden,
                           onPressed: () => setState(() => hidden = !hidden),
@@ -130,7 +131,7 @@ class _SignInScreenState extends State<SignInScreen> {
                         ),
                       ],
                     ),
-                    ActionButton('Sign In', Icons.login, () async {
+                    ActionButton('Sign In', TablerIcons.login, () async {
                       if (form.currentState!.validate()) {
                         await context.read<AuthRepository>().signIn(
                           email.text,
@@ -144,11 +145,11 @@ class _SignInScreenState extends State<SignInScreen> {
                       children: [
                         Expanded(child: Divider(indent: 12, endIndent: 16)),
                         Icon(
-                          Icons.directions_car_outlined,
+                          TablerIcons.car,
                           color: muted,
                           size: 34,
                         ),
-                        Icon(Icons.groups_outlined, color: crimson, size: 34),
+                        Icon(TablerIcons.users_group, color: crimson, size: 34),
                         Expanded(child: Divider(indent: 16, endIndent: 12)),
                       ],
                     ),
@@ -222,7 +223,7 @@ class _RecoveryScreenState extends State<RecoveryScreen> {
           ),
         ),
         gap,
-        ActionButton('Save password', Icons.lock_outline, () async {
+        ActionButton('Save password', TablerIcons.lock, () async {
           if (password.length < 8) {
             throw const FormatException('Use at least eight characters.');
           }

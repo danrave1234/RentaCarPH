@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -38,7 +39,7 @@ class ConversationsScreen extends StatelessWidget {
       builder: (rows) => rows.isEmpty
           ? const FeedbackState(
               'Open a vehicle and choose Message Vendor to start a conversation.',
-              icon: Icons.forum_outlined,
+              icon: TablerIcons.messages,
             )
           : ListView.separated(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -68,7 +69,7 @@ class ConversationsScreen extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(TablerIcons.chevron_right),
                   onTap: () =>
                       context.push('/messages/${room.id}', extra: room.name),
                 );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText, X } from "lucide-react";
+import { IconFileText as FileText, IconX as X } from "@tabler/icons-react";
 
 function fileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;

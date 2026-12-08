@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Eye, EyeOff, MapPin, Store } from "lucide-react";
+import { IconArrowRight as ArrowRight, IconEye as Eye, IconEyeOff as EyeOff, IconMapPin as MapPin, IconBuildingStore as Store } from "@tabler/icons-react";
 import { supabase } from "@/lib/supabase";
 import { Alert, Brand, Field, useAction } from "./ui";
 import { useSession } from "./session";

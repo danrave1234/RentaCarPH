@@ -3,16 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight,
-  Banknote,
-  CalendarCheck2,
-  CircleDollarSign,
-  Download,
-  Printer,
-  Receipt,
-  Search,
-  Wallet,
-} from "lucide-react";
+  IconArrowRight as ArrowRight,
+  IconCash as Banknote,
+  IconCalendarCheck as CalendarCheck2,
+  IconCoin as CircleDollarSign,
+  IconDownload as Download,
+  IconPrinter as Printer,
+  IconReceipt as Receipt,
+  IconSearch as Search,
+  IconWallet as Wallet,
+} from "@tabler/icons-react";
 import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@rentacarph/shared";
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";

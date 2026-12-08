@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, LockKeyhole } from "lucide-react";
+import { IconBell as Bell, IconLock as LockKeyhole } from "@tabler/icons-react";
 import { noticeCategories } from "@/lib/categories";
 import { browserAlertMode, disableBrowserAlerts, enableBrowserAlerts, type BrowserAlertMode } from "@/lib/browser-push";
 import { supabase } from "@/lib/supabase";

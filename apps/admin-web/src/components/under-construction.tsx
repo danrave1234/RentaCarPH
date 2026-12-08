@@ -1,4 +1,4 @@
-import { Construction } from "lucide-react";
+import { IconBarrierBlock as Construction } from "@tabler/icons-react";
 import Link from "next/link";
 
 import { Hero, Section } from "@/components/ui";

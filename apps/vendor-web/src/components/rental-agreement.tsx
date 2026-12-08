@@ -1,7 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { Printer } from "lucide-react";
+import { IconPrinter as Printer } from "@tabler/icons-react";
 import { formatPHP, formatStatusLabel } from "@rentacarph/shared";
 import { type Booking, getBookingPayments, vehicleName } from "@/lib/queries";
 import { formatCebuTime } from "@/lib/cebu-time";

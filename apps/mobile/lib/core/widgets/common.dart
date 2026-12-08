@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show AuthException, PostgrestException;
 
@@ -66,7 +67,7 @@ class FeedbackState extends StatelessWidget {
     super.key,
     this.retry,
     this.retryLabel = 'Try again',
-    this.icon = Icons.info_outline,
+    this.icon = TablerIcons.info_circle,
   });
   @override
   Widget build(BuildContext context) {
@@ -346,7 +347,7 @@ class DateSelector extends StatelessWidget {
                   radius: 17,
                   backgroundColor: roseTint,
                   child: Icon(
-                    Icons.calendar_month_outlined,
+                    TablerIcons.calendar_month,
                     color: crimson,
                     size: 20,
                   ),
@@ -375,7 +376,7 @@ class DateSelector extends StatelessWidget {
                   ),
                 ),
                 const Icon(
-                  Icons.edit_calendar_outlined,
+                  TablerIcons.calendar_event,
                   size: 18,
                   color: crimson,
                 ),

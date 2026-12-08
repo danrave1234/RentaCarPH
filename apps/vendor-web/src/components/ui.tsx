@@ -2,9 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CarFront, Inbox, X } from "lucide-react";
+import { IconArrowRight as ArrowRight, IconCar as CarFront, IconInbox as Inbox, IconX as X } from "@tabler/icons-react";
 import { getStatusTone, formatStatusLabel } from "@rentacarph/shared";
-import type { LucideIcon } from "lucide-react";
+import type { TablerIcon } from "@tabler/icons-react";
 import { resolveVehiclePhotoUrl } from "@/lib/storage";
 import { errorText } from "./session";
 
@@ -90,7 +90,7 @@ export function Empty({
 }: {
   title: string;
   children?: React.ReactNode;
-  icon?: LucideIcon;
+  icon?: TablerIcon;
 }) {
   return (
     <div className="empty">
@@ -141,7 +141,7 @@ export function Metric({
   href,
   onClick,
 }: {
-  icon: LucideIcon;
+  icon: TablerIcon;
   label: string;
   value: React.ReactNode;
   href?: string;

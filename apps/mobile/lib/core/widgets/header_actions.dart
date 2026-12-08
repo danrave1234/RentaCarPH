@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -42,7 +43,7 @@ class MainHeaderActions extends StatelessWidget {
                 backgroundColor: Colors.amber,
                 child: child,
               ),
-              child: const Icon(Icons.notifications_none, color: Colors.white),
+              child: const Icon(TablerIcons.bell, color: Colors.white),
             ),
           ),
         ),
@@ -54,14 +55,14 @@ class MainHeaderActions extends StatelessWidget {
             builder: (_, snapshot) => Badge(
               isLabelVisible: snapshot.data ?? false,
               backgroundColor: Colors.amber,
-              child: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+              child: const Icon(TablerIcons.message_circle, color: Colors.white),
             ),
           ),
           onPressed: () => _open(context, '/messages'),
         ),
         IconButton(
           tooltip: 'Settings',
-          icon: const Icon(Icons.settings_outlined, color: Colors.white),
+          icon: const Icon(TablerIcons.settings, color: Colors.white),
           onPressed: () => _open(context, '/settings'),
         ),
       ],

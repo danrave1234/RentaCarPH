@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileText } from "lucide-react";
+import { IconFileText as FileText } from "@tabler/icons-react";
 import { getAttachmentUrl, type AttachmentBucket } from "@/lib/storage";
 import { useAccount } from "./session";
 

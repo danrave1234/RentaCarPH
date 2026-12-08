@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Star } from "lucide-react";
+import { IconStar as Star } from "@tabler/icons-react";
 import { formatDateShort } from "@rentacarph/shared";
 import { getVendorReviews, vehicleName } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";

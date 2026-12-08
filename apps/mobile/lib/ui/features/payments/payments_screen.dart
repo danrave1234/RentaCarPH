@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -89,7 +90,7 @@ class PaymentsScreen extends StatelessWidget {
     builder: (rows) => rows.isEmpty
         ? const FeedbackState(
             'Your rental payments will appear here.',
-            icon: Icons.account_balance_wallet_outlined,
+            icon: TablerIcons.wallet,
           )
         : ListView.separated(
             padding: responsivePadding(context),

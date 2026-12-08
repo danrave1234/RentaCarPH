@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -64,7 +65,7 @@ class ProfileScreen extends StatelessWidget {
                 decoration: const InputDecoration(labelText: 'Address'),
               ),
               gap,
-              ActionButton('Save changes', Icons.check, () async {
+              ActionButton('Save changes', TablerIcons.check, () async {
                 if (name.trim().isEmpty) {
                   throw const FormatException('Enter your full name.');
                 }
@@ -129,7 +130,7 @@ class ProfileScreen extends StatelessWidget {
                       gap,
                       ActionButton(
                         'Change avatar',
-                        Icons.photo_camera_outlined,
+                        TablerIcons.camera,
                         () async {
                           final cropped = await pickAvatarAttachment(context);
                           if (cropped == null || !context.mounted) return;
@@ -150,7 +151,7 @@ class ProfileScreen extends StatelessWidget {
                       Text(p.address.isEmpty ? 'Add address' : p.address),
                       TextButton.icon(
                         onPressed: () => edit(context, p),
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: const Icon(TablerIcons.pencil),
                         label: const Text('Edit profile'),
                       ),
                     ],
@@ -162,18 +163,18 @@ class ProfileScreen extends StatelessWidget {
           gap,
           ListTile(
             tileColor: rose,
-            leading: const Icon(Icons.badge_outlined, color: red),
+            leading: const Icon(TablerIcons.id_badge_2, color: red),
             title: const Text('Document Verification'),
             subtitle: const Text('Driver’s license and valid ID'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(TablerIcons.chevron_right),
             onTap: () => context.push('/profile/kyc'),
           ),
           gap,
           ListTile(
-            leading: const Icon(Icons.settings_outlined),
+            leading: const Icon(TablerIcons.settings),
             title: const Text('Settings'),
             subtitle: const Text('App version, updates, and preferences'),
-            trailing: const Icon(Icons.chevron_right),
+            trailing: const Icon(TablerIcons.chevron_right),
             onTap: () => context.push('/settings'),
           ),
           gap,
@@ -185,7 +186,7 @@ class ProfileScreen extends StatelessWidget {
                 if (context.mounted) notice(context, friendly(e));
               }
             },
-            icon: const Icon(Icons.logout),
+            icon: const Icon(TablerIcons.logout),
             label: const Text('Sign out'),
           ),
         ],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CarFront, Star } from "lucide-react";
+import { IconCar as CarFront, IconStar as Star } from "@tabler/icons-react";
 import { formatPHP, VEHICLE_CATEGORIES } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
 import {

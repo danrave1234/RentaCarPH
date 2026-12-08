@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -177,7 +178,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                   ),
                   OutlinedButton.icon(
                     onPressed: () => directions(context, v),
-                    icon: const Icon(Icons.directions),
+                    icon: const Icon(TablerIcons.directions),
                     label: const Text('Get Directions'),
                   ),
                   gap,
@@ -205,7 +206,7 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                             if (rows.isEmpty)
                               const FeedbackState(
                                 'No written reviews available.',
-                                icon: Icons.star_border,
+                                icon: TablerIcons.star,
                               ),
                             for (final r in rows) _Review(r),
                           ],
@@ -363,7 +364,7 @@ class _RentalPartnerCard extends StatelessWidget {
                     'View profile',
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
-                  Icon(Icons.chevron_right, color: muted, size: 18),
+                  Icon(TablerIcons.chevron_right, color: muted, size: 18),
                 ],
               ),
               onTap: () {
@@ -389,7 +390,7 @@ class _RentalPartnerCard extends StatelessWidget {
                 plateNumber: vehicle.plate,
               ),
             ),
-            icon: const Icon(Icons.chat_bubble_outline),
+            icon: const Icon(TablerIcons.message_circle),
             label: const Text('Message Vendor'),
           ),
         ],

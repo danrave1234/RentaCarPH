@@ -1,4 +1,4 @@
-import { CalendarDays, CarFront, CreditCard } from "lucide-react";
+import { IconCalendarWeek as CalendarDays, IconCar as CarFront, IconCreditCard as CreditCard } from "@tabler/icons-react";
 
 export const noticeCategories = [
   { key: "reservations", name: "Reservations", icon: CalendarDays },

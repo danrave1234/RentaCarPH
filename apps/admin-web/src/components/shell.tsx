@@ -10,23 +10,23 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  Bell,
-  CalendarDays,
-  CarFront,
-  ChartNoAxesCombined,
-  ChevronDown,
-  FileWarning,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessagesSquare,
-  Settings,
-  ShieldCheck,
-  Store,
-  Users,
-  WalletCards,
-  X,
-} from "lucide-react";
+  IconBell as Bell,
+  IconCalendarWeek as CalendarDays,
+  IconCar as CarFront,
+  IconChartHistogram as ChartNoAxesCombined,
+  IconChevronDown as ChevronDown,
+  IconFileAlert as FileWarning,
+  IconLayoutDashboard as LayoutDashboard,
+  IconLogout as LogOut,
+  IconMenu2 as Menu,
+  IconMessages as MessagesSquare,
+  IconSettings as Settings,
+  IconShieldCheck as ShieldCheck,
+  IconBuildingStore as Store,
+  IconUsers as Users,
+  IconCards as WalletCards,
+  IconX as X,
+} from "@tabler/icons-react";
 import { formatRelativeTime, type Tables } from "@rentacarph/shared";
 import { client } from "@/lib/supabase";
 import { clearAdminCache, useAction } from "@/lib/data";

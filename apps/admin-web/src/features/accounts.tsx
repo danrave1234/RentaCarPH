@@ -2,18 +2,18 @@
 
 import { useState, type FormEvent } from "react";
 import {
-  BadgeCheck,
-  Ban,
-  Check,
-  CirclePause,
-  Clock3,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Store,
-  UserCheck,
-  Users,
-} from "lucide-react";
+  IconRosetteDiscountCheck as BadgeCheck,
+  IconBan as Ban,
+  IconCheck as Check,
+  IconPlayerPause as CirclePause,
+  IconClockHour3 as Clock3,
+  IconPencil as Pencil,
+  IconPlus as Plus,
+  IconShieldCheck as ShieldCheck,
+  IconBuildingStore as Store,
+  IconUserCheck as UserCheck,
+  IconUsers as Users,
+} from "@tabler/icons-react";
 import { createClient } from "@supabase/supabase-js";
 import {
   formatDateShort,

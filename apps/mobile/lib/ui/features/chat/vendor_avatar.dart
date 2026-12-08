@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -17,7 +18,7 @@ class VendorAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final fallback = ColoredBox(
       color: rose,
-      child: Icon(Icons.storefront_outlined, size: size * .5, color: red),
+      child: Icon(TablerIcons.building_store, size: size * .5, color: red),
     );
     Widget photo(String url, Widget onError) => CachedNetworkImage(
       imageUrl: url,

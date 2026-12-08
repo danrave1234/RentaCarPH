@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -118,7 +119,7 @@ class _VendorProfileSheetState extends State<_VendorProfileSheet> {
                 ? () => _callVendor(number)
                 : null,
             trailing: field.key == 'Business phone' && digits.isNotEmpty
-                ? const Icon(Icons.phone_outlined, semanticLabel: 'Call vendor')
+                ? const Icon(TablerIcons.phone, semanticLabel: 'Call vendor')
                 : null,
             subtitle: Text(
               field.value?.trim().isNotEmpty == true

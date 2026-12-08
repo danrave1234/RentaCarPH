@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BadgeCheck, ChevronRight, Eye, Printer, Search } from "lucide-react";
+import { IconRosetteDiscountCheck as BadgeCheck, IconChevronRight as ChevronRight, IconEye as Eye, IconPrinter as Printer, IconSearch as Search } from "@tabler/icons-react";
 import {
   formatDateRange,
   formatDateTimeShort,

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Bell, Check, CheckCheck } from "lucide-react";
+import { IconBell as Bell, IconCheck as Check, IconChecks as CheckCheck } from "@tabler/icons-react";
 import { noticeCategories, noticeDestination, noticeGroup } from "@/lib/categories";
 import { formatRelativeTime, type Tables } from "@rentacarph/shared";
 import { DataView, useLive } from "./live-data";

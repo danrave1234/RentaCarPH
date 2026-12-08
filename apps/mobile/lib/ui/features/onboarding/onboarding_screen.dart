@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -18,17 +19,17 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const slides = [
     (
-      Icons.directions_car_outlined,
+      TablerIcons.car,
       'Verified Cebu Fleet',
       'Browse inspected vehicles from verified Cebu City rental partners.',
     ),
     (
-      Icons.map_outlined,
+      TablerIcons.map,
       'Google Map Pickup Linkage',
       'Inspect exact Cebu pickup pins on Google Maps and launch turn-by-turn directions in Google Maps or Waze.',
     ),
     (
-      Icons.account_balance_wallet_outlined,
+      TablerIcons.wallet,
       'Instant GCash Checkout & Live Chat',
       'Book with conflict-safe dates, pay securely with GCash, and message vendors in real time.',
     ),

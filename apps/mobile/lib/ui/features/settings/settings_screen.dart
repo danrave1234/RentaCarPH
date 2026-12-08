@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -71,7 +72,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         result.latest!,
                         result.currentVersion,
                       ),
-                      icon: const Icon(Icons.system_update),
+                      icon: const Icon(TablerIcons.download),
                       label: Text('Update to v${result.latest!.version}'),
                     ),
                   ] else
@@ -79,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       result == null ? 'Updates not checked yet' : 'Up to date',
                     ),
                   gap,
-                  ActionButton('Check for Updates', Icons.refresh, check),
+                  ActionButton('Check for Updates', TablerIcons.refresh, check),
                 ],
               ],
             ),
@@ -87,25 +88,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         gap,
         ListTile(
-          leading: const Icon(Icons.badge_outlined),
+          leading: const Icon(TablerIcons.id_badge_2),
           title: const Text('Document Verification'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(TablerIcons.chevron_right),
           onTap: () => context.push('/profile/kyc'),
         ),
         ListTile(
-          leading: const Icon(Icons.notifications_none),
+          leading: const Icon(TablerIcons.bell),
           title: const Text('Notifications'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(TablerIcons.chevron_right),
           onTap: () => context.push('/notifications'),
         ),
         ListTile(
-          leading: const Icon(Icons.slideshow_outlined),
+          leading: const Icon(TablerIcons.photo_video),
           title: const Text('View App Introduction'),
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(TablerIcons.chevron_right),
           onTap: () => context.push('/onboarding', extra: true),
         ),
         ListTile(
-          leading: const Icon(Icons.logout),
+          leading: const Icon(TablerIcons.logout),
           title: const Text('Sign out'),
           onTap: () async {
             try {

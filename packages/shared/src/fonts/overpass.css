@@ -1,0 +1,11 @@
+@font-face {
+  font-family: "Overpass";
+  src: url("./overpass-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+:root {
+  --renta-font-sans: "Overpass", "Segoe UI", system-ui, sans-serif;
+}

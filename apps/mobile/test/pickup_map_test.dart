@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -403,14 +404,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reviews'), findsOneWidget);
     expect(find.text('Under Construction'), findsOneWidget);
-    expect(find.byIcon(Icons.construction_rounded), findsOneWidget);
+    expect(find.byIcon(TablerIcons.barrier_block), findsOneWidget);
     await tester.tap(find.text('Customer Reviews'));
     await tester.pumpAndSettle();
 
     expect(find.byType(UnderConstructionScreen), findsOneWidget);
     expect(find.text('Customer Reviews'), findsOneWidget);
     expect(find.text('Under Construction'), findsOneWidget);
-    expect(find.byIcon(Icons.construction_rounded), findsOneWidget);
+    expect(find.byIcon(TablerIcons.barrier_block), findsOneWidget);
     await tester.tap(find.text('Go Back'));
     await tester.pumpAndSettle();
     expect(card, findsOneWidget);

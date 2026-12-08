@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -194,7 +195,7 @@ class _UpdateSheetState extends State<_UpdateSheet> {
                 ],
                 FilledButton.icon(
                   onPressed: downloadAndInstall,
-                  icon: const Icon(Icons.system_update),
+                  icon: const Icon(TablerIcons.download),
                   label: Text(
                     path == null
                         ? (error == null ? 'Download & Install' : 'Retry')

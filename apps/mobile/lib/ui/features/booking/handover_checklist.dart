@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -167,14 +168,14 @@ class _HandoverStageState extends State<_HandoverStage>
                               child:
                                   snapshot.connectionState ==
                                       ConnectionState.done
-                                  ? const Icon(Icons.broken_image_outlined)
+                                  ? const Icon(TablerIcons.photo_off)
                                   : const CircularProgressIndicator(),
                             )
                           : CachedNetworkImage(
                               imageUrl: url,
                               fit: BoxFit.cover,
                               errorWidget: (_, _, _) =>
-                                  const Icon(Icons.broken_image_outlined),
+                                  const Icon(TablerIcons.photo_off),
                             ),
                     ),
                   );
@@ -186,7 +187,7 @@ class _HandoverStageState extends State<_HandoverStage>
                   right: 0,
                   child: IconButton.filled(
                     tooltip: 'Remove photo',
-                    icon: const Icon(Icons.close, size: 16),
+                    icon: const Icon(TablerIcons.x, size: 16),
                     onPressed: () => setState(() => _retained.removeAt(index)),
                   ),
                 ),
@@ -209,7 +210,7 @@ class _HandoverStageState extends State<_HandoverStage>
           return Center(
             child: ActionButton(
               'Retry checklist',
-              Icons.refresh,
+              TablerIcons.refresh,
               () async => _reload(),
             ),
           );
@@ -239,7 +240,7 @@ class _HandoverStageState extends State<_HandoverStage>
                 const Text('Acknowledged by renter'),
               if (record.recordedRole == 'vendor' &&
                   !record.acknowledgedByRenter)
-                ActionButton('Acknowledge Condition', Icons.check, () async {
+                ActionButton('Acknowledge Condition', TablerIcons.check, () async {
                   await widget.repository.acknowledgeHandover(
                     record.id,
                     widget.booking.id,
@@ -292,18 +293,18 @@ class _HandoverStageState extends State<_HandoverStage>
                   title: Text(_photos[index].name),
                   trailing: IconButton(
                     tooltip: 'Remove photo',
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(TablerIcons.x),
                     onPressed: () => setState(() => _photos.removeAt(index)),
                   ),
                 ),
               ActionButton(
                 'Add Photo (${_retained.length + _photos.length}/4)',
-                Icons.add_a_photo_outlined,
+                TablerIcons.camera_plus,
                 _retained.length + _photos.length < 4 ? _pickPhoto : null,
               ),
               ActionButton(
                 'Save Walkaround',
-                Icons.check,
+                TablerIcons.check,
                 _pickingPhoto ? null : _save,
               ),
             ],

@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -242,8 +243,8 @@ class _CheckoutForm extends StatelessWidget {
                             : () => vm.selectMethod(item.key),
                         leading: Icon(
                           method == item.key
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_off,
+                              ? TablerIcons.circle_dot
+                              : TablerIcons.circle,
                           color: red,
                         ),
                         title: Text(item.value),
@@ -255,7 +256,7 @@ class _CheckoutForm extends StatelessWidget {
                   ),
                 const ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.lock_outline, color: red),
+                  leading: Icon(TablerIcons.lock, color: red),
                   title: Text('Secure simulated payment'),
                   subtitle: Text(
                     'Your reservation is confirmed after payment verification.',
@@ -269,7 +270,7 @@ class _CheckoutForm extends StatelessWidget {
                         draft == null
                             ? 'Continue to payment'
                             : 'Resume payment',
-                        Icons.lock,
+                        TablerIcons.lock_filled,
                         vm.canPrepare ? () => checkout(context) : null,
                       );
                     }
@@ -290,7 +291,7 @@ class _CheckoutForm extends StatelessWidget {
                           submitted
                               ? 'View verification status'
                               : 'Verify identity to book',
-                          Icons.badge_outlined,
+                          TablerIcons.id_badge_2,
                           () => context.push<void>('/profile/kyc'),
                         );
                       },

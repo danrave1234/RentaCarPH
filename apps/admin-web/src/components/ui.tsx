@@ -12,14 +12,14 @@ import {
   type ReactNode,
 } from "react";
 import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  FileSearch,
-  Search,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+  IconArrowRight as ArrowRight,
+  IconChevronLeft as ChevronLeft,
+  IconChevronRight as ChevronRight,
+  IconFileSearch as FileSearch,
+  IconSearch as Search,
+  IconX as X,
+  type TablerIcon,
+} from "@tabler/icons-react";
 import Link from "next/link";
 import { formatStatusLabel, getStatusTone } from "@rentacarph/shared";
 
@@ -93,7 +93,7 @@ export function ViewAll({
 export type Metric = {
   label: string;
   value: ReactNode;
-  icon: LucideIcon;
+  icon: TablerIcon;
   href?: string;
   onClick?: () => void;
 };
@@ -107,7 +107,7 @@ export function Metrics({ items, loading = false }: { items: Metric[]; loading?:
         const content = (
           <>
             <span className="icon-box">
-              <Icon size={20} strokeWidth={1.7} />
+              <Icon size={20} stroke={1.7} />
             </span>
             <span className="metric-value">
               {loading ? <SkeletonBar width="4.5rem" height="1.6rem" /> : value}

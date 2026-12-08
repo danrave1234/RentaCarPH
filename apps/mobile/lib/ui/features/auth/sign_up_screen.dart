@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/widgets/common.dart';
@@ -70,10 +71,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    field('Full Name', Icons.person_outline, (s) => name = s),
+                    field('Full Name', TablerIcons.user, (s) => name = s),
                     field(
                       'Email Address',
-                      Icons.mail_outline,
+                      TablerIcons.mail,
                       (s) => email = s,
                       keyboard: TextInputType.emailAddress,
                       check: (s) =>
@@ -81,7 +82,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     field(
                       'Mobile Number',
-                      Icons.phone_outlined,
+                      TablerIcons.phone,
                       (s) => phone = s,
                       keyboard: TextInputType.phone,
                       check: (s) => RegExp(r'^\+?[\d\s()-]{7,20}$').hasMatch(s)
@@ -90,13 +91,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     field(
                       'Address',
-                      Icons.location_on_outlined,
+                      TablerIcons.map_pin,
                       (s) => address = s,
                       keyboard: TextInputType.streetAddress,
                     ),
                     field(
                       'Password',
-                      Icons.lock_outline,
+                      TablerIcons.lock,
                       (s) => password = s,
                       secret: hidePassword,
                       toggleVisibility: () =>
@@ -107,7 +108,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     ),
                     field(
                       'Confirm Password',
-                      Icons.lock_outline,
+                      TablerIcons.lock,
                       (s) => confirm = s,
                       secret: hideConfirm,
                       toggleVisibility: () =>
@@ -127,7 +128,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     gap,
                     ActionButton(
                       'Create Account',
-                      Icons.person_add_outlined,
+                      TablerIcons.user_plus,
                       () async {
                         if (!form.currentState!.validate()) return;
                         if (!agreed) {

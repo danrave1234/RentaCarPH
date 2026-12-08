@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter/gestures.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,12 +38,12 @@ Future<void> directions(BuildContext context, Vehicle v) async {
               ListTile(
                 leading: Icon(
                   name == 'Waze'
-                      ? Icons.navigation_outlined
-                      : Icons.map_outlined,
+                      ? TablerIcons.navigation
+                      : TablerIcons.map,
                   color: red,
                 ),
                 title: Text(name),
-                trailing: const Icon(Icons.open_in_new),
+                trailing: const Icon(TablerIcons.external_link),
                 onTap: () => Navigator.pop(sheet, name),
               ),
           ],
@@ -249,7 +250,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
                           onPressed: searching
                               ? null
                               : () => searchPlace(matches),
-                          icon: const Icon(Icons.search),
+                          icon: const Icon(TablerIcons.search),
                         ),
                       ),
                     ),
@@ -324,7 +325,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
             IconButton(
               tooltip: 'Close',
               onPressed: () => setState(() => selectedId = null),
-              icon: const Icon(Icons.close),
+              icon: const Icon(TablerIcons.x),
             ),
           ],
         ),
@@ -339,7 +340,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
         ),
         FilledButton.icon(
           onPressed: () => directions(context, selected),
-          icon: const Icon(Icons.directions),
+          icon: const Icon(TablerIcons.directions),
           label: const Text('Get Directions'),
         ),
       ],
@@ -384,7 +385,7 @@ class _MapLinkageScreenState extends State<MapLinkageScreen> {
             style: OutlinedButton.styleFrom(
               backgroundColor: car.id == selectedId ? roseTint : Colors.white,
             ),
-            icon: const Icon(Icons.directions_car_outlined),
+            icon: const Icon(TablerIcons.car),
             label: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,

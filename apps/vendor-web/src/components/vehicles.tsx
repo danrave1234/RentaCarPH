@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, CarFront, Fuel, MapPin, Pencil, Plus, Search, Settings2, Trash2, Users } from "lucide-react";
+import { IconCamera as Camera, IconCar as CarFront, IconGasStation as Fuel, IconMapPin as MapPin, IconPencil as Pencil, IconPlus as Plus, IconSearch as Search, IconAdjustmentsHorizontal as Settings2, IconTrash as Trash2, IconUsers as Users } from "@tabler/icons-react";
 import { formatPHP } from "@rentacarph/shared";
 import { getVehicles, vehicleName, type Vehicle } from "@/lib/queries";
 import { isDefinitiveWriteRejection, photoAccept, removeUploadedVehiclePhotos, uploadVehiclePhotos } from "@/lib/storage";

@@ -3,16 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
-  CalendarDays,
-  CarFront,
-  ClipboardList,
-  CreditCard,
-  Store,
-  Users,
-  Wallet,
-  ShieldCheck,
-} from "lucide-react";
+  IconActivity as Activity,
+  IconCalendarWeek as CalendarDays,
+  IconCar as CarFront,
+  IconClipboardList as ClipboardList,
+  IconCreditCard as CreditCard,
+  IconBuildingStore as Store,
+  IconUsers as Users,
+  IconWallet as Wallet,
+  IconShieldCheck as ShieldCheck,
+} from "@tabler/icons-react";
 import {
   formatDateRange,
   formatPHP,

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 const crimson = Color(0xff990000);
 const red = Color(0xffb91c1c);
@@ -14,6 +13,7 @@ const line = Color(0xffdfe3e8);
 ThemeData renterTheme() {
   final base = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Overpass',
     colorScheme: ColorScheme.fromSeed(
       seedColor: red,
       primary: red,
@@ -22,8 +22,7 @@ ThemeData renterTheme() {
   );
   return base.copyWith(
     scaffoldBackgroundColor: canvas,
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(base.textTheme)
-        .apply(bodyColor: ink, displayColor: ink),
+    textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
     appBarTheme: const AppBarTheme(
       backgroundColor: crimson,
       foregroundColor: Colors.white,

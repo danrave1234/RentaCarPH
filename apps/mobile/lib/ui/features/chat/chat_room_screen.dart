@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -229,7 +230,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   return rows.isEmpty
                       ? const FeedbackState(
                           'Send a message to your rental partner.',
-                          icon: Icons.chat_outlined,
+                          icon: TablerIcons.message,
                         )
                       : ListView.builder(
                           controller: scroll,
@@ -347,7 +348,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                       onPressed: sending
                           ? null
                           : () => setState(() => _photo = null),
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(TablerIcons.x),
                     ),
                   ],
                 ),
@@ -365,7 +366,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   IconButton(
                     tooltip: 'Attach photo',
                     onPressed: sending || _pickingPhoto ? null : _pickPhoto,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    icon: const Icon(TablerIcons.photo_plus),
                   ),
                   Expanded(
                     child: CallbackShortcuts(
@@ -388,7 +389,7 @@ class _ChatRoomScreenState extends State<ChatRoomScreen> {
                   IconButton.filled(
                     tooltip: 'Send message',
                     onPressed: sending ? null : send,
-                    icon: const Icon(Icons.send),
+                    icon: const Icon(TablerIcons.send),
                   ),
                 ],
               ),
@@ -452,7 +453,7 @@ class _AttachmentPhotoState extends State<_AttachmentPhoto> {
               height: 160,
               fit: BoxFit.cover,
               errorWidget: (_, _, _) =>
-                  const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                  const Icon(TablerIcons.photo_off, color: Colors.grey),
             ),
           ),
         ),

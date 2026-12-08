@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/services/supabase_service.dart';
@@ -66,18 +67,18 @@ Future<String?> _chooseSource(BuildContext context, bool photoOnly, bool kyc) =>
             children: [
               const SectionTitle('Choose a file'),
               ListTile(
-                leading: const Icon(Icons.photo_camera_outlined),
+                leading: const Icon(TablerIcons.camera),
                 title: const Text('Take a photo'),
                 onTap: () => Navigator.pop(sheet, 'camera'),
               ),
               ListTile(
-                leading: const Icon(Icons.photo_library_outlined),
+                leading: const Icon(TablerIcons.library_photo),
                 title: const Text('Photo library'),
                 onTap: () => Navigator.pop(sheet, 'gallery'),
               ),
               if (!photoOnly)
                 ListTile(
-                  leading: const Icon(Icons.upload_file),
+                  leading: const Icon(TablerIcons.file_upload),
                   title: Text(
                     kyc
                         ? 'Browse JPEG, PNG or PDF'
@@ -119,7 +120,7 @@ class _AttachmentPreview extends StatelessWidget {
                 children: [
                   if (file.mime == 'application/pdf')
                     const Icon(
-                      Icons.picture_as_pdf_outlined,
+                      TablerIcons.file_type_pdf,
                       size: 48,
                       color: red,
                     )

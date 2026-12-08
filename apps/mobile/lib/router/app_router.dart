@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -264,26 +265,26 @@ const _tabletWidth = 720.0;
 const _tabPaths = ['/home', '/browse', '/bookings', '/payments', '/profile'];
 const _items = [
   BottomNavigationBarItem(
-    icon: Icon(Icons.home_outlined),
-    activeIcon: Icon(Icons.home),
+    icon: Icon(TablerIcons.home),
+    activeIcon: Icon(TablerIcons.home_filled),
     label: 'Home',
   ),
   BottomNavigationBarItem(
-    icon: Icon(Icons.directions_car_outlined),
-    activeIcon: Icon(Icons.directions_car),
+    icon: Icon(TablerIcons.car),
+    activeIcon: Icon(TablerIcons.car),
     label: 'Browse',
   ),
   BottomNavigationBarItem(
-    icon: Icon(Icons.event_note_outlined),
+    icon: Icon(TablerIcons.calendar_event),
     label: 'Bookings',
   ),
   BottomNavigationBarItem(
-    icon: Icon(Icons.account_balance_wallet_outlined),
+    icon: Icon(TablerIcons.wallet),
     label: 'Payments',
   ),
   BottomNavigationBarItem(
-    icon: Icon(Icons.person_outline),
-    activeIcon: Icon(Icons.person),
+    icon: Icon(TablerIcons.user),
+    activeIcon: Icon(TablerIcons.user_filled),
     label: 'Profile',
   ),
 ];

@@ -1,6 +1,6 @@
 "use client";
 
-import { Construction } from "lucide-react";
+import { IconBarrierBlock as Construction } from "@tabler/icons-react";
 import Link from "next/link";
 
 export function UnderConstruction({ title }: { title: string }) {

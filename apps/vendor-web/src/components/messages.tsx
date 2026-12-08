@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, CheckCheck, MessageCircle, Paperclip, Search, Send, User } from "lucide-react";
+import { IconArrowLeft as ArrowLeft, IconCheck as Check, IconChecks as CheckCheck, IconMessageCircle as MessageCircle, IconPaperclip as Paperclip, IconSearch as Search, IconSend as Send, IconUser as User } from "@tabler/icons-react";
 import { formatDateRange, formatDateShort, formatDateTimeShort, formatPHP, formatRelativeTime } from "@rentacarph/shared";
 import { photoAccept, uploadAttachment } from "@/lib/storage";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";

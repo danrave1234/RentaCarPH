@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -68,7 +69,7 @@ class KycVerificationScreen extends StatelessWidget {
                     gap,
                     ActionButton(
                       'Upload ${t.value}',
-                      Icons.upload_file,
+                      TablerIcons.file_upload,
                       () async {
                         final file = await pickAttachment(context, kyc: true);
                         if (file == null) return;
@@ -93,12 +94,12 @@ class KycVerificationScreen extends StatelessWidget {
                 if (docs.isEmpty)
                   const FeedbackState(
                     'Your uploaded documents will appear here.',
-                    icon: Icons.description_outlined,
+                    icon: TablerIcons.file_description,
                   ),
                 for (final d in docs)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.description_outlined, color: red),
+                    leading: const Icon(TablerIcons.file_description, color: red),
                     title: Text(d.name),
                     subtitle: Text(
                       [types[d.type] ?? d.type, ?d.reason].join(' · '),

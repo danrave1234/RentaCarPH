@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
+import { IconCalendarPlus as CalendarPlus, IconChevronLeft as ChevronLeft, IconChevronRight as ChevronRight } from "@tabler/icons-react";
 import { getFleetBookings, getVehicleBlackouts, vehicleName, type Vehicle } from "@/lib/queries";
 import { formatCebuTime } from "@/lib/cebu-time";
 import { supabase } from "@/lib/supabase";

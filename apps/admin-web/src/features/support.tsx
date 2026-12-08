@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
-  ChevronRight,
-  CheckCheck,
-  CircleDollarSign,
-  Send,
-  ShieldCheck,
-} from "lucide-react";
+  IconBell as Bell,
+  IconChevronRight as ChevronRight,
+  IconChecks as CheckCheck,
+  IconCoin as CircleDollarSign,
+  IconSend as Send,
+  IconShieldCheck as ShieldCheck,
+} from "@tabler/icons-react";
 import {
   formatDateShort,
   formatDateTimeShort,

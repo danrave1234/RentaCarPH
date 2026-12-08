@@ -2,13 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowRight,
-  Eye,
-  EyeOff,
-  LockKeyhole,
-  Mail,
-  ShieldCheck,
-} from "lucide-react";
+  IconArrowRight as ArrowRight,
+  IconEye as Eye,
+  IconEyeOff as EyeOff,
+  IconLock as LockKeyhole,
+  IconMail as Mail,
+  IconShieldCheck as ShieldCheck,
+} from "@tabler/icons-react";
 import { client } from "@/lib/supabase";
 import { Brand } from "./brand";
 

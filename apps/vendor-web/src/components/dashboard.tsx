@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Bell, CalendarCheck2, CalendarDays, CarFront, Wallet } from "lucide-react";
+import { IconArrowRight as ArrowRight, IconBell as Bell, IconCalendarCheck as CalendarCheck2, IconCalendarWeek as CalendarDays, IconCar as CarFront, IconWallet as Wallet } from "@tabler/icons-react";
 import { formatPHP } from "@rentacarph/shared";
 import { getBookings, getPayments, getVehicles } from "@/lib/queries";
 import { useAccount } from "./session";

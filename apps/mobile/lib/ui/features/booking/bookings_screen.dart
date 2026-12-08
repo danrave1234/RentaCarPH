@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -82,7 +83,7 @@ class BookingsScreen extends StatelessWidget {
                               closed
                                   ? 'No past bookings yet.'
                                   : 'Your upcoming rentals will appear here.',
-                              icon: Icons.event_available_outlined,
+                              icon: TablerIcons.calendar_check,
                             )
                           : ListView.builder(
                               physics: const AlwaysScrollableScrollPhysics(),
@@ -187,17 +188,17 @@ class _BookingCard extends StatelessWidget {
                 context.read<BookingRepository>(),
                 b,
               ),
-              icon: const Icon(Icons.fact_check_outlined),
+              icon: const Icon(TablerIcons.list_check),
               label: const Text('Handover Checklist'),
             ),
             OutlinedButton.icon(
               onPressed: () => showQrPickupPassSheet(context, b),
-              icon: const Icon(Icons.qr_code),
+              icon: const Icon(TablerIcons.qrcode),
               label: const Text('QR Pickup Pass'),
             ),
             ActionButton(
               'Rental Agreement PDF',
-              Icons.picture_as_pdf_outlined,
+              TablerIcons.file_type_pdf,
               () => RentalAgreementPdfService.open(
                 context,
                 context.read<BookingRepository>(),
@@ -208,7 +209,7 @@ class _BookingCard extends StatelessWidget {
           if (b.pendingPayment)
             ActionButton(
               'Resume payment',
-              Icons.payment,
+              TablerIcons.credit_card,
               () => resumePayment(context, b.id),
             ),
           Wrap(
@@ -217,12 +218,12 @@ class _BookingCard extends StatelessWidget {
               if (vehicle != null)
                 TextButton.icon(
                   onPressed: () => directions(context, vehicle),
-                  icon: const Icon(Icons.directions),
+                  icon: const Icon(TablerIcons.directions),
                   label: const Text('Get Directions'),
                 ),
               TextButton.icon(
                 onPressed: () => openChat(context, b.vendorId, bookingId: b.id),
-                icon: const Icon(Icons.chat_outlined),
+                icon: const Icon(TablerIcons.message),
                 label: const Text('Message Vendor'),
               ),
               if (b.confirmed)
@@ -326,7 +327,7 @@ class _CancellationSheetState extends State<_CancellationSheet> {
         gap,
         ActionButton(
           'Confirm Cancellation',
-          Icons.event_busy_outlined,
+          TablerIcons.calendar_x,
           _reason == null
               ? null
               : () async {
@@ -438,7 +439,7 @@ class _BookingActionState extends State<_BookingAction> {
           gap,
           ActionButton(
             evidence?.name ?? 'Attach photo or PDF',
-            Icons.attach_file,
+            TablerIcons.paperclip,
             () async {
               final f = await pickAttachment(context);
               if (f != null && mounted) setState(() => evidence = f);
@@ -452,7 +453,7 @@ class _BookingActionState extends State<_BookingAction> {
                   tooltip: '$star stars',
                   onPressed: () => setState(() => rating = star),
                   icon: Icon(
-                    star <= rating ? Icons.star : Icons.star_border,
+                    star <= rating ? TablerIcons.star_filled : TablerIcons.star,
                     color: Colors.amber.shade800,
                   ),
                 ),
@@ -465,7 +466,7 @@ class _BookingActionState extends State<_BookingAction> {
           ),
         ],
         gap,
-        ActionButton('Submit', Icons.check, save),
+        ActionButton('Submit', TablerIcons.check, save),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),

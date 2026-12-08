@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -118,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
             context.read<BrowseViewModel>().dates(pickup, end);
             context.go('/browse');
           },
-          icon: const Icon(Icons.search),
+          icon: const Icon(TablerIcons.search),
           label: const Text('Find available vehicles'),
         ),
         gap,
@@ -129,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
             color: rose,
             child: Row(
               children: [
-                Icon(Icons.map_outlined, size: 35, color: red),
+                Icon(TablerIcons.map, size: 35, color: red),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -140,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right, color: red),
+                Icon(TablerIcons.chevron_right, color: red),
               ],
             ),
           ),
@@ -165,12 +166,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.transparent,
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.key, color: red),
+                    leading: const Icon(TablerIcons.key, color: red),
                     title: Text(active.vehicle?.title ?? active.reference),
                     subtitle: Text(
                       '${pretty(active.status)} · ${dateLabel(active.pickup)}',
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    trailing: const Icon(TablerIcons.chevron_right),
                     onTap: () => context.go('/bookings'),
                   ),
                 ),
@@ -192,7 +193,7 @@ class _HomeScreenState extends State<HomeScreen> {
               if (cars.isEmpty) {
                 return const FeedbackState(
                   'No featured vehicles for these dates.',
-                  icon: Icons.directions_car_outlined,
+                  icon: TablerIcons.car,
                 );
               }
               return SingleChildScrollView(

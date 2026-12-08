@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/cache/query_cache.dart';
@@ -20,20 +21,20 @@ class NotificationsScreen extends StatelessWidget {
   IconData icon(RenterNotification n) {
     final value = '${n.icon} ${n.title}'.toLowerCase();
     if (value.contains('extension') || value.contains('calendar_plus')) {
-      return Icons.more_time;
+      return TablerIcons.clock_plus;
     }
     if (value.contains('payment') || value.contains('wallet')) {
-      return Icons.account_balance_wallet_outlined;
+      return TablerIcons.wallet;
     }
     if (value.contains('driver') || value.contains('car ')) {
-      return Icons.directions_car;
+      return TablerIcons.car;
     }
-    if (value.contains('reminder')) return Icons.alarm;
+    if (value.contains('reminder')) return TablerIcons.alarm;
     if (value.contains('confirmed') || value.contains('calendar_check')) {
-      return Icons.event_available;
+      return TablerIcons.calendar_check;
     }
-    if (value.contains('message')) return Icons.chat_outlined;
-    return Icons.notifications_outlined;
+    if (value.contains('message')) return TablerIcons.message;
+    return TablerIcons.bell;
   }
 
   @override
@@ -65,7 +66,7 @@ class NotificationsScreen extends StatelessWidget {
                   )
                 : const FeedbackState(
                     'You’re all caught up.',
-                    icon: Icons.notifications_none,
+                    icon: TablerIcons.bell,
                   );
             if (rows.isEmpty && !hasUpdate) {
               if (snapshot.hasData || snapshot.hasError) return feedback;
@@ -179,7 +180,7 @@ class _UpdateCard extends StatelessWidget {
             FilledButton.icon(
               onPressed: () =>
                   showAppUpdateSheet(context, release, result.currentVersion),
-              icon: const Icon(Icons.system_update),
+              icon: const Icon(TablerIcons.download),
               label: const Text('Update'),
             ),
           ],

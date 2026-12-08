@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Banknote, Download, Landmark, RotateCcw, Wallet } from "lucide-react";
+import { IconCash as Banknote, IconDownload as Download, IconBuildingBank as Landmark, IconRotate as RotateCcw, IconWallet as Wallet } from "@tabler/icons-react";
 import {
   formatDateShort,
   formatPHP,

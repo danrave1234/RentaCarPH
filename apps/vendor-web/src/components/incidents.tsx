@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CircleAlert, FileText, Plus } from "lucide-react";
+import { IconAlertCircle as CircleAlert, IconFileText as FileText, IconPlus as Plus } from "@tabler/icons-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getBookings, getIncidents, getVehicles, vehicleName } from "@/lib/queries";
 import { documentAccept, isDefinitiveWriteRejection, uploadFile, viewPrivateFile } from "@/lib/storage";

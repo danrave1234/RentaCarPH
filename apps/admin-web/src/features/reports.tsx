@@ -4,14 +4,14 @@ import { useState } from "react";
 import Link from "next/link";
 import { useQueryParam } from "@/lib/use-query-param";
 import {
-  CarFront,
-  ChartNoAxesCombined,
-  Download,
-  Eye,
-  FileWarning,
-  Printer,
-  Wallet,
-} from "lucide-react";
+  IconCar as CarFront,
+  IconChartHistogram as ChartNoAxesCombined,
+  IconDownload as Download,
+  IconEye as Eye,
+  IconFileAlert as FileWarning,
+  IconPrinter as Printer,
+  IconWallet as Wallet,
+} from "@tabler/icons-react";
 import {
   formatDateShort,
   formatDateTimeShort,

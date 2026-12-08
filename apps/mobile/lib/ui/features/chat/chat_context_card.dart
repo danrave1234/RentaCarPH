@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -36,7 +37,7 @@ class ChatContextCard extends StatelessWidget {
               color: roseTint,
               child: Row(
                 children: [
-                  const Icon(Icons.forum_outlined, color: crimson, size: 20),
+                  const Icon(TablerIcons.messages, color: crimson, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(

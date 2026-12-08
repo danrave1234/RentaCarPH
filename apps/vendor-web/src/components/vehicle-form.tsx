@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ImagePlus, Search } from "lucide-react";
+import { IconPhotoPlus as ImagePlus, IconSearch as Search } from "@tabler/icons-react";
 import {
   CEBU_CENTER,
   FUEL_TYPES,
