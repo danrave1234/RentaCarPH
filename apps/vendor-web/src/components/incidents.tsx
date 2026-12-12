@@ -103,7 +103,7 @@ function ReportForm({ close, initialVehicle, initialBooking }: {
                 <Field label="Details">
                   <textarea name="details" rows={4} required />
                 </Field>
-                <Field label="Evidence (JPEG, PNG, or PDF)">
+                <Field label="Evidence (JPEG, PNG, or PDF up to 10 MB)">
                   <input type="file" name="evidence" accept={documentAccept} disabled={busy}
                     onChange={(e) => setEvidence(e.target.files?.[0] ?? null)} />
                 </Field>

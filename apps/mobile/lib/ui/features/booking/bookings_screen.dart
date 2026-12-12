@@ -424,11 +424,18 @@ class _BookingActionState extends State<_BookingAction> {
           ),
           gap,
           ActionButton(
-            evidence?.name ?? 'Attach photo or PDF',
+            evidence?.name ?? 'Attach photo or PDF (10 MB max)',
             TablerIcons.paperclip,
             () async {
-              final f = await pickAttachment(context);
-              if (f != null && mounted) setState(() => evidence = f);
+              try {
+                final f = await pickAttachment(context, kyc: true);
+                if (f != null && mounted) setState(() => evidence = f);
+              } on FormatException catch (error) {
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error.message)),
+                );
+              }
             },
           ),
         ] else ...[

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { Tables } from "@rentacarph/shared";
 import { supabase } from "@/lib/supabase";
-import { photoAccept, uploadAttachment } from "@/lib/storage";
+import { isDefinitiveWriteRejection, isPhotoFile, maxUploadBytes, photoAccept, uploadAttachment } from "@/lib/storage";
 import { useAccount } from "./session";
 import { useLive } from "./live-data";
 import { PrivateAttachment } from "./private-attachment";
@@ -99,19 +99,32 @@ function InspectionForm({ bookingId, stage, row, busy, error, run }: {
   async function save() {
     setSaved(false);
     const photoUrls = [...photos];
-    for (const file of files) {
-      let path = uploads.current.get(file);
-      if (!path) {
-        path = await uploadAttachment("handover-photos", user.id, bookingId, file);
-        uploads.current.set(file, path);
-      }
-      photoUrls.push(path);
+    async function discardNewPhotos() {
+      const paths = Array.from(uploads.current.values());
+      uploads.current.clear();
+      if (paths.length) await supabase.storage.from("handover-photos").remove(paths).catch(() => undefined);
     }
-    const { error } = await supabase.from("booking_handovers").upsert({
+    try {
+      for (const file of files) {
+        let path = uploads.current.get(file);
+        if (!path) {
+          path = await uploadAttachment("handover-photos", user.id, bookingId, file);
+          uploads.current.set(file, path);
+        }
+        photoUrls.push(path);
+      }
+    } catch (error) {
+      await discardNewPhotos();
+      throw error;
+    }
+    const { error, status } = await supabase.from("booking_handovers").upsert({
       booking_id: bookingId, stage, recorded_by: user.id, recorded_role: "vendor",
       fuel_level: fuel, odometer_km: Number(odometer), condition_notes: notes.trim() || null, photo_urls: photoUrls,
     }, { onConflict: "booking_id,stage", defaultToNull: false });
-    if (error) throw error;
+    if (error) {
+      if (isDefinitiveWriteRejection(error, status)) await discardNewPhotos();
+      throw error;
+    }
     uploads.current.clear();
     setPhotos(photoUrls);
     setFiles([]);
@@ -153,12 +166,16 @@ function InspectionForm({ bookingId, stage, row, busy, error, run }: {
             }}>Remove photo</button>
           </div>)}
         </div>
-        <Field label={`Walkaround photos (${photos.length + files.length}/${photoLimit})`}>
+        <Field label={`Walkaround photos (${photos.length + files.length}/${photoLimit}) · 10 MB each`}>
           <input type="file" accept={photoAccept} multiple disabled={!remaining} onChange={(e) => {
             const selected = Array.from(e.currentTarget.files ?? []);
-            setSelectionError(selected.length > remaining ? `You can add up to ${remaining} more photos.` : "");
-            if (selected.length <= remaining) setFiles((current) => [...current, ...selected]);
             e.currentTarget.value = "";
+            if (selected.length > remaining) return setSelectionError(`You can add up to ${remaining} more photos.`);
+            if (selected.some(file => !isPhotoFile(file) || !file.size || file.size > maxUploadBytes)) {
+              return setSelectionError("Choose nonempty photos up to 10 MB each.");
+            }
+            setSelectionError("");
+            setFiles((current) => [...current, ...selected]);
           }} />
         </Field>
         <div><button className="btn primary">{busy ? "Saving…" : "Save inspection"}</button></div>

@@ -8,6 +8,17 @@ void main() {
   setUp(() => cache = QueryCache());
   tearDown(() => cache.clear());
 
+  test('evicts oldest snapshot and preserves recently refreshed data', () {
+    for (var i = 0; i < QueryCache.maxEntries; i++) {
+      cache.seed('car:$i', i);
+    }
+    cache.seed('car:0', 42);
+    cache.seed('extra', 100);
+    expect(cache.peek<int>('car:0'), 42);
+    expect(cache.peek<int>('car:1'), isNull);
+    expect(cache.peek<int>('extra'), 100);
+  });
+
   test('seed, peek, fresh fetch and prefix invalidation', () async {
     cache.seed('vehicle:a', 7);
     cache.seed('fleet', 2);

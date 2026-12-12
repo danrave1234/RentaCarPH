@@ -491,6 +491,8 @@
 .photo-dropzone,
 .compliance-box {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 0.75rem;
   padding: 1rem;
   border-radius: 0.85rem;
@@ -528,6 +530,7 @@
   font-weight: 650;
 }
 .preview-grid {
+  container-type: inline-size;
   display: grid;
   gap: 0.65rem;
   grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
@@ -561,6 +564,21 @@
   overflow-wrap: anywhere;
 }
 .preview-caption strong { font-size: 0.88rem; }
+@container (max-width: 17rem) {
+  .file-preview {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.4rem;
+  }
+  .file-preview .preview-caption {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .file-preview .icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
 .preview-caption small { color: var(--muted); }
 .info-grid {
   gap: 1.2rem 2rem;
@@ -1086,6 +1104,13 @@ button.schedule-state.open:hover { background: #bbf7d0; }
   }
 }
 @media (max-width: 500px) {
+  .photo-dropzone, .compliance-box {
+    padding: 0.7rem;
+  }
+  .photo-dropzone .btn, .compliance-box .btn {
+    width: 100%;
+    white-space: normal;
+  }
   .info-grid {
     grid-template-columns: minmax(0, 1fr);
   }

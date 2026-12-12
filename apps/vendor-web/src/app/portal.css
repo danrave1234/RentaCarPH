@@ -299,7 +299,17 @@ textarea::placeholder {
 }
 input[type="file"] {
   width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
   font-size: 0.8rem;
+}
+@media (pointer: coarse), (max-width: 1024px) {
+  input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select {
+    font-size: 16px;
+  }
+  input[type="file"]::file-selector-button {
+    min-height: 44px;
+  }
 }
 input[type="file"]::file-selector-button {
   margin-right: 0.65rem;

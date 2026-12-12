@@ -82,6 +82,16 @@ class _Auth extends Fake implements AuthRepository {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('empty uploads are rejected', () {
+    expect(
+      () => Attachment.fromBytes(
+        name: 'empty.png',
+        mime: 'image/png',
+        bytes: Uint8List(0),
+      ),
+      throwsFormatException,
+    );
+  });
   test(
     'size limit is inclusive and rejects oversized files before reading',
     () async {

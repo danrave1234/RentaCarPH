@@ -1,6 +1,7 @@
 import 'dart:async';
 
 class QueryCache {
+  static const maxEntries = 128;
   final _values = <String, ({Object? data, DateTime time})>{};
   final _pending = <String, Future<Object?>>{};
   final _streams = <String, ReplayQuery<Object?>>{};
@@ -8,6 +9,8 @@ class QueryCache {
   T? peek<T>(String key) => _values[key]?.data as T?;
 
   void seed<T>(String key, T value) {
+    _values.remove(key);
+    if (_values.length >= maxEntries) _values.remove(_values.keys.first);
     _values[key] = (data: value, time: DateTime.now());
   }
 

@@ -1668,7 +1668,12 @@ dialog:not([open]) {
     gap: 9px;
   }
 }
-@media (max-width: 768px) {
+@media (pointer: coarse), (max-width: 1024px) {
+  input:not([type="checkbox"], [type="radio"]), textarea, select {
+    font-size: 16px;
+  }
+}
+@media (max-width: 1024px) {
   .table-scroll {
     overflow-x: visible;
   }
@@ -1695,6 +1700,8 @@ dialog:not([open]) {
     border-top: 0;
   }
   .responsive-table tbody td {
+    overflow-wrap: anywhere;
+    white-space: normal;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1705,6 +1712,7 @@ dialog:not([open]) {
     min-width: 0;
   }
   .responsive-table tbody td::before {
+    max-width: 42%;
     content: attr(data-label);
     font-weight: 650;
     font-size: 0.76rem;

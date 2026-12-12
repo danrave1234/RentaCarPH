@@ -25,6 +25,7 @@ class Attachment {
   }
 
   static void _checkSize(int size) {
+    if (size == 0) throw const FormatException('This file is empty.');
     if (size > maxBytes) {
       throw const FormatException('File must be 10 MB or smaller.');
     }
@@ -57,6 +58,7 @@ class Attachment {
       final image = await ImagePicker().pickImage(
         source: imageSource,
         maxWidth: 2400,
+        maxHeight: 2400,
         imageQuality: 90,
       );
       if (image == null) return null;
@@ -130,8 +132,28 @@ class SupabaseService {
     String? folder,
   }) async {
     Attachment._checkSize(file.bytes.length);
-    if (bucket == 'kyc-documents') file._validateKyc();
-    final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    if (bucket == 'avatars' && file.bytes.length > 5 * 1024 * 1024) {
+      throw const FormatException('Profile photos must be 5 MB or smaller.');
+    }
+    if (bucket == 'kyc-documents' || bucket == 'incident-evidence') {
+      file._validateKyc();
+    }
+    final extension = switch (file.mime) {
+      'image/jpeg' => 'jpg',
+      'image/png' => 'png',
+      'image/webp' => 'webp',
+      'application/pdf'
+          when bucket != 'avatars' && bucket != 'handover-photos' =>
+        'pdf',
+      _ => throw const FormatException('Unsupported attachment type.'),
+    };
+    final base = file.name
+        .split('.')
+        .first
+        .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final safeName = bucket == 'avatars'
+        ? 'avatar.$extension'
+        : '${base.length > 100 ? base.substring(0, 100) : base}.$extension';
     final directory = folder == null ? uid : '$uid/$folder';
     final path =
         '$directory/${DateTime.now().microsecondsSinceEpoch}_$safeName';
@@ -140,14 +162,20 @@ class SupabaseService {
         .uploadBinary(
           path,
           file.bytes,
-          fileOptions: FileOptions(contentType: file.mime),
+          fileOptions: FileOptions(
+            contentType: file.mime,
+            cacheControl: bucket == 'avatars' ? '86400' : '0',
+          ),
         );
     try {
       await record(path);
     } on PostgrestException catch (error) {
       // A PostgreSQL rejection rolls back the row. Keep the object on
       // transport errors where the registration may actually have committed.
-      if (RegExp(r'^[A-Z0-9]{5}$').hasMatch(error.code ?? '')) {
+      final code = error.code ?? '';
+      if (RegExp(r'^[A-Z0-9]{5}$').hasMatch(code) &&
+          !code.startsWith('08') &&
+          code != '40003') {
         try {
           await client.storage.from(bucket).remove([path]);
         } on StorageException {

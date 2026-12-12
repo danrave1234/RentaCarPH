@@ -16,6 +16,8 @@ import { type Vehicle } from "@/lib/queries";
 import {
   isDefinitiveWriteRejection,
   isPhotoFile,
+  maxUploadBytes,
+  vehiclePhotoLimit,
   photoAccept,
   removeUploadedVehiclePhotos,
   resolveVehiclePhotoUrl,
@@ -103,6 +105,14 @@ export function VehicleForm({
   }
   function addPhotos(files: FileList | null) {
     if (busy || !files?.length) return;
+    if (photos.length + files.length > vehiclePhotoLimit) {
+      setPhotoError(`Select up to ${vehiclePhotoLimit} new photos at a time.`);
+      return;
+    }
+    if (Array.from(files).some(file => file.size > maxUploadBytes)) {
+      setPhotoError("Choose photos of 10 MB or less each.");
+      return;
+    }
     const added: typeof photos = [];
     let invalidFile: File | undefined;
     for (const file of Array.from(files)) {
@@ -205,7 +215,7 @@ export function VehicleForm({
               }}
             >
               <h3>Vehicle Listing Photos</h3>
-              <p>Drag photos here or select files. The first photo appears on the vehicle card.</p>
+              <p>Drag or select up to {vehiclePhotoLimit} photos at a time, 10 MB each. The first is the cover.</p>
               <input
                 ref={photoInputRef}
                 type="file"
@@ -385,7 +395,7 @@ export function VehicleForm({
           />
           <button type="button" className="btn self-start" disabled={busy}
             onClick={() => documentInputRef.current?.click()}>
-            Attach OR/CR file
+            Attach OR/CR file (up to 10 MB)
           </button>
           {document && <FilePreview file={document} image={isPhotoFile(document)} disabled={busy}
             onRemove={() => setDocument(null)} />}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import Link from "next/link";
 import { IconArrowLeft as ArrowLeft, IconCheck as Check, IconChecks as CheckCheck, IconMessageCircle as MessageCircle, IconPaperclip as Paperclip, IconSearch as Search, IconSend as Send, IconUser as User } from "@tabler/icons-react";
 import { formatDateRange, formatDateShort, formatDateTimeShort, formatPHP, formatRelativeTime } from "@rentacarph/shared";
-import { photoAccept, uploadAttachment } from "@/lib/storage";
+import { isDefinitiveWriteRejection, maxUploadBytes, photoAccept, uploadAttachment } from "@/lib/storage";
 import { getConversations, getMessages, vehicleName, type Conversation } from "@/lib/queries";
 import { supabase } from "@/lib/supabase";
 import { errorText, useAccount } from "./session";
@@ -122,6 +122,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
   const messages = useRows(getMessages, c.id, "messages");
   const [body, setBody] = useState("");
   const [file, setFile] = useState<File>();
+  const [fileError, setFileError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const uploaded = useRef<{ file: File; path: string }>(null);
   const [sendingId, setSendingId] = useState("");
@@ -196,11 +197,17 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
     setBody("");
     let createdAt: string;
     try {
-      const { data, error } = await supabase.from("messages").insert({
+      const { data, error, status } = await supabase.from("messages").insert({
         id: message.id, conversation_id: c.id, sender_id: user.id, body: message.body,
         attachment_url: message.attachment_url,
       }).select("created_at").single();
-      if (error) throw error;
+      if (error) {
+        if (path && isDefinitiveWriteRejection(error, status)) {
+          uploaded.current = null;
+          await supabase.storage.from("chat-attachments").remove([path]).catch(() => undefined);
+        }
+        throw error;
+      }
       createdAt = data.created_at;
     } catch (error) {
       setOutgoing((previous) => previous.filter((m) => m.id !== message.id));
@@ -296,6 +303,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
         </DataView>
       </div>
       {(readError || error) && <Alert>{error || readError}</Alert>}
+      {fileError && <Alert>{fileError}</Alert>}
       {file && <div className="composer-file">
         <span>{file.name}</span>
         <button className="text-btn" type="button" disabled={busy} onClick={() => { setFile(undefined); uploaded.current = null; }}>Remove attachment</button>
@@ -310,8 +318,15 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
         <input type="file" ref={fileInput} hidden accept={photoAccept + ",application/pdf,.pdf"}
           onChange={(e) => {
             const picked = e.currentTarget.files?.[0];
-            if (picked) { setFile(picked); uploaded.current = null; }
             e.currentTarget.value = "";
+            if (!picked) return;
+            if (!picked.size || picked.size > maxUploadBytes) {
+              setFileError("Choose a nonempty photo or PDF up to 10 MB.");
+              return;
+            }
+            setFileError("");
+            setFile(picked);
+            uploaded.current = null;
           }} />
         <button type="button" className="icon-btn" aria-label="Attach photo or PDF" title="Attach photo or PDF"
           disabled={busy} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button>

@@ -7,8 +7,33 @@ export type AttachmentBucket = "chat-attachments" | "handover-photos";
 const documentImageMimeTypes = ["image/jpeg", "image/png"];
 const photoMimeTypes = [...documentImageMimeTypes, "image/webp"];
 const maxOriginalPhotoBytes = 2 * 1024 * 1024;
-const maxUploadPhotoBytes = 10 * 1024 * 1024;
+export const maxUploadBytes = 10 * 1024 * 1024;
+export const maxAvatarBytes = 5 * 1024 * 1024;
+export const vehiclePhotoLimit = 10;
 const maxPhotoDimension = 1600;
+
+function checkSize(file: File) {
+  if (!file.size) throw new Error("This file is empty. Choose another file.");
+  if (file.size > maxUploadBytes) throw new Error("Choose a file of 10 MB or less.");
+}
+
+async function preparePdf(file: File) {
+  checkSize(file);
+  const header = await file.slice(0, 5).text();
+  const tail = await file.slice(-1024).text();
+  if (header !== "%PDF-" || !tail.includes("%%EOF")) {
+    throw new Error("This PDF appears damaged. Export it again and retry.");
+  }
+  return file;
+}
+
+async function matchesImageType(file: File) {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const starts = (...prefix: number[]) => prefix.every((value, i) => bytes[i] === value);
+  if (file.type === "image/jpeg") return starts(255, 216, 255);
+  if (file.type === "image/png") return starts(137, 80, 78, 71, 13, 10, 26, 10);
+  return starts(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8)) === "WEBP";
+}
 
 export function isPhotoFile(file: File) {
   return file.type.startsWith("image/") ||
@@ -17,9 +42,8 @@ export function isPhotoFile(file: File) {
 
 export async function preparePhotoFile(file: File, allowedOriginalTypes = photoMimeTypes): Promise<File> {
   if (!isPhotoFile(file)) throw new Error(`“${file.name}” is not an image. Choose a photo file.`);
-  if (!file.size) throw new Error(`“${file.name}” is empty. Choose another photo file.`);
+  checkSize(file);
   const canKeepOriginal = allowedOriginalTypes.includes(file.type);
-  if (file.size <= maxOriginalPhotoBytes && canKeepOriginal) return file;
 
   const extension = file.name.split(".").pop()?.toLowerCase();
   const subtype = extension === "jpg" || extension === "jfif" ? "jpeg" : extension;
@@ -30,6 +54,7 @@ export async function preparePhotoFile(file: File, allowedOriginalTypes = photoM
     image.src = url;
     await image.decode();
     const scale = Math.min(1, maxPhotoDimension / Math.max(image.naturalWidth, image.naturalHeight));
+    if (scale === 1 && canKeepOriginal && file.size <= maxOriginalPhotoBytes && await matchesImageType(file)) return file;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
@@ -39,13 +64,12 @@ export async function preparePhotoFile(file: File, allowedOriginalTypes = photoM
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const jpeg = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
-    if (!jpeg || jpeg.type !== "image/jpeg" || !jpeg.size || jpeg.size > maxUploadPhotoBytes) {
+    if (!jpeg || jpeg.type !== "image/jpeg" || !jpeg.size || jpeg.size > maxUploadBytes) {
       throw new Error("Could not produce a JPEG within the upload limit.");
     }
     const name = file.name.replace(/\.[^.]+$/, "") || "photo";
     return new File([jpeg], `${name}.jpg`, { type: jpeg.type });
   } catch (cause) {
-    if (canKeepOriginal && file.size <= maxUploadPhotoBytes) return file;
     throw new Error(`Could not open or convert “${file.name}” in this browser. Try a JPEG, PNG, or WebP photo.`, { cause });
   } finally {
     URL.revokeObjectURL(url);
@@ -66,19 +90,27 @@ export async function uploadFile(bucket: Bucket, userId: string, file: File) {
   if (!isPhoto && !documentAccept.split(",").includes(file.type)) {
     throw new Error("Choose a supported file type.");
   }
-  const prepared = isPhoto ? await preparePhotoFile(file) : file;
-  const name = prepared.name.replace(/[^a-zA-Z0-9._-]/g, "-") || "upload";
+  const prepared = !isPhoto && file.type === "application/pdf"
+    ? await preparePdf(file)
+    : await preparePhotoFile(file, isPhoto ? photoMimeTypes : documentImageMimeTypes);
+  return storePrepared(bucket, userId, prepared);
+}
+
+async function storePrepared(bucket: Bucket, userId: string, prepared: File) {
+  if (bucket === "avatars" && prepared.size > maxAvatarBytes) throw new Error("Choose a profile photo up to 5 MB.");
+  const isPhoto = bucket === "vehicle-images" || bucket === "avatars";
+  const extension = prepared.type === "image/jpeg" ? "jpg" : prepared.type.split("/")[1];
   const prefix = bucket === "avatars" ? "vendor-logo-" : "";
   const suffix = globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Math.random().toString(36).slice(2, 10);
-  const path = `${userId}/${prefix}${Date.now()}-${suffix}-${name}`;
+  const path = `${userId}/${prefix}${Date.now()}-${suffix}.${extension}`;
   try {
     const { error } = await supabase.storage
       .from(bucket)
-      .upload(path, prepared, { contentType: prepared.type });
+      .upload(path, prepared, { contentType: prepared.type, cacheControl: isPhoto ? "86400" : "0" });
     if (error) throw error;
   } catch (cause) {
     if (!isPhoto) throw cause;
-    throw new Error(`Could not upload “${file.name}”. Please try again.`, { cause });
+    throw new Error(`Could not upload “${prepared.name}”. Please try again.`, { cause });
   }
   return path;
 }
@@ -89,11 +121,16 @@ export function resolveVehiclePhotoUrl(url: string) {
 }
 
 export async function uploadVehiclePhotos(userId: string, files: File[]): Promise<string[]> {
+  if (files.length > vehiclePhotoLimit) throw new Error(`Choose up to ${vehiclePhotoLimit} photos at a time.`);
+  files.forEach(checkSize);
+  // Validate the whole selection first. The vendor may not have storage delete permission.
+  const prepared: File[] = [];
+  for (const file of files) prepared.push(await preparePhotoFile(file));
   const bucket = supabase.storage.from("vehicle-images");
   const paths: string[] = [];
   try {
-    for (const file of files) {
-      paths.push(await uploadFile("vehicle-images", userId, file));
+    for (const file of prepared) {
+      paths.push(await storePrepared("vehicle-images", userId, file));
     }
     return paths.map((path) => bucket.getPublicUrl(path).data.publicUrl);
   } catch (error) {
@@ -134,10 +171,11 @@ export async function submitDocument(
   docType: string,
   vehicleId?: string,
 ) {
-  const prepared = file.type !== "application/pdf" && isPhotoFile(file)
-    ? await preparePhotoFile(file, documentImageMimeTypes)
-    : file;
-  const path = await uploadFile("kyc-documents", userId, prepared);
+  const pdf = file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name));
+  const prepared = pdf
+    ? await preparePdf(file.type ? file : new File([file], file.name, { type: "application/pdf" }))
+    : await preparePhotoFile(file, documentImageMimeTypes);
+  const path = await storePrepared("kyc-documents", userId, prepared);
   const { error, status } = await supabase.rpc("submit_kyc_document", {
     p_doc_type: docType,
     p_file_path: path,
@@ -165,14 +203,13 @@ export async function viewPrivateFile(bucket: "kyc-documents" | "incident-eviden
 export async function uploadAttachment(bucket: AttachmentBucket, userId: string, parentId: string, file: File) {
   const pdf = bucket === "chat-attachments" &&
     (file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name)));
-  const prepared = pdf ? file : await preparePhotoFile(file);
-  if (!prepared.size || prepared.size > 10 * 1024 * 1024) throw new Error("Choose a file up to 10 MB.");
+  const prepared = pdf ? await preparePdf(file) : await preparePhotoFile(file);
   const type = pdf ? "application/pdf" : prepared.type;
   const extension = pdf ? "pdf" : type === "image/jpeg" ? "jpg" : type.split("/")[1];
   const base = prepared.name.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 100);
   const safeName = `${crypto.randomUUID().slice(0, 8)}_${base || "attachment"}.${extension}`;
   const path = `${userId}/${parentId}/${Date.now()}_${safeName}`;
-  const { error } = await supabase.storage.from(bucket).upload(path, prepared, { contentType: type });
+  const { error } = await supabase.storage.from(bucket).upload(path, prepared, { contentType: type, cacheControl: "0" });
   if (error) throw error;
   return path;
 }
@@ -186,13 +223,14 @@ export function getAttachmentUrl(bucket: AttachmentBucket, path: string, userId:
   const saved = attachmentUrls.get(key);
   if (saved && saved.expires > now) return saved.url;
   for (const [id, entry] of attachmentUrls) if (entry.expires <= now) attachmentUrls.delete(id);
+  if (attachmentUrls.size >= 128) attachmentUrls.delete(attachmentUrls.keys().next().value!);
   const url = supabase.storage.from(bucket).createSignedUrl(path, 3600).then(({ data, error }) => {
-    if (error) {
-      attachmentUrls.delete(key);
-      throw error;
-    }
+    if (error) throw error;
     return data.signedUrl;
   });
   attachmentUrls.set(key, { expires: now + 59 * 60_000, url });
+  void url.catch(() => {
+    if (attachmentUrls.get(key)?.url === url) attachmentUrls.delete(key);
+  });
   return url;
 }

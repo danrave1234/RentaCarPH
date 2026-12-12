@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { IconRosetteDiscountCheck as BadgeCheck, IconBuildingCommunity as Building2, IconFileText as FileText, IconPencil as Pencil, IconBuildingStore as Store, IconUpload as Upload } from "@tabler/icons-react";
 import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getDocuments } from "@/lib/queries";
-import { documentAccept, photoAccept, saveVendorLogo, submitDocument, viewPrivateFile } from "@/lib/storage";
+import { documentAccept, maxAvatarBytes, photoAccept, saveVendorLogo, submitDocument, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
 import { useAccount, useSession } from "./session";
 import { useRows, useLive, DataView } from "./live-data";
@@ -83,6 +83,7 @@ export function Profile() {
   const logoInput = useRef<HTMLInputElement>(null);
   const permitInput = useRef<HTMLInputElement>(null);
   const [logo, setLogo] = useState<File | null>(null);
+  const [logoError, setLogoError] = useState("");
   const docs = useRows(getDocuments, vendor.id, "verification_documents");
   const latestPermit = docs.data?.find((d) => d.doc_type === "business_permit");
   const replacing = latestPermit?.status === "rejected";
@@ -122,8 +123,15 @@ export function Profile() {
         </div>
         <input type="file" ref={logoInput} hidden accept={photoAccept}
           onChange={(e) => {
-            setLogo(e.target.files?.[0] ?? null);
+            const picked = e.target.files?.[0];
             e.target.value = "";
+            if (!picked) return;
+            if (!picked.size || picked.size > maxAvatarBytes) {
+              setLogoError("Choose a nonempty photo up to 5 MB.");
+              return;
+            }
+            setLogoError("");
+            setLogo(picked);
           }}
         />
         <div className="profile-photo-upload">
@@ -131,7 +139,8 @@ export function Profile() {
             <Upload size={16} />
             {vendor.logo_url ? "Change Photo" : "Upload Photo"}
           </button>
-          <small id="profile-photo-size">Recommended: 512 × 512 px (1:1)</small>
+          <small id="profile-photo-size">512 × 512 px recommended · 5 MB max</small>
+          {logoError && <Alert>{logoError}</Alert>}
         </div>
         <button className="btn" onClick={() => setEditing(true)}>
           <Pencil size={16} />
@@ -187,7 +196,7 @@ export function Profile() {
               });
             }}
           >
-            <Field label="Business permit (JPEG, PNG, or PDF)">
+            <Field label="Business permit (JPEG, PNG, or PDF up to 10 MB)">
               <input
                 ref={permitInput}
                 type="file"
