@@ -200,49 +200,50 @@ class BrowseScreen extends StatelessWidget {
     );
   }
 
-  Widget _results(BrowseViewModel vm, List<Vehicle> cars, int columns) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            '${cars.length} Vehicles Found',
-            style: const TextStyle(color: muted),
+  Widget _results(
+    BrowseViewModel vm,
+    List<Vehicle> cars,
+    int columns,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        cars.length == 1 ? '1 Vehicle Found' : '${cars.length} Vehicles Found',
+        style: const TextStyle(color: muted),
+      ),
+      gap,
+      if (cars.isEmpty)
+        FeedbackState(
+          vm.savedOnly
+              ? 'No saved vehicles match your search.'
+              : 'No vehicles match. Try different dates or filters.',
+          icon: vm.savedOnly ? TablerIcons.heart : TablerIcons.zoom_cancel,
+          retry: vm.filters == anyFilters ? null : () => vm.apply(anyFilters),
+          retryLabel: 'Clear filters',
+        ),
+      for (var start = 0; start < cars.length; start += columns)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var column = 0; column < columns; column++) ...[
+                if (column > 0) const SizedBox(width: 14),
+                Expanded(
+                  child: start + column < cars.length
+                      ? VehicleCard(
+                          cars[start + column],
+                          key: ValueKey(cars[start + column].id),
+                          filteredByDates: vm.filterByDates,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ],
           ),
-          gap,
-          if (cars.isEmpty)
-            FeedbackState(
-              vm.savedOnly
-                  ? 'No saved vehicles match your search.'
-                  : 'No vehicles match. Try different dates or filters.',
-              icon: vm.savedOnly ? TablerIcons.heart : TablerIcons.zoom_cancel,
-              retry: vm.filters == anyFilters
-                  ? null
-                  : () => vm.apply(anyFilters),
-              retryLabel: 'Clear filters',
-            ),
-          for (var start = 0; start < cars.length; start += columns)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var column = 0; column < columns; column++) ...[
-                    if (column > 0) const SizedBox(width: 14),
-                    Expanded(
-                      child: start + column < cars.length
-                          ? VehicleCard(
-                              cars[start + column],
-                              key: ValueKey(cars[start + column].id),
-                              filteredByDates: vm.filterByDates,
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-        ],
-      );
+        ),
+    ],
+  );
 }
 
 class _SavedResults extends StatelessWidget {

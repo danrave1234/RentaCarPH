@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { IconArrowRight as ArrowRight, IconCar as CarFront, IconInbox as Inbox, IconX as X } from "@tabler/icons-react";
 import { getStatusTone, formatStatusLabel } from "@rentacarph/shared";
@@ -202,14 +202,19 @@ export function Modal({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
+  // Close while the dialog is still attached so focus can return to its opener.
+  useLayoutEffect(() => {
     const el = dialog.current;
+    const opener = document.activeElement;
     const previous = document.body.style.overflow;
     el?.showModal();
     document.body.style.overflow = "hidden";
     return () => {
       el?.close();
       document.body.style.overflow = previous;
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) {
+        opener.focus({ preventScroll: true });
+      }
     };
   }, []);
   return (

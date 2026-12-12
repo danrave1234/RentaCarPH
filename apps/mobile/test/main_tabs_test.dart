@@ -151,6 +151,14 @@ class _Vehicles extends VehicleRepository {
   }) async => [
     if (filters == anyFilters)
       for (var i = 0; i < 3; i++) testVehicle('$i', featured: i == 0),
+    if (filters.transmission == 'Manual' && filters.fuel == 'Diesel')
+      Vehicle.fromJson({
+        ...testVehicleRow('hiace'),
+        'model': 'Hiace',
+        'category': 'Van',
+        'transmission': 'Manual',
+        'fuel_type': 'Diesel',
+      }),
   ];
 
   @override
@@ -750,6 +758,28 @@ void main() {
     );
   }
 
+  testWidgets('one manual diesel van uses the singular Browse label', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    final browse = tester
+        .element(find.byType(RentalDates))
+        .read<BrowseViewModel>();
+    browse.dates(DateTime(2026, 12, 13), DateTime(2026, 12, 14));
+    browse.apply((
+      min: null,
+      max: null,
+      seats: null,
+      transmission: 'Manual',
+      fuel: 'Diesel',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('1 Vehicle Found'), findsOneWidget);
+    expect(find.text('Toyota Hiace'), findsOneWidget);
+  });
+
   testWidgets('empty Browse clears only the advanced filters', (tester) async {
     final router = await pumpTabs(tester);
     router.go('/browse');
@@ -871,7 +901,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(chip);
     await tester.pumpAndSettle();
-    expect(find.text('1 Vehicles Found'), findsOneWidget);
+    expect(find.text('1 Vehicle Found'), findsOneWidget);
+    expect(find.text('1 Vehicles Found'), findsNothing);
     expect(find.byTooltip('Remove from saved vehicles'), findsOneWidget);
     vm.dates(vm.pickup, vm.end);
     await tester.pumpAndSettle();
