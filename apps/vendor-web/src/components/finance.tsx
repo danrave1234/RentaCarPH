@@ -14,6 +14,7 @@ import {
   IconWallet as Wallet,
 } from "@tabler/icons-react";
 import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@rentacarph/shared";
+import { cebuDateKey } from "@/lib/cebu-time";
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
 import { useRows, DataView } from "./live-data";
@@ -251,13 +252,23 @@ export function Reports() {
   const { vendor } = useAccount();
   const payments = useRows(getPayments, vendor.id, "payments");
   const bookings = useRows(getBookings, vendor.id, "bookings");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const invalidRange = Boolean(from && to && from > to);
+  const period = [from && `From ${from}`, to && `Through ${to}`].filter(Boolean).join(" · ") || "All time";
+
+  function inRange(timestamp: string) {
+    const day = cebuDateKey(timestamp);
+    return (!from || day >= from) && (!to || day <= to);
+  }
+
   return (
     <DataView resource={payments} skeleton={<ReportSkeleton />}>
       {(all) => (
         <DataView resource={bookings} skeleton={<ReportSkeleton />}>
           {(reservations) => {
-            const report = reportData(all);
-            const completed = reservations.filter((b) => b.status === "completed").length;
+            const report = reportData(all.filter((payment) => inRange(payment.paid_at ?? payment.created_at)));
+            const completed = reservations.filter((b) => b.status === "completed" && inRange(b.return_at)).length;
             function exportReport() {
               downloadCsv(
                 "vendor-earnings.csv",
@@ -297,18 +308,34 @@ export function Reports() {
                 <div className="page-heading">
                   <div>
                     <h2>Earnings report</h2>
-                    <p>{vendor.business_name} · All time · Paid transactions</p>
+                    <p>{vendor.business_name} · {period} · Paid transactions and completed returns</p>
                   </div>
                   <div className="actions no-print">
-                    <button className="btn" onClick={exportReport}>
+                    <button className="btn" onClick={exportReport} disabled={invalidRange}>
                       <Download size={17} />
                       Export CSV
                     </button>
-                    <button className="btn primary" onClick={() => window.print()}>
+                    <button className="btn primary" onClick={() => window.print()} disabled={invalidRange}>
                       <Printer size={17} />
                       Print / Save PDF
                     </button>
                   </div>
+                </div>
+                <div className="card no-print">
+                  <div className="filters">
+                    <label className="field">
+                      From
+                      <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      To
+                      <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+                    </label>
+                    {(from || to) && (
+                      <button className="btn" onClick={() => { setFrom(""); setTo(""); }}>Clear dates</button>
+                    )}
+                  </div>
+                  {invalidRange && <p role="alert">The end date must be on or after the start date.</p>}
                 </div>
                 <div className="metric-grid">
                   <Metric
@@ -330,7 +357,7 @@ export function Reports() {
                     <span className="muted">Gross revenue (PHP)</span>
                   </div>
                   {report.rows.length === 0 ? (
-                    <Empty title="No paid rentals yet" />
+                    <Empty title={from || to ? "No paid rentals in this date range" : "No paid rentals yet"} />
                   ) : (
                     <div className="chart">
                       {report.rows.map((r) => (

@@ -2,8 +2,8 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { IconAlertCircle as CircleAlert, IconFileText as FileText, IconPlus as Plus } from "@tabler/icons-react";
-import { formatDateShort, formatStatusLabel } from "@rentacarph/shared";
+import { IconAlertCircle as CircleAlert, IconDownload as Download, IconFileText as FileText, IconPlus as Plus, IconRefresh as Refresh } from "@tabler/icons-react";
+import { downloadCsv, formatDateShort, formatStatusLabel } from "@rentacarph/shared";
 import { getBookings, getIncidents, getVehicles, vehicleName } from "@/lib/queries";
 import { documentAccept, isDefinitiveWriteRejection, uploadFile, viewPrivateFile } from "@/lib/storage";
 import { supabase } from "@/lib/supabase";
@@ -139,8 +139,12 @@ function IncidentList() {
   const vehicle = params.get("vehicle") || "";
   const booking = params.get("booking") || "";
   const { vendor } = useAccount();
+  const { refresh } = useLive();
   const reports = useRows(getIncidents, vendor.id, "incident_reports");
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [type, setType] = useState("");
+  const [status, setStatus] = useState("");
   function closeForm() {
     setOpen(false);
     if (vehicle || booking) {
@@ -158,57 +162,100 @@ function IncidentList() {
           <h2>Incident reports</h2>
           <p>Report vehicle issues and follow their review status.</p>
         </div>
-        <button className="btn primary" onClick={() => setOpen(true)}>
-          <Plus size={17} />
-          Report Incident / Maintenance
-        </button>
+        <div className="actions">
+          <button className="btn" onClick={() => refresh("incident_reports")}>
+            <Refresh size={17} /> Refresh reports
+          </button>
+          <button className="btn primary" onClick={() => setOpen(true)}>
+            <Plus size={17} /> Report Incident / Maintenance
+          </button>
+        </div>
       </div>
       {error && <Alert>{error}</Alert>}
       <DataView resource={reports} skeleton={<FeedSkeleton rows={4} />}>
-        {(rows) => (
-          <section className="card">
-            {!rows.length ? (
-              <Empty title="No incidents reported" icon={CircleAlert} />
-            ) : (
-              rows.map((r) => (
-                <article className="incident" key={r.id}>
-                  <span className="icon-box">
-                    <CircleAlert size={20} />
-                  </span>
-                  <div className="grow">
-                    <div className="spread">
-                      <span className="overline">
-                        {r.report_ref} · {formatStatusLabel(r.report_type)}
-                      </span>
-                      <Status value={r.status} />
-                    </div>
-                    <h3>{r.title}</h3>
-                    <p className="pre-line">{r.details}</p>
-                    <small>
-                      {vehicleName(r.vehicle)} · {r.vehicle?.plate_number}{" "}
-                      {r.booking && " · " + r.booking.booking_ref} · {formatDateShort(r.created_at)}
-                    </small>
-                    {r.admin_notes && (
-                      <p>
-                        <b>Review notes</b> {r.admin_notes}
-                      </p>
-                    )}
-                    {r.evidence_urls.map((path, i) => (
-                      <button
-                        className="text-btn"
-                        key={path}
-                        onClick={() => void run(() => viewPrivateFile("incident-evidence", path))}
-                      >
-                        <FileText size={15} />
-                        View evidence {i + 1}
-                      </button>
+        {(reports) => {
+          const term = search.trim().toLowerCase();
+          const rows = reports.filter((report) => (
+            (!type || report.report_type === type) &&
+            (!status || report.status === status) &&
+            [report.report_ref, report.title, vehicleName(report.vehicle), report.vehicle?.plate_number]
+              .some((text) => text?.toLowerCase().includes(term))
+          ));
+          function exportIncidents() {
+            downloadCsv("vendor-incident-reports.csv", ["Report", "Type", "Title", "Vehicle", "Date", "Status"], rows.map((report) => [
+              report.report_ref, formatStatusLabel(report.report_type), report.title,
+              vehicleName(report.vehicle), report.created_at, formatStatusLabel(report.status),
+            ].map((cell) => /^\s*[=+@-]|^[\t\r\n]/.test(cell) ? "'" + cell : cell)));
+          }
+          return (
+            <section className="card">
+              <div className="filters">
+                <Field label="Search incidents">
+                  <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+                </Field>
+                <Field label="Report type">
+                  <select value={type} onChange={(event) => setType(event.target.value)}>
+                    <option value="">All report types</option>
+                    {[...new Set(reports.map((report) => report.report_type))].sort().map((value) => (
+                      <option key={value} value={value}>{formatStatusLabel(value)}</option>
                     ))}
-                  </div>
-                </article>
-              ))
-            )}
-          </section>
-        )}
+                  </select>
+                </Field>
+                <Field label="Status">
+                  <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                    <option value="">All statuses</option>
+                    {[...new Set(reports.map((report) => report.status))].sort().map((value) => (
+                      <option key={value} value={value}>{formatStatusLabel(value)}</option>
+                    ))}
+                  </select>
+                </Field>
+                <button className="btn" onClick={exportIncidents} disabled={!rows.length}>
+                  <Download size={17} /> Export incidents CSV
+                </button>
+              </div>
+              {!rows.length ? (
+                <Empty title={reports.length ? "No incidents match these filters" : "No incidents reported"} icon={CircleAlert} />
+              ) : (
+                rows.map((r) => (
+                  <article className="incident" key={r.id}>
+                    <span className="icon-box">
+                      <CircleAlert size={20} />
+                    </span>
+                    <div className="grow">
+                      <div className="spread">
+                        <span className="overline">
+                          {r.report_ref} · {formatStatusLabel(r.report_type)}
+                        </span>
+                        <Status value={r.status} />
+                      </div>
+                      <h3>{r.title}</h3>
+                      <p className="pre-line">{r.details}</p>
+                      <small>
+                        {vehicleName(r.vehicle)} · {r.vehicle?.plate_number}{" "}
+                        {r.booking && " · " + r.booking.booking_ref} · {formatDateShort(r.created_at)}
+                      </small>
+                      {r.admin_notes && (
+                        <p>
+                          <b>Review notes</b> {r.admin_notes}
+                        </p>
+                      )}
+                      {r.evidence_urls.map((path, i) => (
+                        <button
+                          className="text-btn"
+                          key={path}
+                          onClick={() => void run(() => viewPrivateFile("incident-evidence", path))}
+                        >
+                          <FileText size={15} />
+                          View evidence {i + 1}
+                        </button>
+                      ))}
+                    </div>
+                  </article>
+                ))
+              )}
+            </section>
+          );
+        }}
       </DataView>
       {(open || vehicle || booking) && (
         <ReportForm key={vehicle + "/" + booking} initialVehicle={vehicle} initialBooking={booking} close={closeForm} />

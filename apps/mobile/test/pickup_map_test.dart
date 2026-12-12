@@ -1,15 +1,11 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter_tabler_icons/flutter_tabler_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:google_maps_flutter_platform_interface/google_maps_flutter_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rentacarph_mobile/core/cache/query_cache.dart';
-import 'package:rentacarph_mobile/core/config/module_status.dart';
-import 'package:rentacarph_mobile/core/widgets/under_construction.dart';
 import 'package:rentacarph_mobile/data/models/booked_date_range.dart';
 import 'package:rentacarph_mobile/data/models/booking_model.dart';
 import 'package:rentacarph_mobile/data/models/profile_model.dart';
@@ -357,8 +353,6 @@ void main() {
   testWidgets(
     'vehicle photos open a swipeable zoom viewer and reviews show vendor replies',
     (tester) async {
-      ModuleStatus.reviewsUnderConstruction = false;
-      addTearDown(() => ModuleStatus.reviewsUnderConstruction = true);
       final repo = _VehicleDetails(
         images: [
           'https://example.test/car-front.jpg',
@@ -446,77 +440,6 @@ void main() {
       expect(find.text('Thanks for renting!'), findsOneWidget);
     },
   );
-
-  testWidgets('vehicle reviews open the under construction screen', (
-    tester,
-  ) async {
-    expect(ModuleStatus.reportsUnderConstruction, isTrue);
-    expect(ModuleStatus.incidentsUnderConstruction, isTrue);
-    expect(ModuleStatus.reviewsUnderConstruction, isTrue);
-
-    final router = GoRouter(
-      initialLocation: '/vehicle',
-      routes: [
-        GoRoute(
-          path: '/vehicle',
-          builder: (_, _) => const VehicleDetailScreen('car'),
-        ),
-        GoRoute(
-          path: '/reviews',
-          builder: (_, _) =>
-              const UnderConstructionScreen(title: 'Customer Reviews'),
-        ),
-        GoRoute(
-          path: '/home',
-          builder: (_, _) => const Scaffold(body: Text('Home')),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<VehicleRepository>.value(value: _VehicleDetails()),
-          ChangeNotifierProvider(create: (_) => AccountViewModel()),
-          ...headerActionProviders(),
-        ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    final card = find.byType(UnderConstructionCard);
-    await tester.scrollUntilVisible(
-      card,
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .last,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Reviews'), findsOneWidget);
-    expect(find.text('Under Construction'), findsOneWidget);
-    expect(find.byIcon(TablerIcons.barrier_block), findsOneWidget);
-    await tester.tap(find.text('Customer Reviews'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(UnderConstructionScreen), findsOneWidget);
-    expect(find.text('Customer Reviews'), findsOneWidget);
-    expect(find.text('Under Construction'), findsOneWidget);
-    expect(find.byIcon(TablerIcons.barrier_block), findsOneWidget);
-    await tester.tap(find.text('Go Back'));
-    await tester.pumpAndSettle();
-    expect(card, findsOneWidget);
-
-    router.go('/reviews');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Go Back'));
-    await tester.pumpAndSettle();
-    expect(find.text('Home'), findsOneWidget);
-  });
 
   for (final lite in [false, true]) {
     testWidgets('PickupMap configures touch and zoom for liteMode=$lite', (

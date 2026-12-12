@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/config/module_status.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/curved_crimson_header.dart';
@@ -14,7 +13,6 @@ import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
-import '../../../core/widgets/under_construction.dart';
 import '../../../core/widgets/vehicle_card.dart';
 import '../../../data/models/booked_date_range.dart';
 import '../../../data/models/chat_model.dart';
@@ -182,39 +180,28 @@ class _VehicleDetailScreenState extends State<VehicleDetailScreen> {
                     label: const Text('Get Directions'),
                   ),
                   gap,
-                  if (ModuleStatus.reviewsUnderConstruction) ...[
-                    const SectionTitle('Reviews'),
-                    UnderConstructionCard(
-                      title: 'Customer Reviews',
-                      subtitle:
-                          'Customer reviews and ratings will be available in '
-                          'an upcoming milestone.',
-                      onTap: () => GoRouter.maybeOf(context)?.push('/reviews'),
-                    ),
-                  ] else ...[
-                    SectionTitle('Reviews (${v.reviewCount})'),
-                    FutureBuilder(
-                      future: reviews,
-                      initialData: context
-                          .read<VehicleRepository>()
-                          .cache
-                          .peek<List<Json>>('reviews:${widget.id}'),
-                      builder: (_, snap) => AsyncContent(
-                        snap,
-                        (rows) => Column(
-                          children: [
-                            if (rows.isEmpty)
-                              const FeedbackState(
-                                'No written reviews available.',
-                                icon: TablerIcons.star,
-                              ),
-                            for (final r in rows) _Review(r),
-                          ],
-                        ),
-                        retry: () => setState(load),
+                  SectionTitle('Reviews (${v.reviewCount})'),
+                  FutureBuilder(
+                    future: reviews,
+                    initialData: context
+                        .read<VehicleRepository>()
+                        .cache
+                        .peek<List<Json>>('reviews:${widget.id}'),
+                    builder: (_, snap) => AsyncContent(
+                      snap,
+                      (rows) => Column(
+                        children: [
+                          if (rows.isEmpty)
+                            const FeedbackState(
+                              'No written reviews available.',
+                              icon: TablerIcons.star,
+                            ),
+                          for (final r in rows) _Review(r),
+                        ],
                       ),
+                      retry: () => setState(load),
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
