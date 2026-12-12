@@ -130,7 +130,9 @@ class _ChatDb extends SupabaseService {
 }
 
 class _Vehicles extends VehicleRepository {
-  _Vehicles(QueryCache cache, this.ranges) : super(_Db(), cache);
+  _Vehicles(QueryCache cache, this.ranges, {this.count = 3})
+    : super(_Db(), cache);
+  final int count;
   final List<BookedDateRange> ranges;
   @override
   Future<List<BookedDateRange>> bookedRanges(
@@ -150,7 +152,7 @@ class _Vehicles extends VehicleRepository {
     SearchFilters filters = anyFilters,
   }) async => [
     if (filters == anyFilters)
-      for (var i = 0; i < 3; i++) testVehicle('$i', featured: i == 0),
+      for (var i = 0; i < count; i++) testVehicle('$i', featured: i == 0),
     if (filters.transmission == 'Manual' && filters.fuel == 'Diesel')
       Vehicle.fromJson({
         ...testVehicleRow('hiace'),
@@ -244,11 +246,12 @@ void main() {
     WidgetTester tester, {
     _Auth? auth,
     ChatNotificationRepository? chatRepository,
+    int vehicleCount = 3,
     List<BookedDateRange> ranges = const [],
   }) async {
     final session = _Session(),
         cache = QueryCache(),
-        vehicles = _Vehicles(cache, ranges);
+        vehicles = _Vehicles(cache, ranges, count: vehicleCount);
     final router = renterRouter(session, clock: tester.binding.clock.now);
     addTearDown(() {
       router.dispose();
@@ -879,10 +882,13 @@ void main() {
     await tester.pumpAndSettle();
     final vm = tester.element(find.byType(RentalDates)).read<BrowseViewModel>();
     final datedKey = vm.queryKey;
+    expect(find.text('Available Vehicles'), findsOneWidget);
     expect(find.text('1 day'), findsOneWidget);
     await tester.tap(find.text('Any dates'));
     await tester.pumpAndSettle();
     expect(vm.filterByDates, isFalse);
+    expect(find.text('All Vehicles'), findsOneWidget);
+    expect(find.text('Available Vehicles'), findsNothing);
     expect(vm.queryKey, isNot(datedKey));
     expect(find.byType(RentalDates), findsNothing);
 
@@ -907,6 +913,7 @@ void main() {
     vm.dates(vm.pickup, vm.end);
     await tester.pumpAndSettle();
     expect(vm.filterByDates, isTrue);
+    expect(find.text('Available Vehicles'), findsOneWidget);
     expect(vm.queryKey, datedKey);
   });
 
@@ -938,6 +945,31 @@ void main() {
       );
     },
   );
+
+  testWidgets('Browse builds a small window of a 100 vehicle fleet', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester, vehicleCount: 100);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    expect(find.text('100 Vehicles Found'), findsOneWidget);
+    final cards = find.byType(VehicleCard);
+    expect(cards.evaluate().length, inInclusiveRange(1, 15));
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('16')),
+      500,
+      scrollable: list,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('16')), findsOneWidget);
+    expect(cards.evaluate().length, lessThan(20));
+  });
 
   testWidgets('Browse lays out one, two, or three vehicles per row', (
     tester,

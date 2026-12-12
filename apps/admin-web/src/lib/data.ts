@@ -145,7 +145,7 @@ export const loadPayments = () =>
     client()
       .from("payments")
       .select(
-        "*,booking:bookings(booking_ref,vehicle:vehicles(brand,model)),vendor:vendors(business_name),renter:profiles!payments_renter_id_fkey(full_name)",
+        "id,payment_ref,method,status,amount,platform_commission,vendor_net,created_at,paid_at,refunded_at,booking:bookings(booking_ref),vendor:vendors(business_name),renter:profiles!payments_renter_id_fkey(full_name)",
       )
       .order("created_at", { ascending: false })
       .order("id"),

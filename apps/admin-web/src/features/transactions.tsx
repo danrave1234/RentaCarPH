@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { IconCash as Banknote, IconDownload as Download, IconBuildingBank as Landmark, IconRotate as RotateCcw, IconWallet as Wallet } from "@tabler/icons-react";
 import {
-  formatDateShort,
+  ledgerEventColumns,
+  ledgerEvents,
+  paymentStatuses,
   formatDateTimeShort,
   ledgerPayment,
   formatPHP,
@@ -32,7 +34,6 @@ import {
   Select,
 } from "@/components/ui";
 
-const paymentStatuses = ["paid", "pending", "refunded", "failed"];
 const methods: Record<string, string> = {
   gcash: "GCash",
   maya: "Maya",
@@ -49,27 +50,28 @@ export default function Transactions() {
     [refundNotice, setRefundNotice] = useState(""),
     [target, setTarget] = useState<Payment | null>(null);
   const [status, setStatus] = useQueryParam("status", paymentStatuses);
-  const rows = data.filter(
+  const rows = useMemo(() => data.filter(
     (p) =>
       (!method || p.method === method) &&
       (!status || p.status === status) &&
-      matches(
+      (!query || matches(
         query,
         p.payment_ref,
         p.booking?.booking_ref,
         p.vendor?.business_name,
         p.renter?.full_name,
-      ),
-  );
-  const ledger = rows.map(ledgerPayment);
-  const paid = data.filter((p) => p.status === "paid"),
-    refunded = data.filter((p) => p.status === "refunded");
-  const totals = [
-    paid.reduce((s, p) => s + p.amount, 0),
-    paid.reduce((s, p) => s + p.platform_commission, 0),
-    paid.reduce((s, p) => s + p.vendor_net, 0),
-    refunded.reduce((s, p) => s + p.amount, 0),
-  ];
+      )),
+  ).map(ledgerPayment), [data, method, status, query]);
+  const totals = useMemo(() => data.reduce((sums, p) => {
+    if (p.status === "paid") {
+      sums[0] += p.amount;
+      sums[1] += p.platform_commission;
+      sums[2] += p.vendor_net;
+    } else if (p.status === "refunded") {
+      sums[3] += p.amount;
+    }
+    return sums;
+  }, [0, 0, 0, 0]), [data]);
   const csv = () =>
     exportRows(
       "RentaCarPH-transactions",
@@ -83,11 +85,9 @@ export default function Transactions() {
         "Commission (PHP)",
         "Vendor payout (PHP)",
         "Status",
-        "Date",
-        "Refund amount (PHP)",
-        "Refunded at (ISO 8601)",
+        ...ledgerEventColumns,
       ],
-      ledger.map((p) => [
+      rows.map((p) => [
         p.payment_ref,
         p.booking?.booking_ref,
         p.vendor?.business_name,
@@ -97,9 +97,7 @@ export default function Transactions() {
         p.platform_commission,
         p.vendor_net,
         p.status,
-        p.paid_at ?? p.created_at,
-        p.refundAmount,
-        p.refunded_at,
+        ...ledgerEvents(p),
       ]),
     );
   return (
@@ -160,7 +158,7 @@ export default function Transactions() {
             all="All statuses"
             value={status}
             change={setStatus}
-            options={paymentStatuses}
+            options={[...paymentStatuses]}
           />
         </div>
         <Notice error={source.error} retry={source.refresh} />
@@ -168,12 +166,12 @@ export default function Transactions() {
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
-            rows={ledger}
+            rows={rows}
             filterKey={[query, method, status].join("|")}
             heads={[
               "Payment / Booking",
               "Renter / Vendor",
-              "Date",
+              "Payment timeline (Cebu)",
               "Method",
               "Gross Amount",
               "Commission",
@@ -191,7 +189,10 @@ export default function Transactions() {
                   <strong>{p.renter?.full_name}</strong>
                   <small>{p.vendor?.business_name}</small>
                 </td>
-                <td>{formatDateShort(p.paid_at ?? p.created_at)}</td>
+                <td>
+                  {p.paid_at ? "Paid" : "Created"} {formatDateTimeShort(p.paid_at ?? p.created_at)}
+                  {p.refunded_at && <small>Refunded {formatDateTimeShort(p.refunded_at)}</small>}
+                </td>
                 <td>{methods[p.method] ?? p.method}</td>
                 <td>
                   {formatPHP(p.amount, true)}
@@ -201,7 +202,6 @@ export default function Transactions() {
                 <td>{formatPHP(p.vendor_net, true)}</td>
                 <td>
                   <Pill value={p.status} />
-                  {p.refunded_at && <small>{formatDateTimeShort(p.refunded_at)} (Cebu)</small>}
                 </td>
                 <td>
                   {p.status === "paid" ? (

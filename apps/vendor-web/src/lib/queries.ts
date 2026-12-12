@@ -42,7 +42,7 @@ export const getPayments = (id: string) =>
     supabase
       .from("payments")
       .select(
-        "*, booking:bookings(booking_ref,vehicle_id,vehicle:vehicles(brand,model,plate_number))",
+        "id,payment_ref,method,status,amount,platform_commission,vendor_net,created_at,paid_at,refunded_at,booking:bookings(booking_ref,vehicle_id,vehicle:vehicles(brand,model,plate_number))",
       )
       .eq("vendor_id", id)
       .order("created_at", { ascending: false })

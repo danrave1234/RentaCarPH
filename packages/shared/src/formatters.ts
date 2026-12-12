@@ -1,10 +1,10 @@
+const wholePesos = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
+const pesosWithCents = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function formatPHP(amount: number | string | null | undefined, withDecimals = false): string {
   const num = Number(amount ?? 0);
   if (!Number.isFinite(num)) return withDecimals ? "₱0.00" : "₱0";
-  return `₱${num.toLocaleString("en-PH", {
-    minimumFractionDigits: withDecimals ? 2 : 0,
-    maximumFractionDigits: withDecimals ? 2 : 0,
-  })}`;
+  return `₱${(withDecimals ? pesosWithCents : wholePesos).format(num)}`;
 }
 
 export function formatDays(days: number): string {
@@ -12,35 +12,29 @@ export function formatDays(days: number): string {
 }
 
 const cebuZone = "Asia/Manila";
+const dateOptions = { timeZone: cebuZone, month: "short", day: "numeric", year: "numeric" } as const;
+const shortDate = new Intl.DateTimeFormat("en-US", dateOptions);
+const shortDateTime = new Intl.DateTimeFormat("en-US", { ...dateOptions, hour: "numeric", minute: "2-digit" });
 
 export function formatDateShort(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { timeZone: cebuZone, month: "short", day: "numeric", year: "numeric" });
+  return shortDate.format(d);
 }
 
 export function formatDateTimeShort(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-US", {
-    timeZone: cebuZone,
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return shortDateTime.format(d);
 }
 
 export function formatDateRange(startIso: string, endIso: string): string {
   const s = new Date(startIso);
   const e = new Date(endIso);
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "—";
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: cebuZone, month: "short", day: "numeric", year: "numeric",
-  }).formatRange(s, e);
+  return shortDate.formatRange(s, e);
 }
 
 export function formatRelativeTime(iso: string | null | undefined): string {

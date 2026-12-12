@@ -46,8 +46,8 @@ class BrowseScreen extends StatelessWidget {
             >= 600 => 2,
             _ => 1,
           };
-          return ListView(
-            padding: responsivePadding(context),
+          final controls = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Wrap(
                 spacing: 8,
@@ -154,7 +154,7 @@ class BrowseScreen extends StatelessWidget {
                             size: 16,
                             color: c == vm.category ? Colors.white : crimson,
                           ),
-                          label: Text(c ?? 'All Vehicles'),
+                          label: Text(c ?? 'All categories'),
                           selected: c == vm.category,
                           showCheckmark: false,
                           side: BorderSide(
@@ -173,38 +173,63 @@ class BrowseScreen extends StatelessWidget {
                 ),
               ),
               gap,
-              const SectionTitle('Available Vehicles'),
-              FutureBuilder(
-                future: vm.results,
-                initialData: vm.cachedResults,
-                builder: (_, s) => AsyncContent(
-                  s,
-                  (cars) => vm.savedOnly
-                      ? _SavedResults(
-                          repository: vm.repository,
-                          builder: (ids) => _results(
-                            vm,
-                            cars.where((car) => ids.contains(car.id)).toList(),
-                            columns,
-                          ),
-                        )
-                      : _results(vm, cars, columns),
-                  skeleton: const VehicleCardSkeleton(),
-                  retry: vm.reload,
-                ),
+              SectionTitle(
+                vm.filterByDates ? 'Available Vehicles' : 'All Vehicles',
               ),
             ],
+          );
+          final favorites = vm.savedOnly
+              ? vm.repository.watchFavoriteIds()
+              : null;
+          return FutureBuilder<List<Vehicle>>(
+            future: vm.results,
+            initialData: vm.cachedResults,
+            builder: (_, result) => StreamBuilder<Set<String>>(
+              stream: favorites,
+              initialData: favorites is ReplayQuery<Set<String>>
+                  ? favorites.latest
+                  : null,
+              builder: (context, saved) {
+                final ids = saved.data;
+                final cars = !vm.savedOnly
+                    ? result.data
+                    : ids == null
+                    ? null
+                    : result.data
+                          ?.where((car) => ids.contains(car.id))
+                          .toList();
+                final rowCount = ((cars?.length ?? 0) + columns - 1) ~/ columns;
+                return ListView.builder(
+                  padding: responsivePadding(context),
+                  itemCount: 2 + rowCount,
+                  itemBuilder: (_, index) {
+                    if (index == 0) return controls;
+                    if (cars == null) {
+                      return AsyncContent(
+                        result,
+                        (_) => const VehicleCardSkeleton(),
+                        skeleton: const VehicleCardSkeleton(),
+                        retry: vm.reload,
+                      );
+                    }
+                    if (index == 1) return _summary(vm, cars);
+                    return _vehicleRow(
+                      vm,
+                      cars,
+                      columns,
+                      (index - 2) * columns,
+                    );
+                  },
+                );
+              },
+            ),
           );
         },
       ),
     );
   }
 
-  Widget _results(
-    BrowseViewModel vm,
-    List<Vehicle> cars,
-    int columns,
-  ) => Column(
+  Widget _summary(BrowseViewModel vm, List<Vehicle> cars) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(
@@ -221,50 +246,34 @@ class BrowseScreen extends StatelessWidget {
           retry: vm.filters == anyFilters ? null : () => vm.apply(anyFilters),
           retryLabel: 'Clear filters',
         ),
-      for (var start = 0; start < cars.length; start += columns)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (var column = 0; column < columns; column++) ...[
-                if (column > 0) const SizedBox(width: 14),
-                Expanded(
-                  child: start + column < cars.length
-                      ? VehicleCard(
-                          cars[start + column],
-                          key: ValueKey(cars[start + column].id),
-                          filteredByDates: vm.filterByDates,
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ],
-          ),
-        ),
     ],
   );
-}
 
-class _SavedResults extends StatelessWidget {
-  const _SavedResults({required this.repository, required this.builder});
-
-  final VehicleRepository repository;
-  final Widget Function(Set<String>) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    final favorites = repository.watchFavoriteIds();
-    return StreamBuilder<Set<String>>(
-      stream: favorites,
-      initialData: favorites is ReplayQuery<Set<String>>
-          ? favorites.latest
-          : null,
-      builder: (_, snapshot) => snapshot.hasData
-          ? builder(snapshot.data!)
-          : const VehicleCardSkeleton(),
-    );
-  }
+  Widget _vehicleRow(
+    BrowseViewModel vm,
+    List<Vehicle> cars,
+    int columns,
+    int start,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var column = 0; column < columns; column++) ...[
+          if (column > 0) const SizedBox(width: 14),
+          Expanded(
+            child: start + column < cars.length
+                ? VehicleCard(
+                    cars[start + column],
+                    key: ValueKey(cars[start + column].id),
+                    filteredByDates: vm.filterByDates,
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ],
+    ),
+  );
 }
 
 class _Filters extends StatefulWidget {

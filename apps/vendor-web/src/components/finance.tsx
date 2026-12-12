@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   IconArrowRight as ArrowRight,
@@ -13,7 +13,7 @@ import {
   IconSearch as Search,
   IconWallet as Wallet,
 } from "@tabler/icons-react";
-import { downloadCsv, formatDateShort, formatDateTimeShort, formatPHP, formatStatusLabel, ledgerPayment } from "@rentacarph/shared";
+import { downloadCsv, formatDateShort, formatDateTimeShort, formatPHP, formatStatusLabel, ledgerEventColumns, ledgerEvents, ledgerPayment, paymentStatuses } from "@rentacarph/shared";
 import { cebuDateKey } from "@/lib/cebu-time";
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
@@ -29,8 +29,8 @@ const ledgerColumns = [
   "Platform Commission",
   "Net Vendor Payout",
   "Status",
-  "Date",
 ];
+const tableColumns = [...ledgerColumns, "Payment timeline (Cebu)"];
 const methods: Record<string, string> = {
   gcash: "GCash",
   maya: "Maya",
@@ -39,7 +39,6 @@ const methods: Record<string, string> = {
   qr_ph: "QR Ph",
 };
 const method = (value: string) => methods[value.toLowerCase()] || value;
-const paymentDate = (p: Payment) => p.refunded_at ?? p.paid_at ?? p.created_at;
 const safeText = (value: string) => (/^\s*[=+@-]/.test(value) ? "'" + value : value);
 
 export function Transactions() {
@@ -48,14 +47,14 @@ export function Transactions() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
-  const rows = payments.data?.filter((p) =>
+  const rows = useMemo(() => payments.data?.filter((p) =>
     (filter === "all" || p.status === filter) &&
-    [p.payment_ref, p.booking?.booking_ref].some((ref) => ref?.toLowerCase().includes(term))
-  ).map(ledgerPayment) ?? [];
+    (!term || p.payment_ref.toLowerCase().includes(term) || p.booking?.booking_ref?.toLowerCase().includes(term))
+  ).map(ledgerPayment) ?? [], [payments.data, filter, term]);
   function exportLedger() {
     downloadCsv(
       "vendor-transactions.csv",
-      [...ledgerColumns, "Refund amount (PHP)", "Refunded at (ISO 8601)"],
+      [...ledgerColumns, ...ledgerEventColumns],
       rows.map((p) => [
         safeText(p.payment_ref),
         safeText(p.booking?.booking_ref ?? ""),
@@ -64,9 +63,7 @@ export function Transactions() {
         p.platform_commission,
         p.vendor_net,
         p.status,
-        paymentDate(p),
-        p.refundAmount,
-        p.refunded_at ?? "",
+        ...ledgerEvents(p),
       ]),
     );
   }
@@ -99,7 +96,7 @@ export function Transactions() {
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              {["all", "paid", "pending", "refunded"].map((v) => (
+              {["all", ...paymentStatuses].map((v) => (
                 <option value={v} key={v}>
                   {v === "all" ? "All statuses" : formatStatusLabel(v)}
                 </option>
@@ -107,7 +104,7 @@ export function Transactions() {
             </select>
           </div>
         </div>
-        <DataView resource={payments} skeleton={<TableSkeleton cols={ledgerColumns.length} />}>
+        <DataView resource={payments} skeleton={<TableSkeleton cols={tableColumns.length} />}>
           {() =>
             rows.length === 0 ? (
               <Empty icon={Receipt} title="No matching payments" />
@@ -116,7 +113,7 @@ export function Transactions() {
                 <table className="responsive-table">
                   <thead>
                     <tr>
-                      {ledgerColumns.map((c) => (
+                      {tableColumns.map((c) => (
                         <th key={c}>{c}</th>
                       ))}
                     </tr>
@@ -139,7 +136,12 @@ export function Transactions() {
                         <td data-label="Status">
                           <Status value={p.status} />
                         </td>
-                        <td data-label="Date">{p.refunded_at ? formatDateTimeShort(p.refunded_at) + " (Cebu)" : formatDateShort(paymentDate(p))}</td>
+                        <td data-label="Payment timeline (Cebu)">
+                          <div>
+                            {p.paid_at ? "Paid" : "Created"} {formatDateTimeShort(p.paid_at ?? p.created_at)}
+                            {p.refunded_at && <small>Refunded {formatDateTimeShort(p.refunded_at)}</small>}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
