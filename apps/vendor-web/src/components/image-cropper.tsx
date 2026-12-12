@@ -176,7 +176,7 @@ export function AvatarCropModal({ file, onCancel, onConfirm, busy = false }: {
           )}
           {image === undefined && <span role="status">Loading photo…</span>}
         </div>
-        <p className="avatar-crop-hint" id={hintId}>Drag to reposition · Zoom to fit · Saved at 512 × 512 px (1:1)</p>
+        <p className="avatar-crop-hint" id={hintId}>Drag the photo and zoom to fit. It will be saved at 512 × 512 pixels.</p>
         <div className="avatar-crop-controls">
           <label className="avatar-crop-zoom">
             Zoom <span aria-hidden="true">{view.zoom.toFixed(2)}×</span>

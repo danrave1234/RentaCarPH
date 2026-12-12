@@ -191,7 +191,7 @@ export function ReservationDetail({
       {b.driver_dispatched && b.status === "confirmed" && (
         <p className="success">Driver on the way</p>
       )}
-      {b.cancelled_reason && <p>Cancellation reason · {b.cancelled_reason}</p>}
+      {b.cancelled_reason && <div><h3>Reason for cancellation</h3><p>{b.cancelled_reason}</p></div>}
       {blocked && ["confirmed", "ongoing"].includes(b.status) && <p role="status">{blocked}</p>}
       <PickupPass bookingId={b.id} confirmed={b.status === "confirmed" && !blocked} />
       <DataView resource={handovers} skeleton={<p className="muted">Loading handover inspections…</p>}>

@@ -269,7 +269,7 @@ function Thread({ conversation: c, back, outgoing, setOutgoing }: {
       ) : (
         <div className="thread-inquiry">
           <MessageCircle size={16} aria-hidden="true" />
-          <p><strong>Direct inquiry with {c.renter?.full_name || "Renter"}</strong> · Reply here to coordinate Cebu vehicle availability and pickup.</p>
+          <p><strong>Inquiry from {c.renter?.full_name || "a renter"}</strong><br />Reply here to confirm availability and arrange pickup.</p>
         </div>
       )}
       <div ref={visible} className="message-scroll" role="log" aria-label="Message thread">

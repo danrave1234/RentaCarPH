@@ -325,7 +325,7 @@ class _CancellationSheetState extends State<_CancellationSheet> {
                   final reason = [
                     _reason!,
                     if (_note.trim().isNotEmpty) _note.trim(),
-                  ].join(' — ');
+                  ].join('. ');
                   await widget.cancel(reason);
                   if (context.mounted) Navigator.pop(context);
                 },

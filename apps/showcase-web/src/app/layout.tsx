@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RentaCarPH — Cebu City Car Rental Platform Showcase",
+  title: "RentaCarPH",
   description:
-    "Thesis showcase for RentaCarPH, a multi-vendor car rental platform for Cebu City. Try the Android app, vendor portal, and admin portal.",
+    "Compare cars from local rental companies in Cebu City, choose your dates, and arrange pickup with the RentaCarPH Android app.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -5,7 +5,6 @@ import {
   ADMIN_URL,
   getLatestAndroidRelease,
   GITHUB_REPO_URL,
-  SHOWCASE_URL,
   VENDOR_URL,
 } from "@/lib/links";
 
@@ -30,7 +29,7 @@ const FEATURES = [
   {
     title: "Availability and checkout",
     description:
-      "The platform blocks overlapping bookings. The demo uses simulated GCash payments and issues a receipt.",
+      "Choose available dates and try checkout. Payments are simulated, so you get a receipt without being charged.",
   },
   {
     title: "Messages and booking updates",
@@ -63,7 +62,7 @@ const WALKTHROUGH_STEPS = [
   {
     title: "Book a car",
     detail:
-      "Choose a car and rental dates in the Android app, then try the simulated GCash checkout.",
+      "Choose a car and rental dates in the Android app, then try a simulated payment with GCash or Maya.",
   },
   {
     title: "Review rental activity",
@@ -72,7 +71,7 @@ const WALKTHROUGH_STEPS = [
   },
 ];
 
-export default async function ShowcaseHomePage() {
+export default async function HomePage() {
   const release = await getLatestAndroidRelease();
   const { version, sizeLabel, apkUrl, releaseUrl } = release;
 
@@ -84,7 +83,7 @@ export default async function ShowcaseHomePage() {
           <a href="#" className="shrink-0" aria-label="RentaCarPH home">
             <RentaCarLogo dark />
           </a>
-          <nav aria-label="Showcase navigation" className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 text-base font-medium text-gray-600 lg:order-0 lg:w-auto">
+          <nav aria-label="Main navigation" className="order-3 flex w-full flex-wrap items-center gap-x-5 gap-y-1 text-base font-medium text-gray-600 lg:order-0 lg:w-auto">
             <a href="#apps" className="py-1 hover:text-[#990000]">Applications</a>
             <a href="#accounts" className="py-1 hover:text-[#990000]">Test accounts</a>
             <a href="#features" className="hidden py-1 hover:text-[#990000] sm:inline">Features</a>
@@ -98,16 +97,14 @@ export default async function ShowcaseHomePage() {
       </header>
 
       <main id="main" className="flex-1" tabIndex={-1}>
-        <section id="download" className="showcase-hero text-white" aria-labelledby="showcase-title">
+        <section id="download" className="home-hero text-white" aria-labelledby="home-title">
           <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-13 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-16 lg:py-15">
             <div>
-              <p className="mb-3 text-sm font-semibold text-red-100">Thesis project showcase</p>
-              <h1 id="showcase-title" className="max-w-2xl text-3xl leading-[1.12] font-semibold sm:text-4xl lg:text-[3.35rem]">
-                A multi-vendor car rental platform for Cebu City
+              <h1 id="home-title" className="max-w-2xl text-3xl leading-[1.12] font-semibold sm:text-4xl lg:text-[3.35rem]">
+                Rent a car in Cebu City
               </h1>
               <p className="mt-4 max-w-xl text-lg leading-relaxed text-white">
-                Renters book cars in the Android app. Local rental companies manage listings and reservations,
-                while administrators verify accounts and review rental activity.
+                Compare daily rates from local rental companies, choose your dates, and arrange pickup in the Android app.
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -118,9 +115,8 @@ export default async function ShowcaseHomePage() {
                   How to install
                 </a>
               </div>
-              <p className="mt-3 text-sm text-red-100">
-                {version} · {sizeLabel} · Android
-                {" · "}
+              <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-red-100">
+                <span>App {version} ({sizeLabel})</span>
                 <a href={releaseUrl} className="underline underline-offset-4 hover:text-white">Release notes</a>
               </p>
 
@@ -141,7 +137,7 @@ export default async function ShowcaseHomePage() {
           </div>
         </section>
 
-        <section id="apps" className="showcase-section" aria-labelledby="apps-title">
+        <section id="apps" className="home-section" aria-labelledby="apps-title">
           <h2 id="apps-title">Applications</h2>
           <ul className="application-list">
             <li>
@@ -168,17 +164,17 @@ export default async function ShowcaseHomePage() {
           </ul>
         </section>
 
-        <section id="accounts" className="showcase-section-band" aria-labelledby="accounts-title">
-          <div className="showcase-section section-columns">
+        <section id="accounts" className="home-section-band" aria-labelledby="accounts-title">
+          <div className="home-section section-columns">
             <div>
               <h2 id="accounts-title">Test accounts</h2>
-              <p className="section-intro">Use these accounts to try each role with sample cars and bookings.</p>
+              <p className="section-intro">Try each role with sample cars and bookings. Payments and refunds are simulated.</p>
             </div>
             <AccountsGrid vendorUrl={VENDOR_URL} adminUrl={ADMIN_URL} apkUrl={apkUrl} />
           </div>
         </section>
 
-        <section id="features" className="showcase-section" aria-labelledby="features-title">
+        <section id="features" className="home-section" aria-labelledby="features-title">
           <h2 id="features-title">What the platform does</h2>
           <dl className="feature-list">
             {FEATURES.map(({ title, description }) => (
@@ -190,8 +186,8 @@ export default async function ShowcaseHomePage() {
           </dl>
         </section>
 
-        <section id="architecture" className="showcase-section-band architecture-band" aria-labelledby="architecture-title">
-          <div className="showcase-section section-columns">
+        <section id="architecture" className="home-section-band architecture-band" aria-labelledby="architecture-title">
+          <div className="home-section section-columns">
             <div>
               <h2 id="architecture-title">System architecture</h2>
               <a className="architecture-source" href={GITHUB_REPO_URL}>View the source on GitHub</a>
@@ -213,7 +209,7 @@ export default async function ShowcaseHomePage() {
           </div>
         </section>
 
-        <section id="walkthrough" className="showcase-section section-columns" aria-labelledby="guide-title">
+        <section id="walkthrough" className="home-section section-columns" aria-labelledby="guide-title">
           <div>
             <h2 id="guide-title">Testing guide</h2>
             <p className="section-intro">Use the renter app and both portals to walk through a sample rental.</p>
@@ -236,13 +232,13 @@ export default async function ShowcaseHomePage() {
           <div className="space-y-2">
             <RentaCarLogo />
             <p className="text-xs text-gray-400 max-w-md">
-              RentaCarPH thesis project · Cebu City, Philippines
+              RentaCarPH is a thesis project based in Cebu City, Philippines.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium">
-            <a href={SHOWCASE_URL} className="hover:text-white transition">
-              Showcase Home
+            <a href="/" className="hover:text-white transition">
+              Home
             </a>
             <a href={VENDOR_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
               Vendor Portal
@@ -251,7 +247,7 @@ export default async function ShowcaseHomePage() {
               Admin Portal
             </a>
             <a href={GITHUB_REPO_URL} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
-              GitHub Repo
+              Source code
             </a>
             <a href={releaseUrl} target="_blank" rel="noopener noreferrer" className="hover:text-white transition">
               Releases (APK {version})

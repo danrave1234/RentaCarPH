@@ -25,7 +25,7 @@ body {
   font-family: var(--renta-font-sans);
 }
 
-.showcase-hero {
+.home-hero {
   background: linear-gradient(135deg, var(--crimson-dark) 0%, var(--crimson-mid) 60%, var(--crimson-bright) 100%);
 }
 
@@ -38,7 +38,7 @@ a:focus-visible, button:focus-visible {
   outline-offset: 3px;
 }
 
-.showcase-hero a:focus-visible {
+.home-hero a:focus-visible {
   outline-color: white;
 }
 
@@ -62,32 +62,32 @@ a:focus-visible, button:focus-visible {
 }
 
 
-.showcase-section {
+.home-section {
   width: min(100% - 3rem, 69rem);
   margin-inline: auto;
   padding-block: clamp(2.25rem, 6vw, 4.25rem);
 }
 
-.showcase-section h2 {
+.home-section h2 {
   font-size: clamp(1.6rem, 3vw, 2.15rem);
   line-height: 1.18;
   font-weight: 600;
 }
 
-.showcase-section h3,
-.showcase-section dt {
+.home-section h3,
+.home-section dt {
   font-size: 1.1rem;
   line-height: 1.3;
   font-weight: 600;
 }
 
-.showcase-section p,
-.showcase-section dd {
+.home-section p,
+.home-section dd {
   color: #4b5563;
   line-height: 1.56;
 }
 
-.showcase-section a,
+.home-section a,
 .copy-field button {
   color: var(--crimson);
   font-weight: 600;
@@ -95,7 +95,7 @@ a:focus-visible, button:focus-visible {
   text-underline-offset: .2em;
 }
 
-.showcase-section a:hover,
+.home-section a:hover,
 .copy-field button:hover {
   color: #6e0000;
 }
@@ -135,7 +135,7 @@ a:focus-visible, button:focus-visible {
 
 .entry-links a + a { color: #4b5563; font-weight: 500; }
 
-.showcase-section-band {
+.home-section-band {
   border-block: 1px solid #eee0e1;
   background: var(--rose-soft);
 }
@@ -234,7 +234,7 @@ a:focus-visible, button:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .showcase-section { width: calc(100% - 2rem); }
+  .home-section { width: calc(100% - 2rem); }
   .application-list li, .feature-list, .architecture-list > div { grid-template-columns: 1fr; }
   .application-list small { display: inline; margin-left: .45rem; }
   .entry-links { display: flex; flex-wrap: wrap; gap: .15rem 1rem; }

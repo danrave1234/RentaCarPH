@@ -380,7 +380,8 @@ export function VehicleForm({
           <p className="success">Vehicle saved. Finish submitting the OR/CR document below.</p>
         )}
         <section className="compliance-box" aria-label="OR/CR Verification Document">
-          <h3>OR/CR Verification Document (Optional — Admin review only, not shown on vehicle card)</h3>
+          <h3>OR/CR document (optional)</h3>
+          <p>Only administrators can review this document. It stays off the vehicle listing.</p>
           <input
             ref={documentInputRef}
             type="file"

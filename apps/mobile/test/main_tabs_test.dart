@@ -931,7 +931,7 @@ void main() {
       await tester.ensureVisible(confirm);
       await tester.tap(confirm);
       await tester.pumpAndSettle();
-      expect(repo.cancelled, {'0': 'Picked wrong dates — Flight moved'});
+      expect(repo.cancelled, {'0': 'Picked wrong dates. Flight moved'});
       expect(
         find.text('Booking cancelled. Your refund request is under review.'),
         findsOneWidget,
