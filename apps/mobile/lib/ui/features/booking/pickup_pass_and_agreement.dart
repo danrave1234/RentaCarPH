@@ -190,6 +190,11 @@ class RentalAgreementPdfService {
             'Payment Ref: ${payment.reference}',
             'Payment Method: ${methodLabel(payment.method)}',
             'Payment Status: ${pretty(payment.status)}',
+            if (payment.isRefunded) ...[
+              'Refund amount: ${amount(payment.refundAmount)}',
+              if (payment.refundedAt != null)
+                'Refunded: ${dateLabel(payment.refundedAt!)} (Cebu)',
+            ],
           ],
         ],
       ),
@@ -304,7 +309,7 @@ class RentalAgreementPdfService {
     final (receipt, handovers) = await (
       payment != null
           ? Future.value(payment)
-          : _optional(() => repository.payment(booking.id)),
+          : _optional(() => repository.payment(booking.id, force: true)),
       _optional(() => repository.handovers(booking.id)),
     ).wait;
     final records = handovers ?? const <BookingHandover>[];

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { IconCash as Banknote, IconDownload as Download, IconBuildingBank as Landmark, IconRotate as RotateCcw, IconWallet as Wallet } from "@tabler/icons-react";
 import {
   formatDateShort,
+  formatDateTimeShort,
+  ledgerPayment,
   formatPHP,
   formatStatusLabel,
 } from "@rentacarph/shared";
@@ -59,6 +61,7 @@ export default function Transactions() {
         p.renter?.full_name,
       ),
   );
+  const ledger = rows.map(ledgerPayment);
   const paid = data.filter((p) => p.status === "paid"),
     refunded = data.filter((p) => p.status === "refunded");
   const totals = [
@@ -81,8 +84,10 @@ export default function Transactions() {
         "Vendor payout (PHP)",
         "Status",
         "Date",
+        "Refund amount (PHP)",
+        "Refunded at (ISO 8601)",
       ],
-      rows.map((p) => [
+      ledger.map((p) => [
         p.payment_ref,
         p.booking?.booking_ref,
         p.vendor?.business_name,
@@ -93,6 +98,8 @@ export default function Transactions() {
         p.vendor_net,
         p.status,
         p.paid_at ?? p.created_at,
+        p.refundAmount,
+        p.refunded_at,
       ]),
     );
   return (
@@ -161,7 +168,7 @@ export default function Transactions() {
         {(source.data || !source.error) && (
           <PagedTable
             loading={!source.data}
-            rows={rows}
+            rows={ledger}
             filterKey={[query, method, status].join("|")}
             heads={[
               "Payment / Booking",
@@ -186,11 +193,15 @@ export default function Transactions() {
                 </td>
                 <td>{formatDateShort(p.paid_at ?? p.created_at)}</td>
                 <td>{methods[p.method] ?? p.method}</td>
-                <td>{formatPHP(p.amount, true)}</td>
+                <td>
+                  {formatPHP(p.amount, true)}
+                  {p.status === "refunded" && <small>Refunded {formatPHP(p.refundAmount, true)}</small>}
+                </td>
                 <td>{formatPHP(p.platform_commission, true)}</td>
                 <td>{formatPHP(p.vendor_net, true)}</td>
                 <td>
                   <Pill value={p.status} />
+                  {p.refunded_at && <small>{formatDateTimeShort(p.refunded_at)} (Cebu)</small>}
                 </td>
                 <td>
                   {p.status === "paid" ? (

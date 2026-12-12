@@ -9,6 +9,7 @@ import '../../../core/widgets/curved_crimson_header.dart';
 import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/refund_details.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../data/models/booking_model.dart';
 import '../../../data/models/payment_model.dart';
@@ -44,7 +45,10 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
 
   void load() {
     final repo = context.read<BookingRepository>();
-    receipt = (repo.booking(widget.id), repo.payment(widget.id)).wait;
+    receipt = (
+      repo.booking(widget.id),
+      repo.payment(widget.id, force: true),
+    ).wait;
   }
 
   @override
@@ -93,7 +97,9 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
                     const Divider(),
                     Text('Payment reference · ${p.reference}'),
                     Text('${methodLabel(p.method)} · ${pretty(p.status)}'),
+                    if (p.isRefunded) const Text('Original payment'),
                     SectionTitle(php(p.amount)),
+                    RefundDetails(p),
                   ],
                 ),
               ),

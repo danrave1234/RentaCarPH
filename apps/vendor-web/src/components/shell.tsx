@@ -63,6 +63,28 @@ function Workspace({ children }: { children: React.ReactNode }) {
   }, [path]);
 
   useEffect(() => {
+    // The server metadata is clean. Strip the reported prefix if it is added
+    // later, including when a background tab is restored.
+    let lastCorrection = -Infinity;
+    function cleanTitle() {
+      const title = document.title.replace(/^(?:\s*\u{1F434}\uFE0F?)+\s*/u, "");
+      // Avoid a mutation loop if another script repeatedly rewrites the title.
+      if (title && title !== document.title && performance.now() - lastCorrection > 250) {
+        lastCorrection = performance.now();
+        document.title = title;
+      }
+    }
+    cleanTitle();
+    const observer = new MutationObserver(cleanTitle);
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("pageshow", cleanTitle);
+    return () => {
+      window.removeEventListener("pageshow", cleanTitle);
+      observer.disconnect();
+    };
+  }, [path]);
+
+  useEffect(() => {
     if (!dropdown) return;
     const menu = dropdown === "account" ? accountMenu : notificationsMenu;
     const trigger = dropdown === "account" ? accountTrigger : bellTrigger;

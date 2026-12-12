@@ -13,7 +13,10 @@ class Payment {
   final String id, bookingId, reference, method, status;
   final double amount;
   final DateTime created;
-  final DateTime? paid;
+  final DateTime? paid, refundedAt;
+  // The simulator refunds the full charge and records its original amount.
+  bool get isRefunded => status == 'refunded';
+  double get refundAmount => isRefunded ? amount : 0;
   Payment.fromJson(Json row)
     : id = row['id'],
       bookingId = row['booking_id'],
@@ -22,5 +25,6 @@ class Payment {
       status = row['status'],
       amount = (row['amount'] as num).toDouble(),
       created = DateTime.parse(row['created_at']).toLocal(),
-      paid = DateTime.tryParse(row['paid_at'] ?? '')?.toLocal();
+      paid = DateTime.tryParse(row['paid_at'] ?? '')?.toLocal(),
+      refundedAt = DateTime.tryParse(row['refunded_at'] ?? '')?.toLocal();
 }

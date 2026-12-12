@@ -13,7 +13,7 @@ import {
   IconSearch as Search,
   IconWallet as Wallet,
 } from "@tabler/icons-react";
-import { downloadCsv, formatDateShort, formatPHP, formatStatusLabel } from "@rentacarph/shared";
+import { downloadCsv, formatDateShort, formatDateTimeShort, formatPHP, formatStatusLabel, ledgerPayment } from "@rentacarph/shared";
 import { cebuDateKey } from "@/lib/cebu-time";
 import { getBookings, getPayments, vehicleName } from "@/lib/queries";
 import { useAccount } from "./session";
@@ -26,8 +26,8 @@ const ledgerColumns = [
   "Booking Ref",
   "Method",
   "Gross Amount",
-  "Platform Commission (10%)",
-  "Net Vendor Payout (90%)",
+  "Platform Commission",
+  "Net Vendor Payout",
   "Status",
   "Date",
 ];
@@ -51,11 +51,11 @@ export function Transactions() {
   const rows = payments.data?.filter((p) =>
     (filter === "all" || p.status === filter) &&
     [p.payment_ref, p.booking?.booking_ref].some((ref) => ref?.toLowerCase().includes(term))
-  ) ?? [];
+  ).map(ledgerPayment) ?? [];
   function exportLedger() {
     downloadCsv(
       "vendor-transactions.csv",
-      ledgerColumns,
+      [...ledgerColumns, "Refund amount (PHP)", "Refunded at (ISO 8601)"],
       rows.map((p) => [
         safeText(p.payment_ref),
         safeText(p.booking?.booking_ref ?? ""),
@@ -65,6 +65,8 @@ export function Transactions() {
         p.vendor_net,
         p.status,
         paymentDate(p),
+        p.refundAmount,
+        p.refunded_at ?? "",
       ]),
     );
   }
@@ -125,15 +127,19 @@ export function Transactions() {
                         <td className="ref" data-label="Payment Ref">{p.payment_ref}</td>
                         <td data-label="Booking Ref">{p.booking?.booking_ref || "—"}</td>
                         <td data-label="Method">{method(p.method)}</td>
-                        <td data-label="Gross Amount">{formatPHP(p.amount, true)}</td>
-                        <td data-label="Platform Commission (10%)">{formatPHP(p.platform_commission, true)}</td>
-                        <td data-label="Net Vendor Payout (90%)">
+                        <td data-label="Gross Amount">
+                          <div>{formatPHP(p.amount, true)}
+                            {p.status === "refunded" && <small>Refunded {formatPHP(p.refundAmount, true)}</small>}
+                          </div>
+                        </td>
+                        <td data-label="Platform Commission">{formatPHP(p.platform_commission, true)}</td>
+                        <td data-label="Net Vendor Payout">
                           <b>{formatPHP(p.vendor_net, true)}</b>
                         </td>
                         <td data-label="Status">
                           <Status value={p.status} />
                         </td>
-                        <td data-label="Date">{formatDateShort(paymentDate(p))}</td>
+                        <td data-label="Date">{p.refunded_at ? formatDateTimeShort(p.refunded_at) + " (Cebu)" : formatDateShort(paymentDate(p))}</td>
                       </tr>
                     ))}
                   </tbody>

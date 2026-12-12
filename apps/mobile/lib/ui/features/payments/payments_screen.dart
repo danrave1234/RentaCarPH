@@ -9,6 +9,7 @@ import '../../../core/widgets/header_actions.dart';
 import '../../../core/widgets/payment_method_logo.dart';
 import '../../../core/widgets/responsive.dart';
 import '../../../core/widgets/php_format.dart';
+import '../../../core/widgets/refund_details.dart';
 import '../../../core/widgets/skeletons.dart';
 import '../../../core/widgets/status_pill.dart';
 import '../../../data/models/payment_model.dart';
@@ -27,7 +28,7 @@ class PaymentsScreen extends StatelessWidget {
     final resume = await showModalBottomSheet<bool>(
       context: context,
       useSafeArea: true,
-      isScrollControlled: canResume,
+      isScrollControlled: canResume || p.isRefunded,
       showDragHandle: true,
       builder: (sheet) => SafeArea(
         top: false,
@@ -44,6 +45,7 @@ class PaymentsScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (p.isRefunded) const Text('Original payment'),
                     SectionTitle(php(p.amount)),
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -65,6 +67,7 @@ class PaymentsScreen extends StatelessWidget {
               Text('Pickup · ${b.address}'),
               Text('Issued · ${dateLabel(p.created)}'),
               if (p.paid != null) Text('Paid · ${dateLabel(p.paid!)}'),
+              RefundDetails(p),
               gap,
               if (canResume)
                 FilledButton(
