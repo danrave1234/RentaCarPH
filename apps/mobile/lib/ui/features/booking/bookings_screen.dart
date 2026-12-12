@@ -189,11 +189,16 @@ class _BookingCard extends StatelessWidget {
               icon: const Icon(TablerIcons.list_check),
               label: const Text('Handover Checklist'),
             ),
-            OutlinedButton.icon(
-              onPressed: () => showQrPickupPassSheet(context, b),
-              icon: const Icon(TablerIcons.qrcode),
-              label: const Text('QR Pickup Pass'),
-            ),
+            if (b.hasPickupPass)
+              OutlinedButton.icon(
+                onPressed: () => showQrPickupPassSheet(
+                  context,
+                  b,
+                  context.read<BookingRepository>(),
+                ),
+                icon: const Icon(TablerIcons.qrcode),
+                label: const Text('QR Pickup Pass'),
+              ),
             ActionButton(
               'Rental Agreement PDF',
               TablerIcons.file_type_pdf,
@@ -432,9 +437,8 @@ class _BookingActionState extends State<_BookingAction> {
                 if (f != null && mounted) setState(() => evidence = f);
               } on FormatException catch (error) {
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.message)),
-                );
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(error.message)));
               }
             },
           ),

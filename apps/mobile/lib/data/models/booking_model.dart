@@ -62,6 +62,7 @@ class Booking {
           ? null
           : Vehicle.fromJson(row['vehicles']);
   bool get pendingPayment => status == 'pending' || status == 'pending_payment';
+  bool get hasPickupPass => status == 'confirmed' && handoverCode.isNotEmpty;
   bool get closed =>
       ['completed', 'cancelled', 'canceled'].contains(status.toLowerCase());
   bool get confirmed => [

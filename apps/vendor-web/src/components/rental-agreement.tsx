@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { IconPrinter as Printer } from "@tabler/icons-react";
-import { formatPHP, formatStatusLabel } from "@rentacarph/shared";
+import { formatDays, formatPHP, formatStatusLabel } from "@rentacarph/shared";
 import { type Booking, getBookingPayments, vehicleName } from "@/lib/queries";
 import { formatCebuTime } from "@/lib/cebu-time";
 import { useAccount } from "./session";
@@ -35,7 +35,7 @@ function Agreement({ booking: b, handovers, payments, vendorName }: {
           <dl className="details">
             <dt>Vehicle</dt><dd>{vehicleName(b.vehicle)}</dd>
             <dt>Plate</dt><dd>{b.vehicle?.plate_number || "Unavailable"}</dd>
-            <dt>Handover code</dt><dd>{b.handover_code || "Unavailable"}</dd>
+            {b.status === "confirmed" && <><dt>Handover code</dt><dd>{b.handover_code || "Unavailable"}</dd></>}
           </dl>
         </section>
       </div>
@@ -48,7 +48,7 @@ function Agreement({ booking: b, handovers, payments, vendorName }: {
       </section>
       <section className="breakdown">
         <h3>Charges (PHP)</h3>
-        <div><span>Rental · {b.days_count} days at {formatPHP(b.daily_rate_snapshot, true)}/day</span><b>{formatPHP(b.rental_subtotal, true)}</b></div>
+        <div><span>Rental · {formatDays(b.days_count)} at {formatPHP(b.daily_rate_snapshot, true)}/day</span><b>{formatPHP(b.rental_subtotal, true)}</b></div>
         <div><span>Collision damage waiver (CDW)</span><b>{formatPHP(b.cdw_amount, true)}</b></div>
         <div><span>Service fee</span><b>{formatPHP(b.service_fee, true)}</b></div>
         <div className="total"><span>Booking total</span><strong>{formatPHP(b.total_amount, true)}</strong></div>

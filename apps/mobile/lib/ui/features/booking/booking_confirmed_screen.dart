@@ -66,7 +66,9 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
           return ResponsiveListView(
             children: [
               Icon(
-                p.status == 'paid' ? TablerIcons.circle_check_filled : TablerIcons.receipt,
+                p.status == 'paid'
+                    ? TablerIcons.circle_check_filled
+                    : TablerIcons.receipt,
                 color: p.status == 'paid' ? Colors.green : muted,
                 size: 60,
               ),
@@ -96,11 +98,16 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen> {
                 ),
               ),
               gap,
-              OutlinedButton.icon(
-                onPressed: () => showQrPickupPassSheet(context, b),
-                icon: const Icon(TablerIcons.qrcode),
-                label: const Text('QR Pickup Pass'),
-              ),
+              if (b.hasPickupPass)
+                OutlinedButton.icon(
+                  onPressed: () => showQrPickupPassSheet(
+                    context,
+                    b,
+                    context.read<BookingRepository>(),
+                  ),
+                  icon: const Icon(TablerIcons.qrcode),
+                  label: const Text('QR Pickup Pass'),
+                ),
               ActionButton(
                 'Rental Agreement PDF',
                 TablerIcons.file_type_pdf,

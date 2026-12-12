@@ -229,6 +229,32 @@ void main() {
     expect(latin1.decode(bytes).trimRight(), endsWith('%%EOF'));
   });
 
+  testWidgets('used and cancelled passes expose neither QR nor code', (
+    tester,
+  ) async {
+    for (final status in ['ongoing', 'completed', 'cancelled', 'pending']) {
+      final booking = Booking.fromJson({
+        'id': 'booking-1',
+        'booking_ref': 'RCP-42',
+        'status': status,
+        'pickup_address': 'Cebu City',
+        'pickup_at': '2026-12-13T01:00:00Z',
+        'return_at': '2026-12-14T01:00:00Z',
+        'daily_rate_snapshot': 1200,
+        'total_amount': 1200,
+        'vendor_id': 'vendor',
+        'vehicle_id': 'vehicle',
+        'handover_code': 'A1B2C3D4',
+      });
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: QrPickupPassSheet(booking))),
+      );
+      expect(find.byType(PickupPassQr), findsNothing);
+      expect(find.text('A1B2C3D4'), findsNothing);
+      expect(find.text('This pickup pass is no longer valid.'), findsOneWidget);
+    }
+  });
+
   testWidgets('QR sheet renders the pass and readable handover code', (
     tester,
   ) async {

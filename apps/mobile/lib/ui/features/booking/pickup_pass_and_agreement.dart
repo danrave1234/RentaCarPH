@@ -29,8 +29,33 @@ Future<void> _showSheet(BuildContext context, Widget child) =>
       ),
     );
 
-Future<void> showQrPickupPassSheet(BuildContext context, Booking booking) =>
-    _showSheet(context, QrPickupPassSheet(booking));
+Future<void> showQrPickupPassSheet(
+  BuildContext context,
+  Booking booking, [
+  BookingRepository? repository,
+]) {
+  if (repository == null || !booking.hasPickupPass) {
+    return _showSheet(context, QrPickupPassSheet(booking));
+  }
+  // Recheck stale receipts before exposing a pass that may already be used.
+  return _showSheet(
+    context,
+    FutureBuilder<Booking>(
+      future: repository.booking(booking.id, force: true),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Text(
+            'Could not verify the pickup pass. Please try again.',
+          );
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return QrPickupPassSheet(snapshot.requireData);
+      },
+    ),
+  );
+}
 
 class QrPickupPassSheet extends StatelessWidget {
   const QrPickupPassSheet(this.booking, {super.key});
@@ -45,8 +70,8 @@ class QrPickupPassSheet extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SectionTitle('QR Pickup Pass'),
-        if (code.isEmpty)
-          const Text('A pickup code is unavailable for this booking.')
+        if (!booking.hasPickupPass)
+          const Text('This pickup pass is no longer valid.')
         else ...[
           Center(child: PickupPassQr('RENTACARPH:${booking.id}:$code')),
           SelectableText(
@@ -160,7 +185,7 @@ class RentalAgreementPdfService {
         'Booking',
         [
           'Booking Ref: ${booking.reference}',
-          'Handover Code: ${booking.handoverCode.isEmpty ? 'Unavailable' : booking.handoverCode}',
+          if (booking.hasPickupPass) 'Handover Code: ${booking.handoverCode}',
           if (payment != null) ...[
             'Payment Ref: ${payment.reference}',
             'Payment Method: ${methodLabel(payment.method)}',

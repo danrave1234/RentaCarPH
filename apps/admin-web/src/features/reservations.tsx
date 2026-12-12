@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   formatDateRange,
+  formatDays,
   formatDateTimeShort,
   formatPHP,
   RESERVATION_STATUSES,
@@ -92,7 +93,7 @@ function BookingDetail({
       <dl className="receipt">
         {[
           [
-            "Daily rate × " + b.days_count + " days",
+            "Daily rate × " + formatDays(b.days_count),
             formatPHP(b.daily_rate_snapshot, true) + " / day",
           ],
           ["Rental subtotal", formatPHP(b.rental_subtotal, true)],

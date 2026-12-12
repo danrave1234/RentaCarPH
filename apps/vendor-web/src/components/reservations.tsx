@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { IconRosetteDiscountCheck as BadgeCheck, IconChevronRight as ChevronRight, IconEye as Eye, IconPrinter as Printer, IconSearch as Search } from "@tabler/icons-react";
 import {
   formatDateRange,
+  formatDays,
   formatDateTimeShort,
   formatPHP,
   formatStatusLabel,
@@ -19,6 +20,35 @@ import { DataView, useLive, useRows } from "./live-data";
 import { Alert, Empty, Field, Modal, Status, VehiclePhoto, useAction, TableSkeleton } from "./ui";
 import { HandoverChecklist, PickupPass } from "./booking-handover";
 import { RentalAgreement } from "./rental-agreement";
+
+function useHandoverClock(bookings: Booking[]) {
+  const [now, setNow] = useState(() => Date.now());
+  let next = Infinity;
+  for (const b of bookings) {
+    if (b.status !== "confirmed" && b.status !== "ongoing") continue;
+    for (const time of [Date.parse(b.pickup_at), Date.parse(b.return_at)]) {
+      if (time > now) next = Math.min(next, time);
+    }
+  }
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const timer = Number.isFinite(next)
+      ? window.setTimeout(tick, Math.min(2147483647, Math.max(0, next - Date.now())))
+      : undefined;
+    window.addEventListener("focus", tick);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [next, now]);
+  return now;
+}
+
+function handoverBlock(b: Booking, now: number) {
+  if (now < Date.parse(b.pickup_at)) return `Pickup opens ${formatDateTimeShort(b.pickup_at)} (Cebu time).`;
+  if (b.status === "confirmed" && now >= Date.parse(b.return_at)) return "The pickup window has ended.";
+  return "";
+}
 
 function useBookingStatusUpdate() {
   const { refresh } = useLive();
@@ -38,6 +68,7 @@ export function ReservationDetail({
   onClose: () => void;
 }) {
   const extensionHeading = useRef<HTMLHeadingElement>(null);
+  const blocked = handoverBlock(b, useHandoverClock([b]));
   useEffect(() => {
     if (focusExtensions) extensionHeading.current?.focus();
   }, [focusExtensions]);
@@ -92,7 +123,7 @@ export function ReservationDetail({
               <small>{b.return_address || b.pickup_address}</small>
             </dd>
             <dt>Duration</dt>
-            <dd>{b.days_count} days</dd>
+            <dd>{formatDays(b.days_count)}</dd>
           </dl>
         </section>
         <section>
@@ -138,7 +169,7 @@ export function ReservationDetail({
               <div>
                 <strong>Proposed return {formatDateTimeShort(row.requested_return_at)}</strong>
                 <small>
-                  {row.extra_days} extra days · Extension fee {formatPHP(row.additional_amount, true)}
+                  {row.extra_days} extra {row.extra_days === 1 ? "day" : "days"} · Extension fee {formatPHP(row.additional_amount, true)}
                 </small>
               </div>
               <div className="actions">
@@ -161,7 +192,8 @@ export function ReservationDetail({
         <p className="success">Driver on the way</p>
       )}
       {b.cancelled_reason && <p>Cancellation reason · {b.cancelled_reason}</p>}
-      <PickupPass bookingId={b.id} confirmed={b.status === "confirmed"} />
+      {blocked && ["confirmed", "ongoing"].includes(b.status) && <p role="status">{blocked}</p>}
+      <PickupPass bookingId={b.id} confirmed={b.status === "confirmed" && !blocked} />
       <DataView resource={handovers} skeleton={<p className="muted">Loading handover inspections…</p>}>
         {(rows) => <HandoverChecklist bookingId={b.id} rows={rows} />}
       </DataView>
@@ -182,12 +214,12 @@ export function ReservationDetail({
           </button>
         )}
         {b.status === "confirmed" && (
-          <button className="btn primary" onClick={() => change("ongoing")} disabled={busy}>
+          <button className="btn primary" onClick={() => change("ongoing")} disabled={busy || !!blocked}>
             Mark Ongoing (Picked Up)
           </button>
         )}
         {b.status === "ongoing" && (
-          <button className="btn primary" onClick={() => change("completed")} disabled={busy}>
+          <button className="btn primary" onClick={() => change("completed")} disabled={busy || !!blocked}>
             Mark Completed (Returned)
           </button>
         )}
@@ -233,6 +265,7 @@ export function BookingTable({
   const updateStatus = useBookingStatusUpdate();
   const { busy, error, run } = useAction();
   const [notice, setNotice] = useState("");
+  const now = useHandoverClock(bookings);
   function handover(b: Booking) {
     void run(async () => {
       setNotice("");
@@ -293,7 +326,7 @@ export function BookingTable({
                   )}
                   <td data-label="Rental Period">
                     {formatDateRange(b.pickup_at, b.return_at)}
-                    {!compact && <small>{b.days_count} days</small>}
+                    {!compact && <small>{formatDays(b.days_count)}</small>}
                   </td>
                   {!compact && <td data-label="Total Amount">{formatPHP(b.total_amount, true)}</td>}
                   <td data-label="Status">
@@ -309,7 +342,7 @@ export function BookingTable({
                   <td data-label="">
                     <div className="actions">
                       {!compact && (b.status === "confirmed" || b.status === "ongoing") && (
-                        <button className="btn" disabled={busy} onClick={() => handover(b)}>
+                        <button className="btn" disabled={busy || !!handoverBlock(b, now)} title={handoverBlock(b, now)} onClick={() => handover(b)}>
                           {b.status === "confirmed" ? "Mark picked up" : "Mark returned"}
                         </button>
                       )}

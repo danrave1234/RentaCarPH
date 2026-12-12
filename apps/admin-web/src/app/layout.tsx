@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "RentaCarPH | Admin Portal", template: "%s | RentaCarPH" },
+  title: { default: "Admin Portal | RentaCarPH", template: "%s | RentaCarPH Admin" },
   description: "RentaCarPH administrator portal for rental operations.",
 };
 

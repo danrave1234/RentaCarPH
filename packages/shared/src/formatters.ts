@@ -7,11 +7,17 @@ export function formatPHP(amount: number | string | null | undefined, withDecima
   })}`;
 }
 
+export function formatDays(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+const cebuZone = "Asia/Manila";
+
 export function formatDateShort(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString("en-US", { timeZone: cebuZone, month: "short", day: "numeric", year: "numeric" });
 }
 
 export function formatDateTimeShort(iso: string | null | undefined): string {
@@ -19,6 +25,7 @@ export function formatDateTimeShort(iso: string | null | undefined): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleString("en-US", {
+    timeZone: cebuZone,
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -31,11 +38,9 @@ export function formatDateRange(startIso: string, endIso: string): string {
   const s = new Date(startIso);
   const e = new Date(endIso);
   if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return "—";
-  const sameMonth = s.getMonth() === e.getMonth() && s.getFullYear() === e.getFullYear();
-  if (sameMonth) {
-    return `${s.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${e.getDate()}, ${e.getFullYear()}`;
-  }
-  return `${s.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${e.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: cebuZone, month: "short", day: "numeric", year: "numeric",
+  }).formatRange(s, e);
 }
 
 export function formatRelativeTime(iso: string | null | undefined): string {

@@ -3,7 +3,7 @@ import "./globals.css";
 import { SessionProvider } from "@/components/session";
 
 export const metadata: Metadata = {
-  title: { default: "Vendor Portal | RentaCarPH", template: "%s | RentaCarPH" },
+  title: { default: "Vendor Portal | RentaCarPH", template: "%s | RentaCarPH Vendor" },
   description: "Manage your Cebu rental fleet, reservations, and vendor account.",
 };
 
