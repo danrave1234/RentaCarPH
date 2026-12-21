@@ -205,10 +205,9 @@ class BrowseScreen extends StatelessWidget {
                   itemBuilder: (_, index) {
                     if (index == 0) return controls;
                     if (cars == null) {
-                      return AsyncContent(
-                        result,
-                        (_) => const VehicleCardSkeleton(),
-                        skeleton: const VehicleCardSkeleton(),
+                      if (!result.hasError) return const VehicleCardSkeleton();
+                      return FeedbackState(
+                        'Could not load vehicles. Check your connection and try again.',
                         retry: vm.reload,
                       );
                     }

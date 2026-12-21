@@ -130,6 +130,7 @@ class _ChatDb extends SupabaseService {
 }
 
 class _Vehicles extends VehicleRepository {
+  Object? searchError;
   _Vehicles(QueryCache cache, this.ranges, {this.count = 3})
     : super(_Db(), cache);
   final int count;
@@ -151,6 +152,7 @@ class _Vehicles extends VehicleRepository {
     String text = '',
     SearchFilters filters = anyFilters,
   }) async => [
+    if (searchError case final Object error) throw error,
     if (filters == anyFilters)
       for (var i = 0; i < count; i++) testVehicle('$i', featured: i == 0),
     if (filters.transmission == 'Manual' && filters.fuel == 'Diesel')
@@ -760,6 +762,47 @@ void main() {
       },
     );
   }
+
+  test(
+    'shared feedback hides network details but keeps validation messages',
+    () {
+      expect(
+        friendly(
+          const PostgrestException(message: 'Failed host lookup: db.test'),
+        ),
+        friendly(const FormatException('uri=https://db.test/rest')),
+      );
+      expect(friendly(const FormatException('Select dates')), 'Select dates');
+    },
+  );
+
+  testWidgets('Browse hides DNS details and retries with the selected dates', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    final vm = tester.element(find.byType(RentalDates)).read<BrowseViewModel>();
+    final vehicles = vm.repository as _Vehicles;
+    vehicles.searchError = const PostgrestException(
+      message:
+          'Failed host lookup: backend.example.test, '
+          'uri=https://backend.example.test/rest/v1/rpc/search_available_vehicles',
+    );
+    vm.dates(DateTime(2026, 12, 13), DateTime(2026, 12, 14));
+    final query = vm.queryKey;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('backend.example.test'), findsNothing);
+    expect(find.textContaining('Could not load vehicles'), findsOneWidget);
+    vehicles.searchError = null;
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(vm.queryKey, query);
+    expect(find.text('3 Vehicles Found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
 
   testWidgets('one manual diesel van uses the singular Browse label', (
     tester,

@@ -13,12 +13,23 @@ import 'skeletons.dart';
 export 'responsive.dart' show inset;
 
 const gap = SizedBox(height: 14);
-String friendly(Object error) => switch (error) {
-  AuthException e => e.message,
-  PostgrestException e => e.message,
-  FormatException e => e.message,
-  _ => 'Could not finish this request. Check your connection and try again.',
-};
+final _networkDetails = RegExp(
+  r'https?://|failed host lookup|socketexception|clientexception',
+  caseSensitive: false,
+);
+
+String friendly(Object error) {
+  const fallback =
+      'Could not finish this request. Check your connection and try again.';
+  final message = switch (error) {
+    AuthException e => e.message,
+    PostgrestException e => e.message,
+    FormatException e => e.message,
+    _ => fallback,
+  };
+  return _networkDetails.hasMatch(message) ? fallback : message;
+}
+
 void notice(BuildContext context, String message) {
   final bar = ScaffoldMessenger.of(context);
   bar.hideCurrentSnackBar();
