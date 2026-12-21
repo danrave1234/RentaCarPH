@@ -29,6 +29,7 @@ body {
   background: linear-gradient(135deg, var(--crimson-dark) 0%, var(--crimson-mid) 60%, var(--crimson-bright) 100%);
 }
 
+main#main,
 main :is(section[id], #how-to-install) {
   scroll-margin-top: 7.5rem;
 }

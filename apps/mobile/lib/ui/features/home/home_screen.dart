@@ -155,6 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const SectionTitle('Featured Cebu vehicles'),
         const SizedBox(height: 8),
         FutureBuilder(
+          key: ValueKey((pickup, end)),
           future: featured,
           initialData: context.read<QueryCache>().peek<List<Vehicle>>(
             context.read<VehicleRepository>().searchKey(pickup, end),

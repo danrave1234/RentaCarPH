@@ -917,6 +917,25 @@ void main() {
     }
   });
 
+  testWidgets('Browse hides previous availability while new dates load', (
+    tester,
+  ) async {
+    final router = await pumpTabs(tester);
+    router.go('/browse');
+    await tester.pumpAndSettle();
+    final vm = tester.element(find.byType(RentalDates)).read<BrowseViewModel>();
+    expect(find.text('3 Vehicles Found'), findsOneWidget);
+    final pending = Completer<List<Vehicle>>();
+    vm.dates(vm.end, vm.end.add(const Duration(days: 1)));
+    vm.results = pending.future;
+    await tester.pump();
+    expect(find.text('3 Vehicles Found'), findsNothing);
+    expect(find.byType(VehicleCard), findsNothing);
+    pending.complete([]);
+    await tester.pumpAndSettle();
+    expect(find.text('0 Vehicles Found'), findsOneWidget);
+  });
+
   testWidgets('Browse toggles trip dates and filters to saved cars', (
     tester,
   ) async {

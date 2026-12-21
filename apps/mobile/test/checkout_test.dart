@@ -289,68 +289,70 @@ void main() {
       expect(repo.draftsCreated, 1);
     },
   );
-  testWidgets(
-    'cancel leaves the draft unpaid and simulated confirmation completes it once',
-    (tester) async {
-      final repo = _BookingRepository();
-      Confirmation? result;
-      await tester.pumpWidget(
-        Provider<BookingRepository>.value(
-          value: repo,
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) => Scaffold(
-                body: Center(
-                  child: FilledButton(
-                    onPressed: () async {
-                      result = await showModalBottomSheet<Confirmation>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) =>
-                            SimulatedGCashSheet(draft, 'gcash', '09170000000'),
-                      );
-                    },
-                    child: const Text('Checkout'),
+  for (final (method, name) in [('gcash', 'GCash'), ('maya', 'Maya')]) {
+    testWidgets(
+      '$name cancel leaves the draft unpaid and confirmation completes it once',
+      (tester) async {
+        final repo = _BookingRepository();
+        Confirmation? result;
+        await tester.pumpWidget(
+          Provider<BookingRepository>.value(
+            value: repo,
+            child: MaterialApp(
+              home: Builder(
+                builder: (context) => Scaffold(
+                  body: Center(
+                    child: FilledButton(
+                      onPressed: () async {
+                        result = await showModalBottomSheet<Confirmation>(
+                          context: context,
+                          isScrollControlled: true,
+                          builder: (_) =>
+                              SimulatedGCashSheet(draft, method, '09170000000'),
+                        );
+                      },
+                      child: const Text('Checkout'),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('Checkout'));
-      await tester.pumpAndSettle();
-      expect(find.text('₱1,925.50'), findsOneWidget);
-      expect(find.text('Demo QR'), findsOneWidget);
-      expect(find.text('No money will be transferred'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(repo.calls, isEmpty);
-      expect(result, isNull);
-      await tester.tap(find.text('Checkout'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Confirm payment'));
-      await tester.pump();
-      expect(find.text('Connecting to payment gateway...'), findsOneWidget);
-      expect(find.text('Confirm payment'), findsNothing);
-      final stages = <String>{};
-      for (var elapsed = 100; elapsed <= 4500; elapsed += 100) {
-        await tester.pump(const Duration(milliseconds: 100));
-        for (final label in [
-          'Verifying GCash transfer...',
-          'Confirming reservation...',
-        ]) {
-          if (find.text(label).evaluate().isNotEmpty) stages.add(label);
+        );
+        await tester.tap(find.text('Checkout'));
+        await tester.pumpAndSettle();
+        expect(find.text('₱1,925.50'), findsOneWidget);
+        expect(find.text('Demo QR'), findsOneWidget);
+        expect(find.text('No money will be transferred'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(repo.calls, isEmpty);
+        expect(result, isNull);
+        await tester.tap(find.text('Checkout'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Confirm payment'));
+        await tester.pump();
+        expect(find.text('Connecting to payment gateway...'), findsOneWidget);
+        expect(find.text('Confirm payment'), findsNothing);
+        final stages = <String>{};
+        for (var elapsed = 100; elapsed <= 4500; elapsed += 100) {
+          await tester.pump(const Duration(milliseconds: 100));
+          for (final label in [
+            'Verifying $name transfer...',
+            'Confirming reservation...',
+          ]) {
+            if (find.text(label).evaluate().isNotEmpty) stages.add(label);
+          }
+          if (elapsed < 2500) expect(repo.calls, isEmpty);
         }
-        if (elapsed < 2500) expect(repo.calls, isEmpty);
-      }
-      expect(stages.toList(), [
-        'Verifying GCash transfer...',
-        'Confirming reservation...',
-      ]);
-      expect(repo.calls, [('booking', 'gcash')]);
-      await tester.pumpAndSettle();
-      expect(result?.paymentReference, 'PAY-0001');
-    },
-  );
+        expect(stages.toList(), [
+          'Verifying $name transfer...',
+          'Confirming reservation...',
+        ]);
+        expect(repo.calls, [('booking', method)]);
+        await tester.pumpAndSettle();
+        expect(result?.paymentReference, 'PAY-0001');
+      },
+    );
+  }
 }

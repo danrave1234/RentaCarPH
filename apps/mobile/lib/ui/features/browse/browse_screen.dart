@@ -191,11 +191,16 @@ class BrowseScreen extends StatelessWidget {
                   : null,
               builder: (context, saved) {
                 final ids = saved.data;
-                final cars = !vm.savedOnly
+                // FutureBuilder retains the previous query's data while waiting.
+                // Keep the search field mounted, but only show matching results.
+                final matches = result.connectionState == ConnectionState.done
                     ? result.data
+                    : vm.cachedResults;
+                final cars = !vm.savedOnly
+                    ? matches
                     : ids == null
                     ? null
-                    : result.data
+                    : matches
                           ?.where((car) => ids.contains(car.id))
                           .toList();
                 final rowCount = ((cars?.length ?? 0) + columns - 1) ~/ columns;
